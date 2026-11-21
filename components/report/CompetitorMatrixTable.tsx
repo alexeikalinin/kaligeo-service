@@ -1,4 +1,5 @@
 "use client"
+import { PLATFORM_NAMES as PLATFORM_SHORT } from "@/lib/report/platform-labels"
 
 import { useState } from "react"
 import {
@@ -22,18 +23,6 @@ interface Props {
   companyName: string
   brandMentionCount?: number
   brandPlatformCount?: number
-}
-
-const PLATFORM_SHORT: Record<string, string> = {
-  CHATGPT: "GPT",
-  CLAUDE: "Claude",
-  GEMINI: "Gemini",
-  PERPLEXITY: "Perp.",
-  DEEPSEEK: "DS",
-  YANDEXGPT: "YGPT",
-  GIGACHAT: "GC",
-  ALISA: "Alisa",
-  GROK: "Grok",
 }
 
 type SortKey = "name" | "mentionCount"

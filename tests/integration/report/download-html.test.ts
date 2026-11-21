@@ -44,6 +44,7 @@ const report = {
 
 const jobWithReport = {
   id: "job-1",
+  status: "COMPLETED",
   reportToken: "valid-token",
   companyName: "ACME Corp",
   report,

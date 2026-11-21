@@ -1,3 +1,6 @@
+import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
+import type {BasicAnalysis} from "@/lib/report/basic-analysis"
+import {BasicPDFDocument} from "./BasicPDFDocument"
 import type { EntityMeasurement } from "@/lib/analysis/entity-visibility"
 import {
   Document,
@@ -49,7 +52,10 @@ interface ActionPlan {
   "90d": ActionItem[]
 }
 
-interface ReportData {
+export interface ReportData {
+  measurementNotes?:string[]
+  basicAnalysis?:BasicAnalysis
+  reportUrl?:string
   entityMeasurements?:EntityMeasurement[]
   measurementMode?:boolean
   coverage?: { platform: string; answered: number; expected: number }[]
@@ -215,7 +221,7 @@ function CoverPage({ data }: { data: ReportData }) {
       <Text style={styles.coverMeta}>Тариф: {data.tier}</Text>
       <Text style={[styles.coverMeta, { marginTop: 24 }]}>{date}</Text>
       {data.coverage?.some(p => p.answered < p.expected) && <Text style={[styles.coverMeta, { color: "#fbbf24", marginTop: 16 }]}>
-        Проверка выполнена частично: {data.coverage.filter(p => p.answered < p.expected).map(p => `${p.platform}: ${p.answered}/${p.expected}`).join("; ")}. Оценка рассчитана только по полученным ответам.
+        Проверка выполнена частично: {data.coverage.filter(p => p.answered < p.expected).map(p => `${PLATFORM_NAMES[p.platform] ?? p.platform}: ${p.answered}/${p.expected}`).join("; ")}. Оценка рассчитана только по полученным ответам.
       </Text>}
     </Page>
   )
@@ -233,9 +239,9 @@ function PlatformScoresPage({ data }: { data: ReportData }) {
         <View key={i} style={styles.row}>
           {pair.map((s) => (
             <View key={s.platform} style={styles.card}>
-              <Text style={styles.cardTitle}>{s.platform}</Text>
+              <Text style={styles.cardTitle}>{PLATFORM_NAMES[s.platform] ?? s.platform}</Text>
               <Text style={[styles.cardValue, { color: scoreColor(s.score) }]}>{s.score}</Text>
-              <Text style={styles.cardSub}>Citation rate: {s.citationRate}%</Text>
+              <Text style={styles.cardSub}>Доля упоминаний: {s.totalQueries ? Math.round(100*s.mentionCount/s.totalQueries) : "—"}%</Text>
               <Text style={styles.cardSub}>
                 Упоминаний: {s.mentionCount} / {s.totalQueries} запросов
               </Text>
@@ -266,7 +272,7 @@ function CompetitorMatrixPage({ data }: { data: ReportData }) {
         <View key={i} style={styles.tableRow} wrap={false}>
           <Text style={[styles.tableCell, { flex: 2 }]}>{c.name}</Text>
           <Text style={styles.tableCell}>{c.mentionCount}</Text>
-          <Text style={[styles.tableCell, { flex: 2 }]}>{c.platforms.join(", ")}</Text>
+          <Text style={[styles.tableCell, { flex: 2 }]}>{c.platforms.map(p => PLATFORM_NAMES[p] ?? p).join(", ")}</Text>
         </View>
       ))}
       <View style={styles.footer}>
@@ -339,10 +345,12 @@ function ActionPlanPage({ data }: { data: ReportData }) {
 }
 
 export function ReportPDFDocument({ data }: { data: ReportData }) {
+  if(data.basicAnalysis)return <BasicPDFDocument analysis={data.basicAnalysis} websiteUrl={data.websiteUrl} date={new Date(data.createdAt).toLocaleDateString("ru-RU",{timeZone:"Europe/Minsk"})} reportUrl={data.reportUrl}/>
   return (
     <Document title={`KaliGEO Audit — ${data.companyName}`} author="KaliGEO">
       <CoverPage data={data} />
-      {data.entityMeasurements?.length ? <Page size="A4" style={styles.page}><Text style={styles.coverSubtitle}>Видимость выбранных сущностей</Text><Text>Компания, продукты и продавец учитываются отдельно. Прямые брендовые вопросы исключены из сводного индекса. Частота упоминаний не доказывает причины отсутствия или качество продукта.</Text>{data.entityMeasurements.map((m,i)=><View key={i} style={{marginTop:14}}><Text>{m.name} — {m.audienceName} — {m.metric}</Text><Text>{m.rate===null?"Не измерено":`${m.mentions}/${m.answers} ответов (${m.rate}%)`}</Text>{m.platforms.map(p=><Text key={p.platform}>{p.platform}: {p.mentions}/{p.answers}</Text>)}</View>)}</Page>:null}
+      <Page size="A4" style={styles.page}><Text style={styles.coverSubtitle}>Паспорт измерения</Text>{data.measurementNotes?.map((note,i)=><Text key={i} style={{marginTop:12,fontSize:10}}>{note}</Text>)}</Page>
+      {data.entityMeasurements?.length ? <Page size="A4" style={styles.page}><Text style={styles.coverSubtitle}>Видимость выбранных сущностей</Text><Text>Компания, продукты и продавец учитываются отдельно. Прямые брендовые вопросы исключены из сводного индекса. Частота упоминаний не доказывает причины отсутствия или качество продукта.</Text>{data.entityMeasurements.map((m,i)=><View key={i} style={{marginTop:14}}><Text>{m.name} — {m.audienceName} — {m.metric}</Text><Text>{m.rate===null?"Не измерено":`${m.mentions}/${m.answers} ответов (${m.rate}%)`}</Text>{m.platforms.map(p=><Text key={p.platform}>{PLATFORM_NAMES[p.platform] ?? p.platform}: {p.mentions}/{p.answers}</Text>)}</View>)}</Page>:null}
       <PlatformScoresPage data={data} />
       {data.competitorMatrix.length > 0 && <CompetitorMatrixPage data={data} />}
       {data.weakPoints.some((w) => w.detected) && <WeakPointsPage data={data} />}

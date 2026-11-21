@@ -1,3 +1,4 @@
+import { createMeasurementPassport } from "@/lib/analysis/measurement-passport"
 vi.mock("@/lib/ai-clients/preflight",()=>({ensurePlatformsReady:(...args:unknown[])=>state.ready(...args),PlatformPreflightError:class extends Error{}}))
 vi.mock("@/lib/analysis/entity-visibility", async original => ({ ...await original<typeof import("@/lib/analysis/entity-visibility")>(),projectEntityAnswers:(rows:unknown[])=>rows }))
 vi.mock("@/lib/questions/review-notification", () => ({ notifyReviewReady: async () => undefined }))
@@ -39,6 +40,7 @@ const queries = Array.from({ length: 15 }, (_, i) => `q${i}`)
 const answer = (q: string) => ({ id: q, jobId: "j", query: q, platform: "CHATGPT", response: "No match", brandMentioned: false, sources: [], competitors: [], sentiment: "absent", positionScore: 0, sourceCategories: {} })
 beforeEach(() => {
   vi.clearAllMocks()
+  state.execute.mockReset()
   state.ready.mockResolvedValue([])
   state.approved.mockReturnValue(true)
   state.job = { id: "j", source: "qa-acceptance", status: "FAILED", tier: "BASIC", companyName: "Brand", niche: "Games", websiteUrl: "https://brand.example", market: "by", competitors: [], selectedPlatforms: ["CHATGPT"], generatedQueries: queries, analysisSnapshot: { businessMap:testMap,businessMapReview:{state:"approved",hash:mapHash(testMap)},questionSetVersion: "2026-10-entity-v4" } }
@@ -61,6 +63,7 @@ describe("Pipeline completeness and recovery", () => {
     expect(state.report).not.toHaveBeenCalled()
   })
   it("never publishes a partial run and retries only unanswered questions", async () => {
+    state.job.analysisSnapshot.measurementPassport = createMeasurementPassport(["CHATGPT"], queries)
     state.rows = queries.slice(0, 14).map(answer)
     state.execute.mockResolvedValueOnce({ results: [], failures: [{ query: "q14", error: "provider down" }] })
     await expect(run({ jobId: "j", validation: true })).rejects.toThrow("Incomplete audit")
@@ -74,6 +77,17 @@ describe("Pipeline completeness and recovery", () => {
     expect(state.job.status).toBe("COMPLETED")
     expect(state.job.analysisSnapshot.questionSetVersion).toBe("2026-10-entity-v4")
     expect(state.report).toHaveBeenCalledTimes(1)
+  })
+  it("refuses to mix historical partial answers with new requests", async () => {
+    state.rows = queries.slice(0, 14).map(answer)
+    await expect(run({jobId:"j",validation:true})).rejects.toThrow("no measurement passport")
+    expect(state.execute).not.toHaveBeenCalled()
+  })
+  it("refuses configuration changes during recovery", async () => {
+    state.job.analysisSnapshot.measurementPassport = {...createMeasurementPassport(["CHATGPT"],queries),hash:"different-model"}
+    state.rows = queries.slice(0,14).map(answer)
+    await expect(run({jobId:"j",validation:true})).rejects.toThrow("configuration changed")
+    expect(state.execute).not.toHaveBeenCalled()
   })
   it("retains a newly generated question set when regeneration is retried", async () => {
     state.job.analysisSnapshot = {businessMap:testMap,businessMapReview:{state:"approved",hash:mapHash(testMap)}}

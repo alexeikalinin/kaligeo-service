@@ -1,3 +1,4 @@
+import { canonicalReportMetrics } from "@/lib/report/geo-payload"
 import {compatibleMeasurements,measurementOrigin} from "@/lib/analysis/measurement-compatibility"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
@@ -45,6 +46,7 @@ export async function GET(req: NextRequest) {
         : { OR: [{ source: null }, { source: { not: "qa-acceptance" } }] }),
     },
     include: {
+      queryResults:{select:{id:true,platform:true,query:true,response:true}},
       report: {
         select: {
           overallScore: true,
@@ -58,20 +60,11 @@ export async function GET(req: NextRequest) {
   const seen=new Set<string>()
   const points = jobs
     .filter(j=>{const origin=measurementOrigin(j.id,j.analysisSnapshot);if(!j.report||!compatibleMeasurements(tokenCheck,j)||seen.has(origin))return false;seen.add(origin);return true})
-    .map((j) => ({
-      id: j.id,
-      tier: j.tier,
-      createdAt: j.createdAt,
-      completedAt: j.completedAt,
-      overallScore: j.report!.overallScore,
-      platformScores: j.report!.visibilityScores as Record<string, {
-        platform: string
-        score: number
-        citationRate: number
-        mentionCount: number
-        totalQueries: number
-      }>,
-    }))
+    .flatMap(j=>{
+      const metrics=canonicalReportMetrics(j)
+      if(!metrics.projection)return[]
+      return [{id:j.id,tier:j.tier,createdAt:j.createdAt,completedAt:j.completedAt,overallScore:metrics.projection.overallScore,platformScores:metrics.projection.visibilityScores}]
+    })
 
-  return NextResponse.json({ points, total: points.length })
+  return NextResponse.json({ points, total: points.length },{headers:{"Cache-Control":"private, no-store"}})
 }

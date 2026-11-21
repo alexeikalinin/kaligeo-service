@@ -1,5 +1,5 @@
-import { meteredAiCall } from "../../lib/analysis/ai-meter"
-import { withInternalUsage } from "../../lib/analysis/internal-usage"
+import { measureResponse } from "../../lib/analysis/measure-response"
+import { journalEnabled } from "../../lib/analysis/measurement-journal"
 import type { Platform, Prisma } from "@prisma/client"
 import { answerId } from "../../lib/analysis/audit-integrity"
 import { AI_CLIENTS } from "../../lib/ai-clients"
@@ -24,32 +24,26 @@ export async function executeQueriesOnPlatform(
   platform: string,
   companyName: string,
   websiteUrl: string,
-  competitors: string[]
+  competitors: string[],
+  execution: { trial?: number; project?: boolean } = {}
 ): Promise<{ results: QueryExecutionResult[]; failures: { query: string; error: string }[] }> {
+  const trial = execution.trial ?? 0
+  if (!Number.isInteger(trial) || trial < 0) throw new Error("Invalid trial")
+  if (trial > 0 && (!journalEnabled() || execution.project !== false)) throw new Error("Repeated trials require journal and a separate projection")
   const aiClient = AI_CLIENTS[platform]
   if (!aiClient) throw new Error(`Unknown platform: ${platform}`)
 
-  const measuredModel:Record<string,string>={CHATGPT:"gpt-4o",CLAUDE:"claude-haiku-4-5-20251001",GEMINI:"gemini-2.5-flash",PERPLEXITY:"sonar",DEEPSEEK:"deepseek-chat",GROK:"grok-3",YANDEXGPT:"yandexgpt",ALISA:"yandexgpt-lite",GIGACHAT:"GigaChat"}
+
   const results: QueryExecutionResult[] = []
   const failures: { query: string; error: string }[] = []
 
   let consecutiveFailures = 0
   for (const [queryIndex, query] of queries.entries()) {
     try {
-      // Приоритет: queryWithSources (Perplexity native citations) > query() + regex fallback
-      let response: string
-      let citationsFromApi: string[] | undefined
-
-      if (aiClient.queryWithSources) {
-        const structured = await withInternalUsage(jobId,`platform/${platform}`,()=>meteredAiCall(platform,measuredModel[platform]??platform,0.05,()=>aiClient.queryWithSources!(query)))
-        response = structured.response
-        citationsFromApi = structured.citations.length > 0 ? structured.citations : undefined
-      } else {
-        response = await withInternalUsage(jobId,`platform/${platform}`,()=>meteredAiCall(platform,measuredModel[platform]??platform,0.05,()=>aiClient.query(query)))
-      }
-
-      if (!response.trim()) throw new Error("Empty AI response")
-
+      const answer = await measureResponse(jobId,platform,query,trial)
+      const response = answer.response
+      const citationsFromApi = answer.evidence.nativeSupported
+        ? answer.evidence.links.filter(link => link.origin === "provider_citation").map(link => link.url) : undefined
       const mentions = extractMentions(response, companyName, websiteUrl, competitors, citationsFromApi)
 
       const mentionContext = classifyMentionContext(
@@ -71,7 +65,7 @@ export async function executeQueriesOnPlatform(
       }
 
       // Persist immediately so we don't lose data on crashes
-      await prisma.queryResult.upsert({
+      if (execution.project !== false) await prisma.queryResult.upsert({
         where: { id: answerId(jobId, platform, query) },
         update: {},
         create: {
@@ -80,6 +74,7 @@ export async function executeQueriesOnPlatform(
           platform: platform as Platform,
           query,
           response,
+          createdAt: answer.observedAt,
           brandMentioned: mentions.brandMentioned,
           competitors: mentions.competitors,
           sources: mentions.sources,

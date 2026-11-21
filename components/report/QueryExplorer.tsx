@@ -1,4 +1,5 @@
 "use client"
+import { PLATFORM_NAMES as PLATFORM_LABELS } from "@/lib/report/platform-labels"
 
 import { useState } from "react"
 import { MENTION_CONTEXT_LABELS } from "@/lib/agents/semantic-analysis-types"
@@ -18,16 +19,6 @@ interface QueryResult {
 
 interface Props {
   results: QueryResult[]
-}
-
-const PLATFORM_LABELS: Record<string, string> = {
-  CHATGPT: "ChatGPT",
-  CLAUDE: "Claude",
-  GEMINI: "Gemini",
-  PERPLEXITY: "Perplexity",
-  DEEPSEEK: "DeepSeek",
-  YANDEXGPT: "YandexGPT",
-  GIGACHAT: "GigaChat",
 }
 
 const SENTIMENT_CONFIG: Record<string, { label: string; color: string }> = {

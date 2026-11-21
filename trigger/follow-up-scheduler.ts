@@ -94,17 +94,16 @@ export const followUpScheduler = schedules.task({
         await getResend().emails.send({
           from: fromEmail,
           to: job.clientEmail,
-          subject: `AI-видимость ${job.companyName} изменилась — проверьте`,
+          subject: `${job.companyName}: пора проверить изменения AI-видимости`,
           html: `
             <div style="font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;padding:32px 24px;color:#1A1C22">
               <p style="margin:0 0 8px;font-size:13px;color:#6B7280;font-family:monospace;text-transform:uppercase;letter-spacing:.06em">KaliGEO · Мониторинг AI-видимости</p>
               <h1 style="margin:0 0 16px;font-size:22px;font-weight:700;line-height:1.3">
-                Прошло 28 дней. AI-алгоритмы меняются каждые 2–4 недели.
+                Прошлый замер старше 28 дней. Новых данных пока нет.
               </h1>
               <p style="margin:0 0 20px;font-size:15px;color:#374151;line-height:1.6">
                 Аудит <strong>${job.companyName}</strong> был сделан 28+ дней назад.
-                За это время AI-модели могли изменить свои ответы: ваши конкуренты активно публикуют контент
-                и занимают позиции, которые вы могли занять первыми.
+                Ответы могли измениться и без правок сайта. Измерьте ту же панель вопросов в сопоставимом режиме, прежде чем делать вывод о динамике.
               </p>
               <a href="${reportUrl}" style="display:inline-block;margin-bottom:28px;padding:12px 24px;background:#1A1C22;color:#fff;border-radius:8px;text-decoration:none;font-size:14px;font-weight:600">
                 Посмотреть прошлый отчёт →

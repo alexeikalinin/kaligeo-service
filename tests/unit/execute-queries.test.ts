@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-const { query, upsert } = vi.hoisted(() => ({ query: vi.fn(), upsert: vi.fn() }))
-vi.mock("@/lib/ai-clients", () => ({ AI_CLIENTS: { YANDEXGPT: { query } } }))
+const { query, upsert, measured } = vi.hoisted(() => ({ query: vi.fn(), upsert: vi.fn(), measured: vi.fn() }))
+vi.mock("@/lib/ai-clients", () => ({ AI_CLIENTS: { YANDEXGPT: { query }, PERPLEXITY: { queryMeasured: measured } } }))
 vi.mock("@/lib/prisma", () => ({ prisma: { $executeRaw:vi.fn().mockResolvedValue(1),queryResult: { upsert } } }))
 import { executeQueriesOnPlatform } from "@/trigger/steps/execute-queries"
 describe("Unavailable platform evidence", () => {
@@ -20,4 +20,21 @@ describe("Unavailable platform evidence", () => {
     expect(outcome.failures).toHaveLength(1)
     expect(upsert).not.toHaveBeenCalled()
   })
+})
+
+it("never publishes a known truncated structured response as a complete answer",async()=>{
+ measured.mockResolvedValue({response:"partial",citations:[],metadata:{truncated:true}})
+ upsert.mockClear()
+ const r=await executeQueriesOnPlatform("qa-1",["q"],"PERPLEXITY","Brand","https://brand.example",[])
+ expect(r.results).toHaveLength(0)
+ expect(r.failures[0].error).toContain("Truncated")
+ expect(upsert).not.toHaveBeenCalled()
+})
+it("does not project unknown or filtered structured responses as zero visibility",async()=>{
+ for(const completionStatus of ["unknown","filtered","tool_call"]){
+  measured.mockResolvedValue({response:"text",metadata:{completionStatus,truncated:completionStatus==="unknown"?null:false}})
+  upsert.mockClear()
+  const r=await executeQueriesOnPlatform("qa-1",["q"],"PERPLEXITY","Brand","https://brand.example",[])
+  expect(r.results).toHaveLength(0);expect(upsert).not.toHaveBeenCalled()
+ }
 })

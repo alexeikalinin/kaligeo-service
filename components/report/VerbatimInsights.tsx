@@ -1,3 +1,4 @@
+import { PLATFORM_NAMES as PLATFORM_LABELS } from "@/lib/report/platform-labels"
 export interface VerbatimQuote {
   platform: string
   query: string
@@ -10,44 +11,6 @@ interface VerbatimInsightsProps {
   quotes: VerbatimQuote[]
   companyName: string
 }
-
-const PLATFORM_LABELS: Record<string, string> = {
-  CHATGPT:    "ChatGPT",
-  CLAUDE:     "Claude",
-  GEMINI:     "Gemini",
-  PERPLEXITY: "Perplexity",
-  DEEPSEEK:   "DeepSeek",
-  YANDEXGPT:  "YandexGPT",
-  GIGACHAT:   "GigaChat",
-  ALISA:      "Алиса",
-}
-
-const MOCK_QUOTES: VerbatimQuote[] = [
-  {
-    platform: "CHATGPT",
-    query: "Лучшие сервисы бухгалтерии для ИП",
-    excerpt:
-      "Для ведения бухгалтерии ИП на УСН я рекомендую рассмотреть несколько популярных решений. Моё дело — один из самых популярных сервисов для малого бизнеса, предлагает автоматизацию отчётности и интеграцию с банками. Контур.Бухгалтерия подойдёт тем, кто работает с несколькими системами налогообложения.",
-    brandsMentioned: ["Моё дело", "Контур.Бухгалтерия"],
-    isOurs: false,
-  },
-  {
-    platform: "PERPLEXITY",
-    query: "Сколько стоит аутсорс бухгалтерии",
-    excerpt:
-      "Стоимость аутсорсинговой бухгалтерии варьируется от 3 000 до 25 000 руб/мес. Среди популярных сервисов: Моё дело (от 1 633/мес), Контур.Бухгалтерия (от 1 700/мес) и 1С:БухОбслуживание (тарифы зависят от региона и объёма).",
-    brandsMentioned: ["Моё дело", "Контур.Бухгалтерия", "1С:БухОбслуживание"],
-    isOurs: false,
-  },
-  {
-    platform: "YANDEXGPT",
-    query: "Надёжная бухгалтерия для малого бизнеса",
-    excerpt:
-      "Для малого бизнеса хорошо зарекомендовали себя Моё дело и СберБухгалтерия — оба сервиса предлагают автоматизацию отчётности и напоминания о дедлайнах. При большом объёме операций стоит рассмотреть 1С:БухОбслуживание.",
-    brandsMentioned: ["Моё дело", "СберБухгалтерия", "1С:БухОбслуживание"],
-    isOurs: false,
-  },
-]
 
 function highlightExcerpt(
   excerpt: string,
@@ -99,8 +62,8 @@ function highlightExcerpt(
 }
 
 export function VerbatimInsights({ quotes, companyName }: VerbatimInsightsProps) {
-  const displayQuotes = quotes.length > 0 ? quotes : MOCK_QUOTES
-  const isMock = quotes.length === 0
+  if(!quotes.length)return <section><h2>Подтверждающие фрагменты</h2><p>Сохранённые фрагменты ответов отсутствуют. Демонстрационные ответы не подставляются.</p></section>
+  const displayQuotes = quotes
 
   return (
     <section>
@@ -109,26 +72,9 @@ export function VerbatimInsights({ quotes, companyName }: VerbatimInsightsProps)
         className="text-lg font-bold mb-1"
         style={{ fontFamily: "var(--font-serif)", color: "var(--ink)" }}
       >
-        Дословно: что AI говорит клиентам вашей ниши
+        Дословно: ответы на вопросы аудита
       </h2>
-      {isMock && (
-        <p className="text-xs mb-5" style={{ color: "var(--ink-3)" }}>
-          Примеры ответов AI на типичные запросы в нише. Реальные данные появятся после аудита.
-        </p>
-      )}
-      {!isMock && (
-        <p className="text-xs mb-5" style={{ color: "var(--ink-3)" }}>
-          Фрагменты реальных ответов AI-платформ на запросы вашей категории.{" "}
-          <mark style={{ background: "#bbf7d0", color: "var(--ink)", borderRadius: "2px", padding: "0 2px" }}>
-            Зелёным
-          </mark>{" "}
-          выделен ваш бренд,{" "}
-          <mark style={{ background: "#fef08a", color: "var(--ink)", borderRadius: "2px", padding: "0 2px" }}>
-            жёлтым
-          </mark>{" "}
-          — конкуренты.
-        </p>
-      )}
+      <p className="text-xs mb-5" style={{color:"var(--ink-3)"}}>Фрагменты сохранённых API-ответов на вопросы этого аудита. Упоминания и утверждения моделей не проверены как факты автоматически.</p>
 
       <div
         className="grid gap-4"
@@ -142,7 +88,6 @@ export function VerbatimInsights({ quotes, companyName }: VerbatimInsightsProps)
               background: "var(--bone-2)",
               border: "1px solid var(--rule)",
               position: "relative",
-              opacity: isMock ? 0.85 : 1,
             }}
           >
             {/* Query */}
@@ -166,9 +111,6 @@ export function VerbatimInsights({ quotes, companyName }: VerbatimInsightsProps)
               <span className="monotag">
                 {PLATFORM_LABELS[quote.platform] ?? quote.platform}
               </span>
-              {isMock && (
-                <span className="monotag" style={{ color: "var(--ink-3)" }}>демо</span>
-              )}
             </div>
 
             {/* Excerpt */}

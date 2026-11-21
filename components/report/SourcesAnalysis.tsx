@@ -43,10 +43,10 @@ export function SourcesAnalysis({ sourcesReport }: SourcesAnalysisProps) {
         style={{ background: "var(--card)", border: "1px solid var(--rule)" }}
       >
         <p style={{ color: "var(--ink-3)", fontFamily: "var(--font-mono)", fontSize: "13px" }}>
-          RAG-источники не обнаружены. Нейросети не цитировали внешние URL в своих ответах по данным запросам.
+          Ссылки в сохранённых данных не обнаружены. Это не доказывает отсутствие поиска или использования внешних источников.
         </p>
         <p className="mt-2 text-sm" style={{ color: "var(--ink-3)" }}>
-          Попробуйте добавить больше RAG-trigger запросов или создайте контент в авторитетных каталогах.
+          Проверьте режим измерения и поддержку citations у провайдера.
         </p>
       </div>
     )
@@ -62,10 +62,10 @@ export function SourcesAnalysis({ sourcesReport }: SourcesAnalysisProps) {
       {/* Заголовок */}
       <div>
         <h3 className="text-lg font-semibold" style={{ color: "var(--ink)" }}>
-          RAG-источники
+          Ссылки в ответах
         </h3>
         <p className="text-sm mt-1" style={{ color: "var(--ink-3)" }}>
-          Сайты, которые нейросети использовали как источники в своих ответах — {totalSources} упоминаний источников
+          В сохранённых ответах найдено {totalSources} ссылок. Исторические данные могут объединять citations провайдера и URL из текста; связь с утверждениями не проверена.
         </p>
       </div>
 
@@ -116,7 +116,7 @@ export function SourcesAnalysis({ sourcesReport }: SourcesAnalysisProps) {
           style={{ background: "var(--card)", border: "1px solid var(--rule)" }}
         >
           <h4 className="text-sm font-semibold mb-4" style={{ color: "var(--ink)" }}>
-            Топ цитируемых доменов
+            Часто встречающиеся домены ссылок
           </h4>
           <div className="space-y-2">
             {topDomains.slice(0, 10).map((d) => {

@@ -1,3 +1,4 @@
+import { PLATFORM_NAMES } from "../lib/report/platform-labels"
 import { task, wait } from "@trigger.dev/sdk/v3"
 import { Resend } from "resend"
 import { prisma } from "../lib/prisma"
@@ -94,7 +95,7 @@ async function runTrialSequence({
   await getResend().emails.send({
     from: fromEmail,
     to: job.clientEmail,
-    subject: `${job.companyName}: 3 вещи, которые мешают вам появляться в ChatGPT`,
+    subject: `${job.companyName}: что проверить по результатам API-аудита`,
     html: templateTrialFindings({ job, report, topWeakPoints, upgradeUrl, unsub }),
   })
 
@@ -109,7 +110,7 @@ async function runTrialSequence({
     await getResend().emails.send({
       from: fromEmail,
       to: job.clientEmail,
-      subject: `${topCompetitors[0]?.name ?? "Конкуренты"} уже в топе AI-ответов. Почему не ${job.companyName}?`,
+      subject: `${job.companyName}: упоминания альтернатив в API-выборке`,
       html: templateTrialCompetitors({ job, report: report3, topCompetitors, reportUrl, upgradeUrl, unsub }),
     })
   }
@@ -151,7 +152,7 @@ async function runBasicSequence({
   await getResend().emails.send({
     from: fromEmail,
     to: job.clientEmail,
-    subject: `${job.companyName}: один шаг, который даст +10 к AI-видимости`,
+    subject: `${job.companyName}: первый пункт для проверки и повторного замера`,
     html: templateBasicOneAction({ job, quickWin, topWeakPoint, reportUrl, unsub }),
   })
 
@@ -165,7 +166,7 @@ async function runBasicSequence({
   await getResend().emails.send({
     from: fromEmail,
     to: job.clientEmail,
-    subject: `Как за 30 минут сделать так, чтобы ChatGPT узнал ${job.companyName}`,
+    subject: `${job.companyName}: как проверить факты о компании на сайте`,
     html: templateBasicTip({ job, mainWeakPoint, reauditUrl, upgradeUrl, unsub }),
   })
 }
@@ -291,10 +292,10 @@ function templateTrialFindings({
 
   return base(`
     ${eyebrow("День 2 · Разбор отчёта")}
-    ${heading(`${job.companyName}: что именно мешает появляться в ChatGPT`)}
+    ${heading(`${job.companyName}: что проверить по сохранённым API-ответам`)}
 
     <p style="color:#374151;font-size:15px;line-height:1.7;margin:0 0 20px">
-      Ваш бесплатный аудит выявил конкретные проблемы. Вот три главных — простыми словами, без техжаргона:
+      Ниже — выбранные наблюдения и гипотезы аудита. Причины отсутствия бренда требуют отдельных доказательств; API-ответы могут отличаться от пользовательских приложений.
     </p>
 
     ${wpCards || `<p style="color:#6b7280;font-size:14px">Слабые места выявляются в полном аудите — данных недостаточно для детального анализа.</p>`}
@@ -304,7 +305,7 @@ function templateTrialFindings({
       <ul style="margin:8px 0 0;padding-left:18px;font-size:13px;color:#374151;line-height:1.9">
         <li>15+ конкретных шагов с инструкциями (не абстракции)</li>
         <li>Анализ 6 AI-платформ вместо 3</li>
-        <li>Матрица конкурентов — кто и почему лидирует</li>
+        <li>Матрица упоминаний альтернатив в выборке</li>
         <li>Готовый план 30/60/90 дней для вашей команды</li>
       </ul>
     </div>
@@ -312,7 +313,7 @@ function templateTrialFindings({
     ${cta("Получить полный план роста →", upgradeUrl, "#111827")}
 
     <p style="font-size:12px;color:#9ca3af;text-align:center;margin:8px 0 0">
-      Завтра пришлём: кого AI рекомендует вместо ${job.companyName}
+      Завтра пришлём: какие альтернативы упомянуты в API-выборке ${job.companyName}
     </p>
   `, unsub)
 }
@@ -333,15 +334,15 @@ function templateTrialCompetitors({
     <tr>
       <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;font-weight:600;color:#111827">${c.name}</td>
       <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;text-align:right;color:#374151">${c.mentionCount} упоминаний</td>
-      <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;text-align:right;color:#6b7280;font-size:13px">${c.platforms.slice(0, 3).join(", ")}</td>
+      <td style="padding:10px 0;border-bottom:1px solid #f3f4f6;text-align:right;color:#6b7280;font-size:13px">${c.platforms.slice(0, 3).map(p => PLATFORM_NAMES[p] ?? p).join(", ")}</td>
     </tr>`).join("")
 
   return base(`
     ${eyebrow("День 5 · Конкурентный анализ")}
-    ${heading(`Вот кого AI рекомендует вместо ${job.companyName}`)}
+    ${heading(`Вот какие альтернативы упомянуты в API-выборке ${job.companyName}`)}
 
     <p style="color:#374151;font-size:15px;line-height:1.7;margin:0 0 20px">
-      Мы нашли эти компании в ответах AI на запросы из вашей ниши. Они появляются там, где должны быть вы:
+      Эти названия встречаются в сохранённых API-ответах. Упоминание не равно рекомендации; оно не доказывает, что компания заменила вас или получила клиента.
     </p>
 
     <table style="width:100%;border-collapse:collapse;margin:0 0 20px">
@@ -356,10 +357,9 @@ function templateTrialCompetitors({
     </table>
 
     <div style="background:#fef2f2;border-radius:10px;padding:16px;margin:0 0 20px">
-      <p style="margin:0;font-size:14px;color:#dc2626;font-weight:600">Почему они лидируют, а не вы?</p>
+      <p style="margin:0;font-size:14px;color:#dc2626;font-weight:600">Что ещё нужно проверить?</p>
       <p style="margin:8px 0 0;font-size:13px;color:#374151;line-height:1.6">
-        Они присутствуют в источниках, которые AI использует: авторитетные каталоги, деловые СМИ,
-        Wikipedia, структурированная разметка. Это можно исправить — и полный аудит покажет как именно.
+        Сопоставьте одинаковые вопросы и условия замера, затем проверьте ссылки и факты. Наблюдаемые различия сами по себе не доказывают влияние каталогов, СМИ, Wikipedia или разметки.
       </p>
     </div>
 
@@ -402,8 +402,8 @@ function templateTrialOffer({
 
     <table style="width:100%;border-collapse:collapse;margin:0 0 20px">
       ${[
-        ["3 платформы → 6 платформ", "ChatGPT, Gemini, YandexGPT + Claude, Perplexity, DeepSeek"],
-        ["Матрица конкурентов", "Кто и почему обгоняет вас в AI-ответах"],
+        ["3 платформы → 6 платформ", "API OpenAI, Gemini, YandexGPT + Claude, Perplexity, DeepSeek"],
+        ["Матрица конкурентов", "Упоминания на выбранной панели; причины требуют отдельных доказательств"],
         ["30/60/90-дневный план", "Конкретные шаги для маркетолога, разработчика, контента"],
         ["Слабые места — 15+", "С инструкциями что именно исправить"],
         ["Скачать PDF отчёт", "Готово для презентации руководству"],
@@ -433,17 +433,17 @@ function templateBasicOneAction({
   reportUrl: string
   unsub: string
 }) {
-  const actionTitle = quickWin?.action ?? topWeakPoint?.title ?? "Добавить Schema.org разметку"
-  const actionDetail = quickWin?.howTo ?? topWeakPoint?.description ?? "Структурированные данные помогают AI идентифицировать ваш бизнес как авторитетный источник."
+  const actionTitle = quickWin?.action ?? topWeakPoint?.title ?? "Проверить факты на ключевой странице"
+  const actionDetail = quickWin?.howTo ?? topWeakPoint?.description ?? "Сопоставьте название, описание, URL и предложение компании с утверждёнными фактами. Сохраните найденные расхождения и адрес страницы."
   const timeEst = quickWin?.timeEstimate ?? "30–60 минут"
-  const impact = quickWin?.impact ?? "ChatGPT и Claude начнут правильно идентифицировать компанию через 2–4 недели"
+  const impact = "Гипотезу проверяем сопоставимым повтором; рост и срок эффекта не гарантированы"
 
   return base(`
     ${eyebrow("День 3 · Первый шаг")}
-    ${heading(`${job.companyName}: одно действие, которое даст +10 к AI-видимости`)}
+    ${heading(`${job.companyName}: первый пункт для проверки и повторного замера`)}
 
     <p style="color:#374151;font-size:15px;line-height:1.7;margin:0 0 20px">
-      Из всего плана мы выбрали самое быстрое и важное. Сделайте только это — и увидите первые результаты через 2–4 недели.
+      Начните с проверки основания этого пункта в отчёте. Зафиксируйте изменение и повторите ту же панель в том же API-режиме; разница сама по себе ещё не доказывает причину.
     </p>
 
     <div style="background:#f0fdf4;border:1px solid #86efac;border-radius:12px;padding:20px;margin:0 0 20px">
@@ -459,7 +459,7 @@ function templateBasicOneAction({
     </div>
 
     <p style="font-size:14px;color:#374151;line-height:1.6;margin:0 0 20px">
-      В вашем полном отчёте — ещё 10+ таких шагов, отсортированных по приоритету и разбитых по исполнителям.
+      Другие подтверждённые наблюдения и направления проверки смотрите в отчёте. Число обоснованных правок зависит от имеющихся данных.
     </p>
 
     ${cta("Открыть полный отчёт →", reportUrl)}
@@ -477,11 +477,11 @@ function templateBasicTip({
   upgradeUrl: string
   unsub: string
 }) {
-  const isSchema = !mainWeakPoint || mainWeakPoint.id === "missing-schema"
+  const isSchema = mainWeakPoint?.id === "missing-schema"
 
   const tipContent = isSchema
     ? `<p style="font-size:15px;color:#374151;line-height:1.7;margin:0 0 16px">
-        <strong>Schema.org разметка</strong> — это короткий JSON-код в <code>&lt;head&gt;</code> вашего сайта. Он говорит AI: «Это компания X, она делает Y, находится в Z». Без него ChatGPT гадает кто вы.
+        <strong>Schema.org</strong> описывает сущности и факты в структурированном виде. Сначала подтвердите отсутствие или ошибку разметки на конкретном URL. Её наличие не гарантирует упоминание или цитирование в AI-ответах.
       </p>
       <div style="background:#1e293b;border-radius:10px;padding:16px;margin:0 0 16px">
         <p style="margin:0 0 8px;font-size:11px;color:#94a3b8;font-family:monospace;text-transform:uppercase;letter-spacing:.08em">Пример кода (вставить в &lt;head&gt;)</p>
@@ -498,24 +498,23 @@ function templateBasicTip({
         выберите <em>Organization</em>, заполните поля, скопируйте результат.
       </p>`
     : `<p style="font-size:15px;color:#374151;line-height:1.7;margin:0 0 16px">
-        В вашем аудите выявлено: <strong>${mainWeakPoint.title}</strong>
+        В вашем аудите выявлено: <strong>${mainWeakPoint?.title ?? "Недостаточно подтверждённых данных"}</strong>
       </p>
-      <p style="font-size:14px;color:#374151;line-height:1.7;margin:0 0 16px">${mainWeakPoint.description}</p>
+      <p style="font-size:14px;color:#374151;line-height:1.7;margin:0 0 16px">${mainWeakPoint?.description ?? "Откройте исходные вопросы и ответы; выберите проверяемый факт и соответствующую страницу сайта."}</p>
       <p style="font-size:14px;color:#374151;line-height:1.7;margin:0 0 16px">
-        Исправление этого пункта — один из самых быстрых способов улучшить AI-видимость.
+        Это направление проверки, а не установленная причина отсутствия бренда. Результат правки нужно измерять отдельно.
       </p>`
 
   return base(`
     ${eyebrow("День 14 · Практический совет")}
-    ${heading(`Как за 30 минут сделать так, чтобы ChatGPT узнал ${job.companyName}`)}
+    ${heading(`${job.companyName}: как проверить факты о компании на сайте`)}
 
     ${tipContent}
 
     <div style="background:#f9fafb;border-radius:10px;padding:16px;margin:0 0 20px">
       <p style="margin:0 0 8px;font-size:13px;font-weight:600;color:#111827">Хотите проверить, сработало ли?</p>
       <p style="margin:0;font-size:13px;color:#374151;line-height:1.6">
-        Повторный аудит покажет разницу. AI-алгоритмы обновляются раз в 2–4 недели — если вы добавили разметку,
-        через месяц score должен вырасти.
+        Сравнивайте одинаковые вопросы, сущности и API-режимы с полным паспортом. Ответы меняются и без правок; для оценки устойчивости нужны независимые повторы.
       </p>
     </div>
 
@@ -544,7 +543,7 @@ function templateStandardWeekPlan({
   const items = tactics.length > 0 ? tactics : quickWins.map((w) => ({
     tactic: w.action,
     why: w.howTo,
-    expectedEffect: `Эффект через 2–4 недели`,
+    expectedEffect: `Гипотеза: оценить на сопоставимых повторных замерах; эффект и сроки неизвестны`,
   }))
 
   const itemCards = items.slice(0, 3).map((item, i) => `
@@ -554,7 +553,7 @@ function templateStandardWeekPlan({
         <div>
           <p style="margin:0 0 4px;font-size:14px;font-weight:700;color:#111827">${item.tactic}</p>
           <p style="margin:0 0 6px;font-size:13px;color:#374151;line-height:1.6">${item.why}</p>
-          <p style="margin:0;font-size:12px;color:#6b7280">→ ${item.expectedEffect}</p>
+          <p style="margin:0;font-size:12px;color:#6b7280">→ Гипотеза эффекта: ${item.expectedEffect}. Требует проверки повторным замером.</p>
         </div>
       </div>
     </div>`).join("")
@@ -664,15 +663,14 @@ function templateStandardReaudit({
     <div style="background:#fef2f2;border-radius:10px;padding:14px 16px;margin:0 0 20px">
       <p style="margin:0 0 4px;font-size:13px;font-weight:600;color:#dc2626">Зачем измерять именно сейчас?</p>
       <p style="margin:0;font-size:13px;color:#374151;line-height:1.6">
-        AI-алгоритмы обновляются каждые 2–4 недели. Без замера вы не знаете что работает —
-        и рискуете потратить следующие 45 дней на неэффективные действия.
+        Прошлый замер описывает сохранённую выборку на свою дату. Новый сопоставимый замер поможет проверить изменения; универсального срока обновления ответов нет.
       </p>
     </div>
 
     ${cta("Выбрать повторный аудит →", reauditUrl, "#111827")}
 
     <p style="font-size:12px;color:#9ca3af;text-align:center;margin:0">
-      ${highWeakPoints > 0 ? `В вашем аудите было ${highWeakPoints} критических пункта. Проверьте, закрыты ли они.` : "Хорошая динамика = правильная стратегия. Продолжайте."}
+      ${highWeakPoints > 0 ? `В вашем аудите было ${highWeakPoints} критических пункта. Проверьте, закрыты ли они.` : "Без нового сопоставимого замера динамика неизвестна."}
     </p>
   `, unsub)
 }

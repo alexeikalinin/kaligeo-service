@@ -28,22 +28,22 @@ const TYPE_LABEL: Record<SourceEntry["type"], string> = {
   official: "официальный",
 }
 
-export function SourceAuthority({ sources, companyName, youPresent }: SourceAuthorityProps) {
+export function SourceAuthority({ sources, youPresent }: SourceAuthorityProps) {
   const sorted = [...sources].sort((a, b) => b.mentionCount - a.mentionCount).slice(0, 8)
   const maxCount = sorted.length > 0 ? Math.max(...sorted.map((s) => s.mentionCount)) : 1
 
   return (
     <section>
-      <p className="t-eyebrow mb-1">AI-авторитет</p>
+      <p className="t-eyebrow mb-1">Наблюдаемые ссылки</p>
       <h2
         className="text-lg font-bold mb-1"
         style={{ fontFamily: "var(--font-serif)", color: "var(--ink)" }}
       >
-        Откуда AI берёт данные о конкурентах
+        Ссылки рядом с упоминаниями брендов
       </h2>
       <p className="text-sm mb-6" style={{ color: "var(--ink-3)" }}>
-        Источники которые формируют авторитет в вашей нише. Присутствие в них — прямой путь к росту
-        AI-видимости.
+        Ссылки из сохранённых ответов. Совместное появление бренда и URL не доказывает влияние источника на
+        AI-видимость.
       </p>
 
       <div
@@ -150,7 +150,7 @@ export function SourceAuthority({ sources, companyName, youPresent }: SourceAuth
       </div>
 
       <p className="text-xs mt-3" style={{ color: "var(--ink-3)" }}>
-        Упоминания в источниках с высоким авторитетом домена дают прямой прирост AI-видимости в течение 4–8 недель.
+        Список источников — основание для исследования тем и страниц. Авторитетность, поддержка конкретных утверждений и эффект публикаций требуют отдельной проверки.
       </p>
     </section>
   )

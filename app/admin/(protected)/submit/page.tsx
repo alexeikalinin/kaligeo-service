@@ -1,4 +1,6 @@
 "use client"
+import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
+
 
 import { useState, useEffect } from "react"
 import { useRouter } from "next/navigation"
@@ -161,15 +163,15 @@ export default function SubmitPage() {
           const limits: Record<string, number> = { BASIC: 3, STANDARD: 6, ADVANCED: 9 }
           const limit = limits[tier]
           const all = [
-            { key: "CHATGPT", label: "ChatGPT" },
-            { key: "GEMINI", label: "Gemini" },
-            { key: "YANDEXGPT", label: "YandexGPT" },
-            { key: "CLAUDE", label: "Claude" },
-            { key: "PERPLEXITY", label: "Perplexity" },
-            { key: "DEEPSEEK", label: "DeepSeek" },
-            { key: "GIGACHAT", label: "GigaChat" },
-            { key: "ALISA", label: "Алиса" },
-            { key: "GROK", label: "Grok" },
+            { key: "CHATGPT", label: PLATFORM_NAMES.CHATGPT },
+            { key: "GEMINI", label: PLATFORM_NAMES.GEMINI },
+            { key: "YANDEXGPT", label: PLATFORM_NAMES.YANDEXGPT },
+            { key: "CLAUDE", label: PLATFORM_NAMES.CLAUDE },
+            { key: "PERPLEXITY", label: PLATFORM_NAMES.PERPLEXITY },
+            { key: "DEEPSEEK", label: PLATFORM_NAMES.DEEPSEEK },
+            { key: "GIGACHAT", label: PLATFORM_NAMES.GIGACHAT },
+            { key: "ALISA", label: PLATFORM_NAMES.ALISA },
+            { key: "GROK", label: PLATFORM_NAMES.GROK },
           ]
           const toggle = (key: string) => {
             setSelectedPlatforms((prev) =>

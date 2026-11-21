@@ -1,4 +1,13 @@
-import {compatibleMeasurements} from "@/lib/analysis/measurement-compatibility"
+import { PanelCoverageSummary } from "@/components/report/PanelCoverageSummary"
+import { prepareReportJob, reportDelivery, currentPdfPath } from "@/lib/report/report-delivery"
+import { GeoMetricSummary } from "@/components/report/GeoMetricSummary"
+import { cookies } from "next/headers"
+import { getClientSession } from "@/lib/client-session"
+import { enabled as implementationEnabled, readJournal } from "@/lib/implementation/journal"
+import { ImplementationPanel } from "@/components/implementation/ImplementationPanel"
+import type { TechnicalSiteAudit } from "@/lib/analysis/technical-site-audit"
+import {basicAnalysisForJob} from "@/lib/report/basic-report"
+import { followupBaselineScore } from "@/lib/report/followup-score"
 import { projectEntityAnswers } from "@/lib/analysis/entity-visibility"
 import type { QuestionCard } from "@/lib/questions/question-cards"
 import type { EntityMeasurement } from "@/lib/analysis/entity-visibility"
@@ -45,7 +54,7 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
     where: { id },
     include: {
       report: true,
-      baselineJob: { include: { report: true } },
+      baselineJob: { include: { report: true,queryResults:true } },
       queryResults: {
         select: {
           id: true,
@@ -69,7 +78,10 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
     return <ReportPending status={job.status} jobId={id} />
   }
 
-  const report = job.report as unknown as {
+  const preparedJob=await prepareReportJob(job)
+  const delivery=reportDelivery(preparedJob)
+  if(delivery.payload.state==="partial")return <><GeoMetricSummary payload={delivery.payload}/><PanelCoverageSummary summary={delivery.payload.questionCoverage}/><p className="p-6">Панель неполна. Экспорт сводного индекса недоступен до восстановления ответов.</p></>
+  const report = { ...job.report, ...delivery.projection } as unknown as {
     overallScore: number
     visibilityScores: Record<string, {
       platform: string; score: number; citationRate: number;
@@ -85,24 +97,25 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
   }
 
   report.competitorMatrix = report.competitorMatrix.filter(competitor => !isCompetitorCategory(competitor.name))
-  const snapshot = job.analysisSnapshot as { questionCards?:QuestionCard[];entityMeasurements?:EntityMeasurement[];entityMeasurementVersion?:string; evidence?: SiteEvidence; methodologyVersion?: string; baselineSourceJobId?: string; competitorEvidence?: CompetitorEvidence[] } | null
+  const snapshot = {...(job.analysisSnapshot as object??{}),...(delivery.payload.state!=="historical"?{entityMeasurements:delivery.payload.entities}:{})} as { questionCards?:QuestionCard[];entityMeasurements?:EntityMeasurement[];entityMeasurementVersion?:string; evidence?: SiteEvidence; methodologyVersion?: string; baselineSourceJobId?: string; competitorEvidence?: CompetitorEvidence[] } | null
   const directAnswers = job.queryResults.filter(r => isBrandQuestion(r.query))
   const tierConfig = getTierConfig(job.tier as Tier)
-  const comparable = job.baselineJob && compatibleMeasurements(job,job.baselineJob)
+  const baselineDelivery=job.baselineJob?.report?reportDelivery(await prepareReportJob(job.baselineJob)):null
+  const comparable = job.baselineJob && followupBaselineScore(job,job.baselineJob)!==null && baselineDelivery?.payload.state==="measured"
   const comparison =
     tierConfig.hasComparison && comparable && job.baselineJob?.report
       ? compareAudits(
           {
-            overallScore: job.baselineJob.report.overallScore,
-            visibilityScores: job.baselineJob.report.visibilityScores as never,
+            overallScore: baselineDelivery!.projection!.overallScore,
+            visibilityScores: baselineDelivery!.projection!.visibilityScores as never,
             weakPoints: job.baselineJob.report.weakPoints as never,
             competitorMatrix: job.baselineJob.report.competitorMatrix as never,
             companyName: job.baselineJob.companyName,
             createdAt: job.baselineJob.createdAt,
           },
           {
-            overallScore: job.report.overallScore,
-            visibilityScores: job.report.visibilityScores as never,
+            overallScore: report.overallScore,
+            visibilityScores: report.visibilityScores as never,
             weakPoints: job.report.weakPoints as never,
             competitorMatrix: job.report.competitorMatrix as never,
             companyName: job.companyName,
@@ -127,7 +140,7 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
   // SoV — вычисляем на сервере для STANDARD+
   let shareOfVoice = null
   let competitivePosition = null
-  if (tierConfig.hasShareOfVoice && job.competitors.length > 0) {
+  if (!snapshot?.entityMeasurementVersion && tierConfig.hasShareOfVoice && job.competitors.length > 0) {
     // queryResults уже загружены, но без sources — делаем отдельный запрос
     const fullResults = await prisma.queryResult.findMany({ where: { jobId: id } })
     if (fullResults.length > 0) {
@@ -136,25 +149,33 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
     }
   }
 
+  const basicAnalysis=basicAnalysisForJob(preparedJob,delivery.payload)
+  const implementationOwner=implementationEnabled()&&(
+    (!!process.env.ADMIN_SESSION_TOKEN&&(await cookies()).get("admin_session")?.value===process.env.ADMIN_SESSION_TOKEN)
+    || (!!(process.env.CLIENT_SESSION_SECRET||process.env.ADMIN_SESSION_TOKEN)&&!!job.clientId&&await getClientSession()===job.clientId))
+  const implementation=implementationOwner?readJournal((await prisma.implementationJournal.findUnique({where:{jobId:id}}))?.data):null
+  const technical=(job.analysisSnapshot as {technicalAudit?:TechnicalSiteAudit}|null)?.technicalAudit
+  const taskFindings=technical?.pages.flatMap(p=>p.findings.filter(f=>f.status==="fail").map(f=>({url:p.url,id:f.id,evidence:f.evidence,action:f.action})))??[]
+
   return (
     <>
+      <GeoMetricSummary payload={delivery.payload}/><PanelCoverageSummary summary={delivery.payload.questionCoverage}/>
       {job.source==="qa-acceptance"&&!snapshot?.entityMeasurementVersion?<aside className="mx-auto max-w-6xl p-6 border border-amber-600">Исторический тестовый аудит: вопросы не прошли новую проверку. Результаты не используются как исходная точка новой методики.</aside>:null}
-      {snapshot?.entityMeasurements?.length ? <section className="mx-auto max-w-6xl p-6 space-y-4"><h2 className="text-xl font-semibold">Видимость выбранных сущностей</h2><p>Упоминания компании, её продуктов и продавца считаются отдельно. Сводный индекс ниже — доля спонтанных ответов, в которых названа целевая сущность соответствующего вопроса. Прямые брендовые вопросы исключены. Это не оценка качества продуктов или доказательство знания компании моделью.</p>{snapshot.entityMeasurements.map((m,i)=><article key={`${m.entityId}-${m.metric}-${i}`} className="border rounded p-4"><h3>{m.name} · {{company:"Компания","owned-product":"Продукт портфеля",seller:"Продавец"}[m.metric]??m.metric} · {m.audienceName}</h3><p>{m.rate===null?"Не измерено":`${m.mentions} из ${m.answers} ответов — ${m.rate}%`}</p>{m.platforms.map(p=><p key={p.platform}>{p.platform}: {p.mentions}/{p.answers} ({p.rate}%)</p>)}<details><summary>Подтверждающие фрагменты ответов</summary>{m.evidence.map((e,j)=><blockquote key={j}><p>{e.platform}: {e.query}</p><p>{e.quote}</p></blockquote>)}</details></article>)}</section>:null}
+      {!basicAnalysis&&snapshot?.entityMeasurements?.length ? <section className="mx-auto max-w-6xl p-6 space-y-4"><h2 className="text-xl font-semibold">Видимость выбранных сущностей</h2><p>Упоминания компании, её продуктов и продавца считаются отдельно. Сводный индекс ниже — доля спонтанных ответов, в которых названа целевая сущность соответствующего вопроса. Прямые брендовые вопросы исключены. Это не оценка качества продуктов или доказательство знания компании моделью.</p>{snapshot.entityMeasurements.map((m,i)=><article key={`${m.entityId}-${m.metric}-${i}`} className="border rounded p-4"><h3>{m.name} · {{company:"Компания","owned-product":"Продукт портфеля",seller:"Продавец"}[m.metric]??m.metric} · {m.audienceName}</h3><p>{m.rate===null?"Не измерено":`${m.mentions} из ${m.answers} ответов — ${m.rate}%`}</p>{m.platforms.map(p=><p key={p.platform}>{p.platform}: {p.mentions}/{p.answers} ({p.rate}%)</p>)}<details><summary>Подтверждающие фрагменты ответов</summary>{m.evidence.map((e,j)=><blockquote key={j}><p>{e.platform}: {e.query}</p><p>{e.quote}</p></blockquote>)}</details></article>)}</section>:null}
 
+      <section className="mx-auto max-w-6xl p-6"><h2 className="text-lg font-semibold">Паспорт измерения</h2>{delivery.notes.map((note,i)=><p className="mt-2 break-words text-sm" key={i}>{note}</p>)}</section>
+      {implementation&&<ImplementationPanel jobId={id} initial={implementation} findings={taskFindings} platforms={job.selectedPlatforms}/> }
       <ReportDashboard
-        measurementMode={!!snapshot?.entityMeasurementVersion}
+        basicAnalysis={basicAnalysis}
+        measurementMode={delivery.payload.state!=="historical"}
         job={{
           id: job.id,
           companyName: job.companyName,
           websiteUrl: job.websiteUrl,
           niche: job.niche,
           tier: job.tier,
-          coverage: getTierConfig(job.tier as Tier).platforms.map((platform) => ({
-            platform,
-            expected: Array.isArray(job.generatedQueries) ? job.generatedQueries.length : getTierConfig(job.tier as Tier).queryCount,
-            answered: job.queryResults.filter((result) => result.platform === platform).length,
-          })),
-          pdfUrl: job.pdfUrl,
+          coverage: delivery.payload.state==="historical"?[]:delivery.coverage,
+          pdfUrl: tierConfig.hasPdf?currentPdfPath(job):null,
           completedAt: job.completedAt,
           clientEmail: job.clientEmail,
           reportToken: job.reportToken,

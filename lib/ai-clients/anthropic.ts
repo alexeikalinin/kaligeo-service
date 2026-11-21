@@ -1,21 +1,23 @@
+import { responseMetadata } from "./response-metadata"
+import { MEASUREMENT_CONFIG } from "./measurement-config"
 import { captureAiUsage } from "../analysis/ai-meter"
 import Anthropic from "@anthropic-ai/sdk"
-import type { AIClient } from "./types"
+import type { AIClient, MeasuredResponse, QueryOptions } from "./types"
 import { AUDIT_SYSTEM_PROMPT } from "./types"
 
-export const anthropicClient: AIClient = {
-  name: "Claude",
-  isConfigured: () => !!process.env.ANTHROPIC_API_KEY,
-  async query(prompt, systemPrompt = AUDIT_SYSTEM_PROMPT, options) {
+async function measured(prompt: string, systemPrompt = AUDIT_SYSTEM_PROMPT, options?: QueryOptions): Promise<MeasuredResponse> {
     const client = new Anthropic({ maxRetries:0, apiKey: process.env.ANTHROPIC_API_KEY })
     const response = await client.messages.create({
-      model: "claude-haiku-4-5-20251001",
-      max_tokens: 1000,
+      model: MEASUREMENT_CONFIG.CLAUDE.model,
+      max_tokens: MEASUREMENT_CONFIG.CLAUDE.maxOutputTokens,
       system: systemPrompt,
       messages: [{ role: "user", content: prompt }],
     },{signal:options?.signal})
     captureAiUsage({inputTokens:response.usage.input_tokens,outputTokens:response.usage.output_tokens})
-    const block = response.content[0]
-    return block?.type === "text" ? block.text : ""
-  },
+    return {response:response.content.filter(b=>b.type==="text").map(b=>b.text).join("\n"),metadata:responseMetadata({dialect:"anthropic",model:response.model,id:response._request_id,responseId:response.id,finishReason:response.stop_reason,inputTokens:response.usage.input_tokens,outputTokens:response.usage.output_tokens})}
+}
+export const anthropicClient: AIClient = {
+  name: "Claude", isConfigured: () => !!process.env.ANTHROPIC_API_KEY,
+  queryMeasured: measured,
+  async query(prompt, systemPrompt, options) { return (await measured(prompt, systemPrompt, options)).response },
 }

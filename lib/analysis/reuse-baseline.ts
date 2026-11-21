@@ -28,7 +28,7 @@ export async function reuseBaseline(targetId: string, sourceId: string) {
       status: "COMPLETED", completedAt: source.completedAt, errorMessage: null,
       generatedQueries: queries, selectedPlatforms: source.selectedPlatforms, competitors: source.competitors,
       pdfUrl: source.pdfUrl, executionDiagnostics: source.executionDiagnostics ?? undefined,
-      analysisSnapshot: JSON.parse(JSON.stringify({ ...(source.analysisSnapshot as object ?? {}), internalAiUsage: [], baselineSourceJobId: sourceId, measurementKind: "reused-baseline" })),
+      analysisSnapshot: JSON.parse(JSON.stringify({ ...(source.analysisSnapshot as object ?? {}), internalAiUsage: [], baselineSourceJobId: (source.analysisSnapshot as {baselineSourceJobId?:string}|null)?.baselineSourceJobId ?? sourceId, measurementKind: "reused-baseline" })),
     } })
     return { jobId: targetId, reusedFrom: sourceId, aiCalls: 0 }
   }, { timeout: 120000 })

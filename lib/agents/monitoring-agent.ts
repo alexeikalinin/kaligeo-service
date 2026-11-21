@@ -1,172 +1,128 @@
-/**
- * monitoring-agent — spot-check AI-видимости бренда без полного аудита.
- *
- * Берёт 5 самых репрезентативных запросов из оригинального аудита,
- * перезапускает их на активных платформах и сравнивает с baseline.
- *
- * Вызывается из:
- * - trigger/monitoring.ts (scheduled cron, еженедельно)
- * - admin API вручную
- */
-
+import { reportedModel } from "../analysis/model-identity"
+import { monitoringPanel } from "../analysis/monitoring-panel"
+import { measureResponse } from "../analysis/measure-response"
+import { journalEnabled } from "../analysis/measurement-journal"
+import { responseEligibility } from "../ai-clients/response-metadata"
+import type { SourceEvidence } from "../analysis/source-evidence"
+import { createMeasurementPassport, readMeasurementPassport } from "../analysis/measurement-passport"
+/** Limited fixed-panel diagnostic. Never extrapolates the full audit score. */
 import { prisma } from "../prisma"
 import { AI_CLIENTS } from "../ai-clients"
-import { extractMentions } from "../analysis/extract-mentions"
+import { literalMention } from "../analysis/entity-visibility"
+import type { QuestionCard } from "../questions/question-cards"
 
-export type AlertLevel = "ok" | "warn" | "critical"
-
+export type AlertLevel = "ok" | "warn" | "critical" | "insufficient_data" | "needs_confirmation"
 export interface PlatformSpotResult {
   platform: string
+  queriesPlanned: number
   queriesChecked: number
-  mentionsBefore: number   // из оригинальных QueryResult
-  mentionsNow: number      // из spot-check
-  mentionRateBefore: number // 0–1
-  mentionRateNow: number
-  delta: number            // mentionRateNow - mentionRateBefore (отрицательное = деградация)
+  failures: number
+  mentionsBefore: number
+  mentionsNow: number
+  mentionRateBefore: number | null
+  mentionRateNow: number | null
+  delta: number | null
 }
-
 export interface MonitoringResult {
   jobId: string
   companyName: string
   baselineScore: number
-  estimatedCurrentScore: number  // оценка на основе mention rate
-  scoreDelta: number
+  /** Deprecated: a small panel cannot estimate the full audit score. */
+  estimatedCurrentScore: null
+  scoreDelta: null
+  panelBaselineRate: number | null
+  panelCurrentRate: number | null
+  panelDelta: number | null
+  coverage: number
   alertLevel: AlertLevel
   platformResults: PlatformSpotResult[]
   summary: string
   checkedAt: string
 }
 
-const SPOT_QUERY_COUNT = 5  // сколько запросов прогоняем на spot-check
-const WARN_THRESHOLD = -10  // падение score на 10+ → warn
-const CRITICAL_THRESHOLD = -20  // падение на 20+ → critical
-
-export async function runMonitoringAgent(jobId: string): Promise<MonitoringResult> {
+export async function runMonitoringAgent(jobId: string, cycleKey = new Date().toISOString().slice(0,10)): Promise<MonitoringResult> {
   const job = await prisma.auditJob.findUniqueOrThrow({
     where: { id: jobId },
-    include: {
-      report: true,
-      queryResults: {
-        orderBy: { createdAt: "asc" },
-      },
-    },
+    include: { report: true, queryResults: { orderBy: { createdAt: "asc" } } },
   })
-
   if (!job.report) throw new Error(`[monitoring-agent] Нет отчёта для jobId=${jobId}`)
-
-  const baselineScore = job.report.overallScore
-
-  // Выбираем репрезентативные запросы: берём по 1 от каждой платформы,
-  // предпочитая запросы где бренд был упомянут (чтобы отследить деградацию)
-  const byPlatform = new Map<string, typeof job.queryResults>()
-  for (const qr of job.queryResults) {
-    const list = byPlatform.get(qr.platform) ?? []
-    list.push(qr)
-    byPlatform.set(qr.platform, list)
-  }
-
-  // Собираем spot-запросы: приоритет — упомянутые, потом любые
-  const spotQueries: { query: string; platform: string; wasMentioned: boolean }[] = []
-  for (const [platform, results] of byPlatform) {
-    if (!AI_CLIENTS[platform]?.isConfigured()) continue
-    const mentioned = results.filter((r) => r.brandMentioned)
-    const pool = mentioned.length > 0 ? mentioned : results
-    // Берём до SPOT_QUERY_COUNT / кол-во платформ запросов на платформу
-    const perPlatform = Math.max(1, Math.floor(SPOT_QUERY_COUNT / byPlatform.size))
-    for (const r of pool.slice(0, perPlatform)) {
-      spotQueries.push({ query: r.query, platform, wasMentioned: r.brandMentioned })
-    }
-    if (spotQueries.length >= SPOT_QUERY_COUNT) break
-  }
-
-  if (spotQueries.length === 0) {
-    throw new Error("[monitoring-agent] Нет активных платформ для spot-check")
-  }
-
-  // Запускаем spot-check параллельно по платформам
-  const spotByPlatform = new Map<string, typeof spotQueries>()
-  for (const sq of spotQueries) {
-    const list = spotByPlatform.get(sq.platform) ?? []
-    list.push(sq)
-    spotByPlatform.set(sq.platform, list)
-  }
-
-  const platformResults: PlatformSpotResult[] = []
-  let totalMentionRateBefore = 0
-  let totalMentionRateNow = 0
-  let platformCount = 0
-
-  await Promise.allSettled(
-    Array.from(spotByPlatform.entries()).map(async ([platform, queries]) => {
-      const client = AI_CLIENTS[platform]
-      if (!client?.isConfigured()) return
-
-      let mentionsNow = 0
-      const mentionsBefore = queries.filter((q) => q.wasMentioned).length
-
-      for (const { query } of queries) {
-        try {
-          const response = await client.query(query)
-          const mentions = extractMentions(response, job.companyName, job.websiteUrl, job.competitors)
-          if (mentions.brandMentioned) mentionsNow++
-          await sleep(300)
-        } catch (err) {
-          console.error(`[monitoring-agent] ${platform} error for query:`, err)
-        }
-      }
-
-      const mentionRateBefore = queries.length > 0 ? mentionsBefore / queries.length : 0
-      const mentionRateNow = queries.length > 0 ? mentionsNow / queries.length : 0
-
-      platformResults.push({
-        platform,
-        queriesChecked: queries.length,
-        mentionsBefore,
-        mentionsNow,
-        mentionRateBefore,
-        mentionRateNow,
-        delta: mentionRateNow - mentionRateBefore,
-      })
-
-      totalMentionRateBefore += mentionRateBefore
-      totalMentionRateNow += mentionRateNow
-      platformCount++
-    })
-  )
-
-  // Оцениваем текущий score через изменение mention rate
-  const avgDeltaRate =
-    platformCount > 0 ? (totalMentionRateNow - totalMentionRateBefore) / platformCount : 0
-  const estimatedCurrentScore = Math.max(0, Math.min(100, Math.round(baselineScore + avgDeltaRate * 100)))
-  const scoreDelta = estimatedCurrentScore - baselineScore
-
-  const alertLevel: AlertLevel =
-    scoreDelta <= CRITICAL_THRESHOLD ? "critical" : scoreDelta <= WARN_THRESHOLD ? "warn" : "ok"
-
-  const worstPlatform = platformResults
-    .slice()
-    .sort((a, b) => a.delta - b.delta)[0]
-
-  const summary =
-    alertLevel === "ok"
-      ? `Видимость стабильна. Текущий оценочный score: ${estimatedCurrentScore}/100 (базовый: ${baselineScore}).`
-      : alertLevel === "warn"
-      ? `Зафиксировано снижение видимости на ~${Math.abs(scoreDelta)} пунктов. Наибольшее падение на платформе ${worstPlatform?.platform ?? "—"}.`
-      : `Критическое падение видимости на ~${Math.abs(scoreDelta)} пунктов! Рекомендуется срочный полный аудит.`
-
-  return {
-    jobId,
-    companyName: job.companyName,
-    baselineScore,
-    estimatedCurrentScore,
-    scoreDelta,
-    alertLevel,
-    platformResults,
-    summary,
+  const result: MonitoringResult = {
+    jobId, companyName: job.companyName, baselineScore: job.report.overallScore,
+    estimatedCurrentScore: null, scoreDelta: null,
+    panelBaselineRate: null, panelCurrentRate: null, panelDelta: null,
+    coverage: 0, alertLevel: "insufficient_data", platformResults: [],
+    summary: "Недостаточно данных: требуется аудит с утверждёнными правилами измерения сущностей.",
     checkedAt: new Date().toISOString(),
   }
-}
-
-function sleep(ms: number) {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+  const snapshot = job.analysisSnapshot as { questionCards?: QuestionCard[]; scoreVersion?: string } | null
+  if (snapshot?.scoreVersion !== "entity-frequency-v1" || !Array.isArray(snapshot.questionCards)) return result
+  const passport = readMeasurementPassport(job.analysisSnapshot)
+  if (!passport || passport.hash !== createMeasurementPassport(job.selectedPlatforms, (job.generatedQueries as string[]) ?? []).hash) {
+    result.summary = "Конфигурация измерения изменилась. Нужен новый baseline; сравнение не выполнено."
+    return result
+  }
+  if(!journalEnabled()||!job.aiBudgetUsd||job.aiBudgetUsd<=0){
+    result.summary="Проверка не запущена: требуются журнал измерений и явный бюджет аудита."
+    return result
+  }
+  const panel=monitoringPanel(snapshot.questionCards)
+  if(!panel){result.summary="Короткая панель не покрывает утверждённые группы. Требуется полный повторный аудит.";return result}
+  const cards=panel.cards
+  const runKey=`monitor:${cycleKey}:${panel.hash}`
+  const baselineRows=await prisma.measurementObservation.findMany({where:{jobId,runKey:"audit",trial:0,status:"COMPLETED"}})
+  const platforms = [...new Set(job.selectedPlatforms)].sort()
+  if (!cards.length || !platforms.length) return result
+  let totalPlanned = 0, totalChecked = 0
+  for (const platform of platforms) {
+    const selected = cards
+    const row: PlatformSpotResult = { platform, queriesPlanned: selected.length, queriesChecked: 0, failures: 0,
+      mentionsBefore: 0, mentionsNow: 0, mentionRateBefore: null, mentionRateNow: null, delta: null }
+    totalPlanned += selected.length
+    const client = AI_CLIENTS[platform]
+    const baselineModels=new Set(selected.map(card=>{
+      const rows=baselineRows.filter(r=>r.platform===platform&&r.query===card.query)
+      return rows.length===1?reportedModel(rows[0].sourceEvidence):null
+    }))
+    const baselineModelKnown=baselineModels.size===1&&!baselineModels.has(null)
+    for (const card of selected) {
+      const candidates=baselineRows.filter(r=>r.platform===platform&&r.query===card.query)
+      const baseline=candidates.length===1?candidates[0]:null
+      if (!baselineModelKnown || !baseline?.response?.trim() || !responseEligibility((baseline.sourceEvidence as unknown as SourceEvidence|null)?.responseMetadata,baseline.response).mention || !client?.isConfigured()) { row.failures++; continue }
+      const beforeModel=reportedModel(baseline.sourceEvidence)
+      if(!beforeModel){row.failures++;continue}
+      const baselineResponse=baseline.response
+      try {
+        const measured=await measureResponse(jobId,platform,card.query,0,runKey)
+        const afterModel=reportedModel(measured.evidence)
+        if(!afterModel||beforeModel!==afterModel){row.failures++;continue}
+        const response=measured.response
+        if (!response.trim()) { row.failures++; continue }
+        row.queriesChecked++
+        if (card.mentionRule.names.some(n => literalMention(baselineResponse, n) >= 0)) row.mentionsBefore++
+        if (card.mentionRule.names.some(n => literalMention(response, n) >= 0)) row.mentionsNow++
+      } catch {
+        row.failures++
+      }
+    }
+    totalChecked += row.queriesChecked
+    // Incomplete panels are diagnostic only; do not compare their biased subset.
+    if (row.queriesChecked === row.queriesPlanned) {
+      row.mentionRateBefore = row.mentionsBefore / row.queriesChecked
+      row.mentionRateNow = row.mentionsNow / row.queriesChecked
+      row.delta = row.mentionRateNow - row.mentionRateBefore
+    }
+    result.platformResults.push(row)
+  }
+  result.coverage = totalPlanned ? totalChecked / totalPlanned : 0
+  if (result.coverage !== 1) {
+    result.summary = `Недостаточно данных: сопоставимы ${totalChecked} из ${totalPlanned} ответов. Требуются полнота ответа и одинаковый известный идентификатор модели. Снижение видимости не установлено.`
+    return result
+  }
+  const rows = result.platformResults
+  result.panelBaselineRate = rows.reduce((s, r) => s + r.mentionRateBefore!, 0) / rows.length
+  result.panelCurrentRate = rows.reduce((s, r) => s + r.mentionRateNow!, 0) / rows.length
+  result.panelDelta = result.panelCurrentRate - result.panelBaselineRate
+  result.alertLevel = result.panelDelta < 0 ? "needs_confirmation" : "ok"
+  result.summary = `Ограниченная проверка: ${totalChecked} ответов, ${panel.groups} утверждённых групп; это не репрезентативная оценка рынка. Частота упоминаний на панели: ${Math.round(result.panelBaselineRate * 100)}% → ${Math.round(result.panelCurrentRate * 100)}%. ${result.panelDelta < 0 ? "Снижение требует повторного подтверждения." : "Снижение на этой панели не обнаружено."} Общий балл аудита не пересчитывался.`
+  return result
 }

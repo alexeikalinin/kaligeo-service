@@ -1,3 +1,4 @@
+import { confirmedDrop } from "../lib/analysis/measurement-series"
 import { schedules } from "@trigger.dev/sdk/v3"
 import { getMarketConfig, type Market } from "../lib/market"
 import { prisma } from "@/lib/prisma"
@@ -22,6 +23,7 @@ export const monitoringAlerts = schedules.task({
     const activeJobs = await prisma.auditJob.findMany({
       where: {
         subscriptionActiveUntil: { gt: new Date() },
+        OR:[{source:null},{source:{not:"qa-acceptance"}}],
         status: "COMPLETED",
         emailOptOut: false,
       },
@@ -32,39 +34,27 @@ export const monitoringAlerts = schedules.task({
     const byClient = new Map<string, typeof activeJobs[number]>()
     for (const job of activeJobs) {
       if (!MONITOR_TIERS.has(job.subscriptionTier ?? "")) continue
-      if (!byClient.has(job.clientEmail)) {
-        byClient.set(job.clientEmail, job)
+      const scope=JSON.stringify([job.clientId,job.clientEmail,job.market,job.websiteUrl])
+      if (!byClient.has(scope)) {
+        byClient.set(scope, job)
       }
     }
 
     let alertsSent = 0
 
-    for (const [email, latestJob] of byClient) {
+    for (const latestJob of byClient.values()) {
+      const email=latestJob.clientEmail
       // Найти предыдущий завершённый аудит для этого клиента
-      const previousJob = await prisma.auditJob.findFirst({
-        where: {
-          clientEmail: email,
-          market: latestJob.market,
-          websiteUrl: latestJob.websiteUrl,
-          OR: [{ source: null }, { source: { not: "qa-acceptance" } }],
-          status: "COMPLETED",
-          id: { not: latestJob.id },
-        },
-        include: { report: { select: { overallScore: true } } },
-        orderBy: { completedAt: "desc" },
-      })
-
-      if (!previousJob?.report) continue
-
-      const latestReport = await prisma.report.findUnique({
-        where: { jobId: latestJob.id },
-        select: { overallScore: true },
-      })
-
-      if (!latestReport) continue
-
+      const history=await prisma.auditJob.findMany({where:{clientEmail:email,clientId:latestJob.clientId,market:latestJob.market,websiteUrl:latestJob.websiteUrl,status:"COMPLETED",completedAt:{lt:latestJob.completedAt??new Date()},OR:[{source:null},{source:{not:"qa-acceptance"}}]},include:{report:{select:{overallScore:true}}},orderBy:{completedAt:"asc"}})
+      const latestReport=await prisma.report.findUnique({where:{jobId:latestJob.id},select:{overallScore:true}})
+      if(!latestReport)continue
+      const confirmation=confirmedDrop({...latestJob,report:latestReport},history,ALERT_THRESHOLD)
+      if(!confirmation)continue
+      const marker=`${confirmation.baseline.id}:${confirmation.first.id}:${latestJob.id}`
+      if((latestJob.analysisSnapshot as {confirmedDropNotification?:string}|null)?.confirmedDropNotification===marker)continue
+      const previousJob=confirmation.baseline
       const currentScore = latestReport.overallScore
-      const prevScore = previousJob.report.overallScore
+      const prevScore = previousJob.report!.overallScore
       const delta = currentScore - prevScore
 
       if (delta <= -ALERT_THRESHOLD) {
@@ -84,6 +74,7 @@ export const monitoringAlerts = schedules.task({
           unsub,
         })
 
+        await prisma.$executeRaw`UPDATE "AuditJob" SET "analysisSnapshot"=COALESCE("analysisSnapshot",'{}'::jsonb)||${JSON.stringify({confirmedDropNotification:marker})}::jsonb WHERE id=${latestJob.id}`
         // Telegram уведомление (admin)
         notifyScoreDrop({
           companyName: latestJob.companyName,
@@ -114,7 +105,7 @@ async function sendAlertEmail(opts: {
 }) {
   const { to, companyName, currentScore, prevScore, delta, reportUrl, unsub } = opts
 
-  await getResend().emails.send({
+  const result=await getResend().emails.send({
     from: getMarketConfig(opts.market).fromEmail,
     to,
     subject: `⚠ AI-видимость упала — ${companyName} | ${prevScore} → ${currentScore} (${delta})`,
@@ -144,8 +135,7 @@ async function sendAlertEmail(opts: {
   </div>
 
   <p style="font-size:14px;color:#374151;line-height:1.7">
-    Это может означать изменение алгоритмов AI-платформ, активность конкурентов или потерю авторитетности источников.
-    Откройте отчёт, чтобы найти причину и план исправления.
+    На сопоставимой панели снижение повторилось в отдельном полном аудите спустя не менее 24 часов. Причина изменения и статистическая значимость по этим данным не установлены.
   </p>
 
   <div style="text-align:center;margin:28px 0">
@@ -162,4 +152,5 @@ async function sendAlertEmail(opts: {
 </body>
 </html>`,
   })
+  if(result.error)throw new Error("Alert delivery rejected")
 }

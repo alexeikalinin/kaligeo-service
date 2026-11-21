@@ -2,7 +2,6 @@
 
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-import { ScoreRing } from "@/components/report/ScoreRing"
 import type { DomainCheckResponse, DomainCheckResult } from "@/app/api/tools/domain-check/route"
 
 const IMPACT_LABEL = { high: "Критично", medium: "Важно", low: "Желательно" }
@@ -143,7 +142,7 @@ export default function DomainCheckWidget() {
               borderBottom: "1px solid var(--rule)",
             }}
           >
-            <ScoreRing score={result.score} size={88} strokeWidth={7} animated />
+
             <div>
               <div
                 style={{
@@ -155,7 +154,7 @@ export default function DomainCheckWidget() {
                   marginBottom: "4px",
                 }}
               >
-                AI-готовность
+                Экспресс-проверка
               </div>
               <div
                 style={{
@@ -165,15 +164,7 @@ export default function DomainCheckWidget() {
                   color: "var(--ink)",
                 }}
               >
-                {result.score === 100
-                  ? "Отличная — сайт полностью готов"
-                  : result.score >= 75
-                    ? "Хорошая — остались детали"
-                    : result.score >= 50
-                      ? "Средняя — есть что улучшить"
-                      : result.score >= 25
-                        ? "Низкая — критические пробелы"
-                        : "Сайт не готов к AI-индексации"}
+                Базовые технические проверки
               </div>
               <div style={{ fontSize: "12px", color: "var(--ink-3)", marginTop: "4px" }}>
                 {new URL(result.url).hostname}
@@ -213,12 +204,11 @@ export default function DomainCheckWidget() {
                 Шаг 2
               </span>
               <span style={{ fontSize: "14px", fontWeight: 600, color: "var(--ink)" }}>
-                Как вас <em>реально видят</em> AI-ассистенты?
+                Упоминают ли вас ответы AI-моделей?
               </span>
             </div>
             <p style={{ margin: "0 0 14px", fontSize: "13px", color: "var(--ink-3)", lineHeight: 1.55 }}>
-              Техническая готовность — это фундамент. Шаг 2: запустим реальные запросы
-              к ChatGPT, Claude и Perplexity и посмотрим, упоминают ли они вас — бесплатно, ~2 мин.
+              Шаг 2: отправим вопросы через API доступных AI-моделей и проверим упоминания. Результат зависит от режима модели и не представляет все пользовательские поисковые ответы.
             </p>
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
               <button
@@ -320,7 +310,7 @@ function CheckRow({ check, last }: { check: DomainCheckResult; last: boolean }) 
       >
         {/* Status icon */}
         <span style={{ fontSize: "18px", flexShrink: 0 }}>
-          {check.passed ? "✅" : "❌"}
+          {check.passed === null ? "❔" : check.passed ? "✅" : check.impact === "low" ? "ℹ️" : "❌"}
         </span>
 
         {/* Label */}
@@ -338,7 +328,7 @@ function CheckRow({ check, last }: { check: DomainCheckResult; last: boolean }) 
               flexShrink: 0,
             }}
           >
-            {IMPACT_LABEL[check.impact]}
+            {check.passed === null ? "Не проверено" : check.impact === "low" ? "Информация" : IMPACT_LABEL[check.impact]}
           </span>
         )}
 
@@ -368,7 +358,7 @@ function CheckRow({ check, last }: { check: DomainCheckResult; last: boolean }) 
             lineHeight: 1.6,
           }}
         >
-          <strong style={{ color: "var(--ink-2)" }}>Как исправить:</strong> {check.fixHint}
+          <strong style={{ color: "var(--ink-2)" }}>Что проверено:</strong> {check.fixHint}
         </div>
       )}
     </div>

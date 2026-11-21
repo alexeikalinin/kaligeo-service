@@ -80,7 +80,7 @@ const ALL_WEAKPOINTS = [
   {
     id: "faq",
     title: "Нет структурированного FAQ",
-    description: `Perplexity и ChatGPT активно цитируют FAQ-контент. Конкуренты имеют 15–40 вопросов с ответами.`,
+    description: `Учебный пример проверки: сопоставьте выбранные вопросы и страницы с ответами. Эффект FAQ на цитирование в этом примере не измерен.`,
     severity: "high" as const, detected: true,
   },
   {
@@ -98,7 +98,7 @@ const ALL_WEAKPOINTS = [
   {
     id: "entity",
     title: "Слабые сигналы сущности (Entity Signals)",
-    description: "ChatGPT и Claude не уверены, что описывают именно вашу компанию — нет чёткой связки между названием, сайтом и нишей.",
+    description: "Гипотеза для проверки: сопоставить название, сайт и нишу с утверждёнными фактами. Причины ошибок API-ответа не установлены.",
     severity: "medium" as const, detected: true,
   },
   {
@@ -304,7 +304,7 @@ const QUERY_RESULTS = [
   { id:"q13", platform:"YANDEXGPT",  query:"Как выбрать бухгалтерскую компанию для малого бизнеса",  response:`При выборе бухгалтерской компании обращайте внимание: наличие договора с чёткой ответственностью, опыт в вашей нише. Крупные онлайн-сервисы (${C1}, ${C3}) предлагают страхование профессиональной ответственности.`, brandMentioned:false, sentiment:"absent" },
   // CLAUDE
   { id:"q14", platform:"CLAUDE",     query:"Как не получить штраф от налоговой малому бизнесу?",      response:`Основные риски штрафов: несвоевременная сдача отчётности, ошибки в расчёте налогов. Сервисы ${C1} и ${C2} имеют встроенные календари налоговых событий.`, brandMentioned:false, sentiment:"absent" },
-  { id:"q15", platform:"CLAUDE",     query:"Schema.org разметка для бухгалтерской компании",          response:"Для бухгалтерской компании рекомендую @type: AccountingService. Пример компании из нашей ниши успешно использует эту разметку — AI-системы начинают правильно идентифицировать бизнес через 2–4 недели.", brandMentioned:true,  sentiment:"positive", mentionContext:"REFERENCE" as const,              mentionQuality:28 },
+  { id:"q15", platform:"CLAUDE",     query:"Schema.org разметка для бухгалтерской компании",          response:"Для бухгалтерской компании рекомендую @type: AccountingService. Проверьте соответствие разметки фактам на странице. Наличие разметки не гарантирует упоминание в AI-ответах.", brandMentioned:true,  sentiment:"positive", mentionContext:"REFERENCE" as const,              mentionQuality:28 },
   { id:"q16", platform:"CLAUDE",     query:"Надёжный онлайн-бухгалтер для ИП с персональным менеджером", response:`Для ИП важно иметь персонального бухгалтера, который отвечает за конкретный счёт. Среди нишевых провайдеров стоит рассмотреть Вашу компанию — специализируется на ИП и малом бизнесе, предлагает персональное сопровождение. Также популярны ${C1} и ${C5}.`, brandMentioned:true,  sentiment:"positive", mentionContext:"ALTERNATIVE" as const,            mentionQuality:42 },
   // PERPLEXITY
   { id:"q17", platform:"PERPLEXITY", query:"Стоимость бухгалтерского обслуживания малого бизнеса",    response:`Стоимость варьируется от 3 000 до 30 000 рублей в месяц. Онлайн-сервисы (${C1}, ${C2}) обходятся в 2 000–8 000 руб/мес.`, brandMentioned:false, sentiment:"absent", sources:["https://www.klerk.ru/buh/"] },
@@ -363,7 +363,7 @@ function buildReport(tier: Tier) {
         ],
         "60d": [
           { title: "3 экспертные статьи", description: "Гайды по УСН, стоимости бухгалтерии и выбору подрядчика", effort: "medium" as const, impact: "high" as const },
-          { title: "Кейс с результатами клиента", description: "Структура: проблема → решение → цифры. Самый цитируемый формат", effort: "medium" as const, impact: "medium" as const },
+          { title: "Кейс с результатами клиента", description: "Структура: проблема → решение → цифры. Цитирование этого формата требует отдельного измерения", effort: "medium" as const, impact: "medium" as const },
         ],
         "90d": [
           { title: "Упоминания в авторитетных источниках", description: "Экспертный комментарий на Klerk.ru, регистрация на Habr Q&A", effort: "high" as const, impact: "high" as const },
@@ -386,7 +386,7 @@ function buildReport(tier: Tier) {
           action: "Добавить JSON-LD разметку Organization",
           howTo: "Вставь этот код в <head> главной страницы.",
           timeEstimate: "30 минут",
-          impact: "ChatGPT и Claude начнут правильно идентифицировать компанию через 2–4 недели",
+          impact: "Гипотеза: оценить изменения на сопоставимых повторных замерах; рост и срок эффекта неизвестны",
           code: `<script type="application/ld+json">
 {
   "@context": "https://schema.org",

@@ -62,7 +62,7 @@ export const freemiumSequence = task({
     await getResend().emails.send({
       from,
       to: email,
-      subject: `3 причины, почему ChatGPT не знает про ${companyName}`,
+      subject: `${companyName}: три направления проверки AI-видимости`,
       html: emailTemplate2({ companyName, niche, auditUrl: auditLink(appUrl, scanId, 2), unsub }),
     })
 
@@ -183,7 +183,7 @@ function emailTemplate1({
   </div>
 
   <p style="font-size:13px;color:#9ca3af;text-align:center;margin:0 0 16px">
-    Завтра пришлём: 3 причины почему AI вас не упоминает — и что с этим делать
+    Завтра пришлём: три направления проверки AI-видимости
   </p>
 
   <div style="text-align:center;">
@@ -202,23 +202,23 @@ function emailTemplate2({
   unsub: string
 }) {
   return emailWrapper(`
-  <h2 style="font-size:20px;font-weight:700;margin:0 0 16px;">3 причины, почему ChatGPT не знает про ${companyName}</h2>
+  <h2 style="font-size:20px;font-weight:700;margin:0 0 16px;">${companyName}: три направления проверки AI-видимости</h2>
 
-  <p style="color:#374151;line-height:1.6;">AI-поисковики (ChatGPT, Perplexity, Gemini) берут информацию из конкретных источников. Если вас там нет — вы невидимы.</p>
+  <p style="color:#374151;line-height:1.6;">API-режимы и пользовательские приложения могут отвечать по-разному. Ниже — направления проверки, а не установленные причины отсутствия бренда в вашем замере.</p>
 
   <div style="background:#fef9f0;border-left:3px solid #f59e0b;padding:12px 16px;margin:20px 0;">
-    <p style="margin:0;font-weight:600;font-size:14px;">1. Нет структурированных данных (Schema.org)</p>
-    <p style="margin:8px 0 0;font-size:13px;color:#6b7280;">AI не понимает, чем занимается ваш бизнес. FAQ, Organisation, LocalBusiness — всё это помогает AI "прочитать" ваш сайт.</p>
+    <p style="margin:0;font-weight:600;font-size:14px;">1. Проверить структурированные данные</p>
+    <p style="margin:8px 0 0;font-size:13px;color:#6b7280;">Проверьте факты и соответствие разметки содержимому страницы. Отсутствие Schema.org само по себе не объясняет отсутствие бренда в ответах.</p>
   </div>
 
   <div style="background:#fef9f0;border-left:3px solid #f59e0b;padding:12px 16px;margin:20px 0;">
-    <p style="margin:0;font-weight:600;font-size:14px;">2. Нет упоминаний на авторитетных ресурсах</p>
-    <p style="margin:8px 0 0;font-size:13px;color:#6b7280;">Отраслевые справочники, Яндекс.Бизнес, Google Maps, Forbes — оттуда AI собирает данные. Без них — вас нет.</p>
+    <p style="margin:0;font-weight:600;font-size:14px;">2. Изучить наблюдаемые источники</p>
+    <p style="margin:8px 0 0;font-size:13px;color:#6b7280;">Проверьте сохранённые ссылки и native citations. URL в тексте и совместное появление с брендом не доказывают использование страницы как источника.</p>
   </div>
 
   <div style="background:#fef9f0;border-left:3px solid #f59e0b;padding:12px 16px;margin:20px 0;">
-    <p style="margin:0;font-weight:600;font-size:14px;">3. Контент не отвечает на вопросы покупателей</p>
-    <p style="margin:8px 0 0;font-size:13px;color:#6b7280;">AI цитирует сайты, которые отвечают на конкретные вопросы. "Лучший ${niche.substring(0, 40)}" — ваш сайт должен быть ответом на такие запросы.</p>
+    <p style="margin:0;font-weight:600;font-size:14px;">3. Сопоставить вопросы и страницы</p>
+    <p style="margin:8px 0 0;font-size:13px;color:#6b7280;">Выберите релевантные вопросы ниши «${niche.substring(0, 40)}» и страницы с проверяемыми ответами. Полезный контент не гарантирует цитирование.</p>
   </div>
 
   <p style="font-size:14px;color:#374151;">Полный аудит покажет, каких именно элементов не хватает <strong>${companyName}</strong> и как их добавить.</p>
@@ -327,16 +327,15 @@ function emailTemplate5({
   <h2 style="font-size:20px;font-weight:700;margin:0 0 16px;color:#111827">${companyName}: что происходит с AI-видимостью в вашей нише</h2>
 
   <p style="font-size:15px;color:#374151;line-height:1.7;margin:0 0 16px">
-    Прошло две недели с момента вашей проверки. AI-алгоритмы обновляются каждые 2–4 недели,
-    и конкурентная картина в нише <em>"${niche.substring(0, 60)}"</em> меняется.
+    Прошло две недели с момента проверки ниши <em>"${niche.substring(0, 60)}"</em>. Без нового сопоставимого замера направление изменений неизвестно.
   </p>
 
   <div style="background:#f9fafb;border-radius:12px;padding:20px;margin:0 0 20px">
-    <p style="margin:0 0 12px;font-size:13px;font-weight:600;color:#111827">Что влияет на AI-видимость прямо сейчас</p>
+    <p style="margin:0 0 12px;font-size:13px;font-weight:600;color:#111827">Что можно проверить перед повторным замером</p>
     ${[
-      ["Wikipedia и Wikidata", "ChatGPT берёт 40–48% данных оттуда. Один раз создали — работает годами."],
-      ["Schema.org разметка", "30 минут работы. AI начинает правильно идентифицировать ваш бизнес."],
-      ["FAQ-страница с ответами ≤60 слов", "Именно такой формат AI цитирует дословно в своих ответах."],
+      ["Wikipedia и Wikidata", "Проверяйте присутствие в источниках, действительно наблюдаемых в вашем режиме; универсальная доля данных неизвестна."],
+      ["Schema.org разметка", "Сопоставьте разметку с фактами на странице; наличие разметки не гарантирует упоминание."],
+      ["Ответы на релевантные вопросы", "Проверьте ясность и подтверждённость ответов. Универсального лимита длины для цитирования нет."],
     ].map(([t, d]) => `<div style="padding:8px 0;border-bottom:1px solid #e5e7eb">
       <p style="margin:0 0 2px;font-size:13px;font-weight:600;color:#111827">→ ${t}</p>
       <p style="margin:0;font-size:12px;color:#6b7280">${d}</p>

@@ -1,3 +1,15 @@
+import { followupBaselineScore } from "../lib/report/followup-score"
+import { currentPdfPath } from "../lib/report/report-delivery"
+import { summarizeModelIdentity } from "../lib/analysis/model-identity"
+import { responseEligibility } from "../lib/ai-clients/response-metadata"
+import type { SourceEvidence } from "../lib/analysis/source-evidence"
+import { auditTechnicalSite, type TechnicalSiteAudit } from "../lib/analysis/technical-site-audit"
+import { createEntityComparisonPanel, calculateEntitySoV, type EntityComparisonPanel } from "../lib/analysis/entity-share-of-voice"
+import { calculateRecommendationMetrics } from "../lib/analysis/recommendation-metrics"
+import { calculateCitationMetrics } from "../lib/analysis/citation-metrics"
+import { journalEnabled } from "../lib/analysis/measurement-journal"
+import { createMeasurementPassport, readMeasurementPassport } from "../lib/analysis/measurement-passport"
+import {buildBasicAnalysis} from "../lib/report/basic-analysis"
 import { auditFailure } from "../lib/analysis/audit-failure"
 import {ensurePlatformsReady,PlatformPreflightError} from "../lib/ai-clients/preflight"
 import { withInternalUsage } from "../lib/analysis/internal-usage"
@@ -28,7 +40,7 @@ import { executeQueriesOnPlatform } from "./steps/execute-queries"
 import { generateQueries, type SiteContext } from "./steps/generate-queries"
 import { renderAndUploadPdf } from "./steps/render-pdf"
 import { sendReportEmail, sendFollowUpEmail } from "./steps/deliver"
-import { calculateVisibilityScores, calculateOverallScore } from "../lib/analysis/calculate-scores"
+import { calculateVisibilityScores } from "../lib/analysis/calculate-scores"
 import { buildCompetitorMatrix } from "../lib/analysis/competitor-matrix"
 import { aggregateSources } from "../lib/analysis/aggregate-sources"
 import { generateActionPlan } from "../lib/report/action-plan-gen"
@@ -114,7 +126,7 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
       if(review?.state!=="approved"||review.hash!==mapHash(map)||!isQuestionSetApproved(queries,source.questionReview as QuestionReview))throw Error("Baseline approvals missing")
       assertCardsApproved(source.questionCards as QuestionCard[],queries,map)
       const inherited:Record<string,unknown>={...(job.analysisSnapshot as object??{})}
-      for(const key of ["businessMap","businessMapReview","questionCards","questionCardsVersion","questionReview","questionSetVersion"])inherited[key]=source[key]
+      for(const key of ["businessMap","businessMapReview","questionCards","questionCardsVersion","questionReview","questionSetVersion","entityComparisonPanel","comparisonSelection"])inherited[key]=source[key]
       inherited.inheritedMeasurementFrom=baseline.id
       await prisma.auditJob.update({where:{id:jobId},data:{generatedQueries:queries,selectedPlatforms:baseline.selectedPlatforms,analysisSnapshot:JSON.parse(JSON.stringify(inherited))}})
       job.generatedQueries=queries;job.selectedPlatforms=baseline.selectedPlatforms;job.analysisSnapshot=JSON.parse(JSON.stringify(inherited));resume=true
@@ -306,6 +318,26 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
 
     await prisma.auditJob.update({ where: { id: jobId }, data: { selectedPlatforms: expectedPlatforms as never } })
 
+    // Freeze the actual request configuration before paying for survey calls.
+    const passportJob = await prisma.auditJob.findUniqueOrThrow({ where: { id: jobId }, select: { analysisSnapshot: true } })
+    const savedPassport = readMeasurementPassport(passportJob.analysisSnapshot)
+    const currentPassport = createMeasurementPassport(expectedPlatforms, queries)
+    if (savedPassport && savedPassport.hash !== currentPassport.hash && platformsToUse.length) {
+      throw new Error("Measurement configuration changed: create a new audit instead of mixing request modes")
+    }
+    if (!savedPassport && savedResults.length === 0) {
+      await prisma.auditJob.update({ where: { id: jobId }, data: { analysisSnapshot: JSON.parse(JSON.stringify({ ...(passportJob.analysisSnapshot as object ?? {}), measurementPassport: currentPassport })) } })
+    }
+    if (!savedPassport && savedResults.length > 0 && platformsToUse.length) {
+      throw new Error("Historical partial answers have no measurement passport: start a new audit")
+    }
+
+    const frozenComparison=(passportJob.analysisSnapshot as {entityComparisonPanel?:EntityComparisonPanel}|null)?.entityComparisonPanel
+    if(frozenComparison){
+      const reconstructed=createEntityComparisonPanel(questionCards,expectedPlatforms,currentPassport.hash,frozenComparison.groups.map(g=>({entityId:g.entityId,audienceId:g.audienceId,competitors:g.members.filter(m=>!m.target).map(m=>({id:m.id,name:m.name,aliases:m.names.filter(n=>n!==m.name)}))})))
+      if(reconstructed.hash!==frozenComparison.hash)throw new Error("Comparison scope changed; create a new baseline")
+    }
+
     const executionOutcomes = await Promise.allSettled(
       platformsToUse.map((platform) =>
         executeQueriesOnPlatform(jobId, missingQueries(platform), platform, job.companyName, job.websiteUrl, job.competitors)
@@ -332,7 +364,14 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     const coverage = checkCoverage(queries, expectedPlatforms, allResults)
     if (coverage.some(c => c.missing.length)) throw new Error(`Incomplete audit: ${coverage.filter(c => c.missing.length).map(c => `${c.platform}: missing ${c.missing.length}/${c.expected}`).join("; ")}`)
 
-    const fingerprint = analysisFingerprint({ version: METHODOLOGY_VERSION, internalModels: INTERNAL_MODEL_VERSION, measurementRules:measurementVersion(businessMap,questionCards), company: job.companyName, niche: job.niche, evidence: siteEvidence, answers: allResults.map(r => [r.id, r.platform, r.query, r.response]).sort((a, b) => a[0].localeCompare(b[0])) })
+    const technicalJob=await prisma.auditJob.findUniqueOrThrow({where:{id:jobId},select:{analysisSnapshot:true}})
+    let technicalAudit=(technicalJob.analysisSnapshot as {technicalAudit?:TechnicalSiteAudit}|null)?.technicalAudit
+    if(process.env.TECHNICAL_AUDIT_ENABLED==="true"&&!technicalAudit){
+      technicalAudit=await auditTechnicalSite(job.websiteUrl)
+      await prisma.$executeRaw`UPDATE "AuditJob" SET "analysisSnapshot"=COALESCE("analysisSnapshot",'{}'::jsonb)||${JSON.stringify({technicalAudit})}::jsonb WHERE id=${jobId}`
+    }
+
+    const fingerprint = analysisFingerprint({ version: METHODOLOGY_VERSION, internalModels: INTERNAL_MODEL_VERSION, measurementRules:measurementVersion(businessMap,questionCards), company: job.companyName, niche: job.niche, evidence: {siteEvidence,technicalAudit}, answers: allResults.map(r => [r.id, r.platform, r.query, r.response]).sort((a, b) => a[0].localeCompare(b[0])) })
     if (config.hasCompetitorMatrix) {
       const evidence = await cachedAnalysisStage(jobId, "competitor-discovery", fingerprint, () => discoverCompetitors(allResults, job.companyName, job.niche))
       job.competitors = namedCompetitors([...new Set([...job.competitors, ...evidence.map(e => e.name)])]).slice(0,baseTier==="BASIC"?3:10)
@@ -355,12 +394,22 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     if(!scopedResults.length)throw Error("Нет спонтанных вопросов для утверждённых направлений")
     const platformScores = calculateVisibilityScores(scopedResults)
     for(const score of Object.values(platformScores)){score.score=Math.round(100*score.mentionCount/score.totalQueries);score.rawScore=score.score;delete score.capApplied}
-    const overallScore = calculateOverallScore(platformScores)
+    const overallScore = scopedResults.length?Math.round(100*scopedResults.filter(r=>r.brandMentioned).length/scopedResults.length):0
     const competitorMatrix = config.hasCompetitorMatrix
       ? buildCompetitorMatrix(scopedResults, job.competitors)
       : []
-    const weakPoints = [{id:"scoped-coverage",title:"Охват выбранных сущностей",detected:overallScore<100,severity:"medium" as const,description:`Целевая сущность найдена в ${scopedResults.filter(r=>r.brandMentioned).length} из ${scopedResults.length} спонтанных ответов. Это частота упоминаний, не доказательство причины или рекомендация модели.`}]
+    const basicAnalysis=["BASIC","MONITOR_START"].includes(job.tier)?buildBasicAnalysis(job.companyName,scopedResults,competitorMatrix.map(c=>c.name)):undefined
+    const weakPoints = basicAnalysis?basicAnalysis.findings.slice(1,4).map((f,i)=>({id:`basic-observation-${i}`,title:f.title,detected:true,severity:"medium" as const,description:f.detail})):[{id:"scoped-coverage",title:"Охват выбранных сущностей",detected:overallScore<100,severity:"medium" as const,description:`Целевая сущность найдена в ${scopedResults.filter(r=>r.brandMentioned).length} из ${scopedResults.length} спонтанных ответов. Это частота упоминаний, не доказательство причины или рекомендация модели.`}]
     const sourcesReport = aggregateSources(allResults, job.websiteUrl, job.competitors)
+    const observations = journalEnabled() ? await prisma.measurementObservation.findMany({ where: { jobId, runKey: "audit", trial: 0, status: "COMPLETED" } }) : []
+    const activePassport = savedPassport ?? (savedResults.length === 0 ? currentPassport : null)
+    const modelIdentity = activePassport ? summarizeModelIdentity(expectedPlatforms, queries, activePassport.hash, observations) : undefined
+    const citationMetrics = calculateCitationMetrics(scopedResults, observations, job.websiteUrl)
+    const recommendationMetrics = calculateRecommendationMetrics(scopedResults,questionCards,expectedPlatforms,observations.map(o=>({platform:o.platform,query:o.query,usable:responseEligibility((o.sourceEvidence as unknown as SourceEvidence|null)?.responseMetadata,o.response??"").recommendation})))
+    const entitySoV=frozenComparison?calculateEntitySoV(frozenComparison,allResults):undefined
+    const citationJob = await prisma.auditJob.findUniqueOrThrow({ where: { id: jobId }, select: { analysisSnapshot: true } })
+    await prisma.auditJob.update({ where: { id: jobId }, data: { analysisSnapshot: JSON.parse(JSON.stringify({ ...(citationJob.analysisSnapshot as object ?? {}), citationMetrics, recommendationMetrics, entitySoV, modelIdentity })) } })
+
 
     // Historical industry scores use a different denominator and are not comparable.
     const nicheBenchmark = undefined
@@ -379,7 +428,7 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
       gapsAnalysis = await cachedAnalysisStage(jobId, "gaps", `${fingerprint}:evidence-v4`, () => runAnalysisAgent(jobId, "gaps"))
       sentimentAnalysis = await cachedAnalysisStage(jobId, "sentiment", fingerprint, () => runAnalysisAgent(jobId, "sentiment"))
       contentRecommendationsRaw = await cachedAnalysisStage(jobId, "content", fingerprint, () => runContentAgent({
-        verifiedEvidence: {siteEvidence,businessMap,entityMeasurements}, companyName: job.companyName, niche: job.niche,
+        verifiedEvidence: {siteEvidence,technicalAudit,businessMap,entityMeasurements}, companyName: job.companyName, niche: job.niche,
         weakPoints: weakPoints.filter(w => w.detected).map(w => w.title), competitorStrengths: [],
       }))
       competitorGaps = await cachedAnalysisStage(jobId, "competitor-gaps", fingerprint, () => runCompetitorGapsAgent(jobId, job.competitors))
@@ -401,7 +450,7 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
       if (isAdvanced) {
         // Advanced: детальный план внедрения с конкретными шагами
         actionPlan = await cachedAnalysisStage(jobId, "growth-plan", `${fingerprint}:evidence-v4`, () => runGrowthPlanAgent({
-          verifiedEvidence: {siteEvidence,businessMap,entityMeasurements},
+          verifiedEvidence: {siteEvidence,technicalAudit,businessMap,entityMeasurements},
           companyName: job.companyName,
           niche: job.niche,
           websiteUrl: job.websiteUrl,
@@ -418,7 +467,7 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
         // Standard: базовый план (GPT-4o-mini)
         actionPlan = await cachedAnalysisStage(jobId, "action-plan", fingerprint, () => generateActionPlan(
           job.companyName, job.niche, weakPoints, platformScores, overallScore,
-          baseTier, {siteEvidence,businessMap,entityMeasurements}
+          baseTier, {siteEvidence,technicalAudit,businessMap,entityMeasurements}
         ))
       }
     }
@@ -467,16 +516,17 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     await prisma.auditJob.update({ where: { id: jobId }, data: { status: "DELIVERING" } })
 
     const reportUrl = `${getMarketConfig((job.market as Market) ?? "ru").appUrl}/report/${jobId}?token=${job.reportToken}`
+    const currentPdfUrl=config.hasPdf?`${getMarketConfig((job.market as Market)??"ru").appUrl}${currentPdfPath({id:jobId,reportToken:job.reportToken})}`:undefined
 
     if (job.baselineJobId) {
-      const baselineReport = await prisma.report.findUnique({ where: { jobId: job.baselineJobId } })
+      const [latestDeliveryJob,baselineDeliveryJob]=await Promise.all([prisma.auditJob.findUniqueOrThrow({where:{id:jobId}}),prisma.auditJob.findUniqueOrThrow({where:{id:job.baselineJobId},include:{report:true,queryResults:true}})])
       await sendFollowUpEmail({market:job.market as Market,
         to: job.clientEmail,
         companyName: job.companyName,
         overallScore,
-        baselineScore: baselineReport?.overallScore ?? 0,
+        baselineScore: followupBaselineScore({...latestDeliveryJob,queryResults:allResults},baselineDeliveryJob),
         reportUrl,
-        pdfUrl,
+        pdfUrl:currentPdfUrl,
       })
     } else {
       // Извлекаем quickWins из action plan для тела письма (STANDARD/ADVANCED)
@@ -488,7 +538,7 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
         companyName: job.companyName,
         overallScore,
         reportUrl,
-        pdfUrl: pdfUrl ?? "",
+        pdfUrl: currentPdfUrl ?? "",
         hasActionPlan: config.hasActionPlan,
         quickWins: quickWinsForEmail,
       })

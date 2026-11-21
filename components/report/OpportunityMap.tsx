@@ -1,13 +1,4 @@
-const PLATFORM_LABELS: Record<string, string> = {
-  CHATGPT: "ChatGPT",
-  CLAUDE: "Claude",
-  GEMINI: "Gemini",
-  PERPLEXITY: "Perplexity",
-  DEEPSEEK: "DeepSeek",
-  YANDEXGPT: "YandexGPT",
-  GIGACHAT: "GigaChat",
-  ALISA: "Алиса",
-}
+import { PLATFORM_NAMES as PLATFORM_LABELS } from "@/lib/report/platform-labels"
 
 interface QueryResult {
   id: string
@@ -44,8 +35,8 @@ export function OpportunityMap({ results, companyName, competitorNames }: Props)
         Запросы где вас нет — но могли бы быть
       </h2>
       <p className="text-sm mb-5" style={{ color: "var(--ink-3)" }}>
-        Реальные вопросы которые покупатели задают AI прямо сейчас.
-        В каждом ответе AI рекомендует конкурентов вместо вас.
+        Выбранные вопросы аудита, в ответах на которые целевая сущность не найдена.
+        Это не статистика запросов покупателей; упоминание конкурента не равно рекомендации.
       </p>
 
       <div className="space-y-2">
@@ -99,8 +90,8 @@ export function OpportunityMap({ results, companyName, competitorNames }: Props)
       </div>
 
       <p className="text-xs mt-4" style={{ color: "var(--ink-3)" }}>
-        Каждый из этих запросов — потенциальный клиент который сейчас уходит к конкуренту.
-        Действия из плана роста напрямую адресуют эти пробелы.
+        Отсутствие в этих ответах не доказывает потерю клиентов.
+        Сначала проверьте релевантность вопросов и свидетельства, затем повторите измерение после правок.
       </p>
     </section>
   )

@@ -3,8 +3,8 @@ import { Metadata } from "next"
 import DomainCheckWidget from "@/components/portal/DomainCheckWidget"
 
 export const metadata: Metadata = {
-  title: "Проверка AI-готовности сайта — KaliGEO",
-  description: "Бесплатная проверка: насколько ваш сайт виден AI-ассистентам. robots.txt, llms.txt, Schema.org, SSR — за 10 секунд.",
+  title: "Техническая экспресс-проверка сайта — KaliGEO",
+  description: "Базовая проверка robots.txt, JSON-LD и заголовков в исходном HTML. Результаты не определяют AI-видимость сайта.",
 }
 
 export default function DomainCheckPage() {
@@ -91,7 +91,7 @@ export default function DomainCheckPage() {
               lineHeight: 1.15,
             }}
           >
-            AI-готовность сайта
+            Техническая проверка сайта
           </h1>
           <p style={{ fontSize: "16px", color: "var(--ink-3)", margin: 0, lineHeight: 1.6 }}>
             Проверяем 4 сигнала, которые AI-ассистенты используют при индексации.

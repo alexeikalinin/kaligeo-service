@@ -1,3 +1,4 @@
+import { measuredSnapshot } from "@/tests/fixtures/measured-snapshot"
 /**
  * Tests for GET /api/audit/history?email=X&companyName=Y&token=Z
  *
@@ -30,13 +31,14 @@ async function callHistory(params: Record<string, string>) {
   return GET(new NextRequest(new Request(`http://localhost/api/audit/history?${qs}`)))
 }
 
-const measurement={generatedQueries:["q1"],selectedPlatforms:["CHATGPT"],analysisSnapshot:{entityMeasurementVersion:"m1",methodologyVersion:"v4"}}
+const measurement={generatedQueries:["q1"],selectedPlatforms:["CHATGPT"],analysisSnapshot:{...measuredSnapshot(["CHATGPT"],["q1"]),entityMeasurementVersion:"m1",methodologyVersion:"v4",scoreVersion:"entity-frequency-v1",questionCards:[{query:"q1",decision:"accept",mentionRule:{metric:"company",names:["Alice Co"]}}]}}
 const completedJob = (id: string, email: string, company: string, score = 72) => ({
   ...measurement,
   id,
   tier: "STANDARD",
   clientEmail: email,
   companyName: company,
+  queryResults:[{id:`${id}-answer`,platform:"CHATGPT",query:"q1",response:company}],
   createdAt: new Date("2026-01-01"),
   completedAt: new Date("2026-01-01T01:00:00"),
   report: {
@@ -164,4 +166,27 @@ describe("GET /api/audit/history", () => {
     expect(res.status).toBe(401)
     expect(mockFindMany).not.toHaveBeenCalled()
   })
+})
+it("excludes points with changed or unreported model identity rather than presenting them as growth",async()=>{
+ const known=completedJob("known","alice@example.com","Alice Co")
+ const changed=completedJob("changed","alice@example.com","Alice Co")
+ changed.analysisSnapshot={...changed.analysisSnapshot,modelIdentity:{...changed.analysisSnapshot.modelIdentity,platforms:changed.analysisSnapshot.modelIdentity.platforms.map(p=>({...p,models:["changed"]}))}}
+ const unknown={...known,id:"unknown",analysisSnapshot:{entityMeasurementVersion:"m1",methodologyVersion:"v4",scoreVersion:"entity-frequency-v1",questionCards:[{query:"q1",decision:"accept",mentionRule:{metric:"company",names:["Alice Co"]}}]}}
+ mockFindFirst.mockResolvedValue({...known,websiteUrl:"https://alice.example",market:"by"})
+ mockFindMany.mockResolvedValue([known,changed,unknown])
+ const res=await callHistory({email:"alice@example.com",token:"valid-token"})
+ const json=await res.json()
+ expect(json.points.map((p:{id:string})=>p.id)).toEqual(["known"])
+})
+
+it("derives chart points from the same answer counters as exports instead of a stale stored score",async()=>{
+ const current=completedJob("canonical","alice@example.com","Alice Co",12)
+ mockFindFirst.mockResolvedValue({...current,websiteUrl:"https://alice.example",market:"by"})
+ mockFindMany.mockResolvedValue([current])
+ const response=await callHistory({email:"alice@example.com",token:"valid-token"})
+ const json=await response.json()
+ expect(json.points[0].overallScore).toBe(100)
+ expect(json.points[0].platformScores.CHATGPT.mentionCount).toBe(1)
+ expect(json.points[0].platformScores.CHATGPT.totalQueries).toBe(1)
+ expect(response.headers.get("cache-control")).toContain("no-store")
 })

@@ -86,26 +86,26 @@ describe("POST /api/tools/domain-check", () => {
     expect(mockCheckRateLimit).toHaveBeenCalledWith("rl:domaincheck:5.5.5.5", 10, 60)
   })
 
-  it("returns score=100 for fully optimized site", async () => {
+  it("reports successful checks without asserting AI readiness", async () => {
     setupFullyOptimizedSite()
     const res = await callDomainCheck({ url: "https://example.com" })
     expect(res.status).toBe(200)
     const json = await res.json()
-    expect(json.score).toBe(100)
+    expect(json.score).toBeNull()
     expect(json.checks).toHaveLength(4)
     expect(json.checks.every((c: { passed: boolean }) => c.passed)).toBe(true)
   })
 
-  it("returns score=0 when all checks fail (site unreachable)", async () => {
+  it("reports unknown when the site is unreachable", async () => {
     mockFetch.mockRejectedValue(new Error("ECONNREFUSED"))
     const res = await callDomainCheck({ url: "https://offline-site.example" })
     expect(res.status).toBe(200)
     const json = await res.json()
-    expect(json.score).toBe(0)
-    expect(json.checks.every((c: { passed: boolean }) => !c.passed)).toBe(true)
+    expect(json.score).toBeNull()
+    expect(json.checks.every((c: { passed: boolean | null }) => c.passed === null)).toBe(true)
   })
 
-  it("score increments by 25 per passing check", async () => {
+  it("does not assign points to optional files", async () => {
     // Only robots.txt passes
     mockFetch.mockImplementation(async (url: string) => {
       const u = url.toString()
@@ -117,8 +117,9 @@ describe("POST /api/tools/domain-check", () => {
     })
     const res = await callDomainCheck({ url: "https://partial.example" })
     const json = await res.json()
-    // robots passes (25) + schema fails (0) + ssr fails (0) + llms fails (0) = 25
-    expect(json.score).toBe(25)
+    expect(json.score).toBeNull()
+    expect(json.checks.find((c: { id: string }) => c.id === "robots").passed).toBe(true)
+    expect(json.checks.find((c: { id: string }) => c.id === "schema").passed).toBe(false)
   })
 
   it("normalises URL without protocol (adds https://)", async () => {

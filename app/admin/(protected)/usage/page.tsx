@@ -1,19 +1,10 @@
+import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
 import { prisma } from "@/lib/prisma"
 import { runRiskAgent } from "@/lib/agents/risk-agent"
 import { getActivePlatforms, getInactivePlatforms } from "@/lib/ai-clients"
 import { PlatformHealth } from "@/components/admin/PlatformHealth"
 
-const PLATFORM_LABEL: Record<string, string> = {
-  CHATGPT:    "ChatGPT",
-  CLAUDE:     "Claude",
-  GEMINI:     "Gemini",
-  PERPLEXITY: "Perplexity",
-  DEEPSEEK:   "DeepSeek",
-  YANDEXGPT:  "YandexGPT",
-  GIGACHAT:   "GigaChat",
-  ALISA:      "Алиса",
-  GROK:       "Grok",
-}
+const PLATFORM_LABEL = PLATFORM_NAMES
 
 function startOf(unit: "day" | "week" | "month"): Date {
   const d = new Date()

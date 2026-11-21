@@ -1,3 +1,5 @@
+import { prepareReportJob, reportDelivery, exportHeaders } from "@/lib/report/report-delivery"
+import {basicAnalysisForJob} from "@/lib/report/basic-report"
 import type {Market} from "@/lib/market"
 import { NextRequest, NextResponse } from "next/server"
 import { attachmentHeader } from "@/lib/report/download-utils"
@@ -14,7 +16,7 @@ export async function GET(
 
   const job = await prisma.auditJob.findUnique({
     where: { id },
-    include: { report: true },
+    include: { report: true,queryResults:true },
   })
 
   if (!job || !job.report) {
@@ -28,7 +30,11 @@ export async function GET(
     return NextResponse.json({ error: "upgrade_required" }, { status: 403 })
   }
 
-  const report = job.report
+  if(job.status!=="COMPLETED")return NextResponse.json({error:"report_not_ready"},{status:409,headers:{"Cache-Control":"private, no-store"}})
+  const preparedJob=await prepareReportJob(job)
+  const delivery=reportDelivery(preparedJob)
+  if(delivery.payload.state==="partial")return NextResponse.json({error:"incomplete_measurement",payload:delivery.payload},{status:409,headers:exportHeaders(delivery.payload.fingerprint)})
+  const report = {...job.report,...delivery.projection}
 
   type PS = { platform: string; score: number; mentionCount: number; totalQueries: number; citationRate: number }
   type WP = { title: string; description: string; severity: "high" | "medium" | "low" }
@@ -42,7 +48,8 @@ export async function GET(
     "90d"?: AI[]
   }
 
-  const buffer = await generatePptx({market:job.market as Market,
+  const buffer = await generatePptx({measurementNotes:delivery.notes,market:job.market as Market,
+    basicAnalysis:basicAnalysisForJob(preparedJob,delivery.payload),
     companyName: job.companyName,
     websiteUrl: job.websiteUrl,
     completedAt: job.completedAt,
@@ -57,6 +64,7 @@ export async function GET(
 
   return new NextResponse(new Uint8Array(buffer), {
     headers: {
+      ...exportHeaders(delivery.payload.fingerprint),
       "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
       "Content-Disposition": attachmentHeader(filename, `kaligeo-${job.id}.pptx`),
     },

@@ -1,3 +1,5 @@
+import { prepareReportJob, reportDelivery, currentPdfPath, exportHeaders } from "@/lib/report/report-delivery"
+import { followupBaselineScore } from "@/lib/report/followup-score"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { compareAudits } from "@/lib/analysis/compare-audits"
@@ -16,7 +18,8 @@ export async function GET(
     where: { id },
     include: {
       report: true,
-      baselineJob: { include: { report: true } },
+      baselineJob: { include: { report: true,queryResults:true } },
+      queryResults:true,
     },
   })
 
@@ -26,12 +29,17 @@ export async function GET(
     return NextResponse.json({ status: job.status, ready: false })
   }
 
+  const preparedJob=await prepareReportJob(job)
+  const delivery=reportDelivery(preparedJob)
+  if(delivery.payload.state==="partial")return NextResponse.json({ready:false,error:"incomplete_measurement",geoPayload:delivery.payload},{status:409,headers:exportHeaders(delivery.payload.fingerprint)})
+  const currentReport={...job.report,...delivery.projection}
+  const baselineDelivery=job.baselineJob?.report?reportDelivery(job.baselineJob):null
   const tierConfig = getTierConfig(job.tier as Tier)
   let comparison = null
 
-  if (tierConfig.hasComparison && job.baselineJob?.report) {
+  if (tierConfig.hasComparison && job.baselineJob?.report && followupBaselineScore(job,job.baselineJob)!==null && baselineDelivery?.payload.state==="measured") {
     const baseline = job.baselineJob
-    const baselineReport = baseline.report!
+    const baselineReport = {...baseline.report!,...baselineDelivery.projection}
     comparison = compareAudits(
       {
         overallScore: baselineReport.overallScore,
@@ -42,8 +50,8 @@ export async function GET(
         createdAt: baseline.createdAt,
       },
       {
-        overallScore: job.report.overallScore,
-        visibilityScores: job.report.visibilityScores as never,
+        overallScore: currentReport.overallScore,
+        visibilityScores: currentReport.visibilityScores as never,
         weakPoints: job.report.weakPoints as never,
         competitorMatrix: job.report.competitorMatrix as never,
         companyName: job.companyName,
@@ -56,7 +64,7 @@ export async function GET(
   let shareOfVoice = null
   let competitivePosition = null
 
-  if (tierConfig.hasShareOfVoice && job.competitors.length > 0) {
+  if (delivery.payload.state==="historical" && tierConfig.hasShareOfVoice && job.competitors.length > 0) {
     const queryResults = await prisma.queryResult.findMany({ where: { jobId: id } })
     if (queryResults.length > 0) {
       shareOfVoice = calculateShareOfVoice(queryResults, job.companyName, job.competitors)
@@ -72,10 +80,12 @@ export async function GET(
     tier: job.tier,
     createdAt: job.createdAt,
     completedAt: job.completedAt,
-    pdfUrl: job.pdfUrl,
-    report: job.report,
+    pdfUrl: tierConfig.hasPdf?currentPdfPath(job):null,
+    report: currentReport,
+    geoPayload:delivery.payload,
+    measurementNotes:delivery.notes,
     comparison,
     shareOfVoice,
     competitivePosition,
-  })
+  },{headers:exportHeaders(delivery.payload.fingerprint)})
 }

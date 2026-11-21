@@ -1,14 +1,11 @@
+import { parseRelayResponse } from "./relay-metadata"
+import { MEASUREMENT_CONFIG } from "./measurement-config"
 import { captureAiUsage } from "../analysis/ai-meter"
-import type { AIClient,QueryOptions } from "./types"
+import type { AIClient,QueryOptions,MeasuredResponse } from "./types"
 import { AUDIT_SYSTEM_PROMPT } from "./types"
 
-// Алиса использует тот же YandexGPT API, но с моделью YandexGPT Lite
-// оптимизированной под разговорный стиль. Запросы идут через тот же relay-сервер,
-// что и YandexGPT (Yandex Cloud блокирует запросы с иностранных IP Vercel/Trigger.dev).
-export const alisaClient: AIClient = {
-  name: "Alisa",
-  isConfigured: () => !!(process.env.YANDEX_RELAY_URL && process.env.YANDEX_RELAY_SECRET),
-  async query(prompt: string, systemPrompt = AUDIT_SYSTEM_PROMPT,options?:QueryOptions): Promise<string> {
+// The externally configured relay must preserve actual provider response metadata.
+async function measured(prompt:string,systemPrompt=AUDIT_SYSTEM_PROMPT,options?:QueryOptions):Promise<MeasuredResponse> {
     const relayUrl = process.env.YANDEX_RELAY_URL
     const relaySecret = process.env.YANDEX_RELAY_SECRET
 
@@ -22,21 +19,18 @@ export const alisaClient: AIClient = {
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: "yandexgpt-lite",
+        model: MEASUREMENT_CONFIG.ALISA.model,
         prompt,
         systemPrompt,
-        temperature: 0.4,
-        maxTokens: 1000,
+        temperature: MEASUREMENT_CONFIG.ALISA.temperature,
+        maxTokens: MEASUREMENT_CONFIG.ALISA.maxOutputTokens,
       }),
     })
 
-    if (!response.ok) {
-      const error = await response.text()
-      throw new Error(`Alisa relay error ${response.status}: ${error}`)
-    }
+    if (!response.ok) throw new Error("YandexGPT Lite relay HTTP " + response.status)
 
-    const data = await response.json()
-    captureAiUsage({inputTokens:data.usage?.prompt_tokens,outputTokens:data.usage?.completion_tokens})
-    return data.text ?? ""
-  },
+    const measured = parseRelayResponse(await response.json(), response.headers.get("x-request-id"))
+    captureAiUsage({inputTokens:measured.metadata.inputTokens??undefined,outputTokens:measured.metadata.outputTokens??undefined})
+    return measured
 }
+export const alisaClient:AIClient={name:"YandexGPT Lite",isConfigured:()=>!!(process.env.YANDEX_RELAY_URL && process.env.YANDEX_RELAY_SECRET),queryMeasured:measured,async query(p,s,o){return(await measured(p,s,o)).response}}

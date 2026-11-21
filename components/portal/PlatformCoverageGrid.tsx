@@ -1,13 +1,14 @@
+import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
 const PLATFORM_META: Record<string, { label: string; emoji: string }> = {
-  CHATGPT:   { label: "ChatGPT",   emoji: "🟢" },
-  CLAUDE:    { label: "Claude",    emoji: "🟠" },
-  GEMINI:    { label: "Gemini",    emoji: "🔵" },
-  PERPLEXITY:{ label: "Perplexity",emoji: "🟣" },
-  DEEPSEEK:  { label: "DeepSeek", emoji: "🔷" },
-  YANDEXGPT: { label: "YandexGPT",emoji: "🔴" },
-  GIGACHAT:  { label: "GigaChat", emoji: "⚡" },
-  ALISA:     { label: "Алиса",    emoji: "🎙" },
-  GROK:      { label: "Grok",     emoji: "✖" },
+  CHATGPT:   { label: PLATFORM_NAMES.CHATGPT,   emoji: "🟢" },
+  CLAUDE:    { label: PLATFORM_NAMES.CLAUDE,    emoji: "🟠" },
+  GEMINI:    { label: PLATFORM_NAMES.GEMINI,    emoji: "🔵" },
+  PERPLEXITY:{ label: PLATFORM_NAMES.PERPLEXITY,emoji: "🟣" },
+  DEEPSEEK:  { label: PLATFORM_NAMES.DEEPSEEK, emoji: "🔷" },
+  YANDEXGPT: { label: PLATFORM_NAMES.YANDEXGPT,emoji: "🔴" },
+  GIGACHAT:  { label: PLATFORM_NAMES.GIGACHAT, emoji: "⚡" },
+  ALISA:     { label: PLATFORM_NAMES.ALISA,    emoji: "🎙" },
+  GROK:      { label: PLATFORM_NAMES.GROK,     emoji: "✖" },
 }
 
 interface Props {

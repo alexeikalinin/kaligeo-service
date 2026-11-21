@@ -1,5 +1,7 @@
+import { responseMetadata } from "./response-metadata"
+import { MEASUREMENT_CONFIG } from "./measurement-config"
 import { captureAiUsage } from "../analysis/ai-meter"
-import type { AIClient,QueryOptions } from "./types"
+import type { AIClient,QueryOptions,MeasuredResponse } from "./types"
 import { AUDIT_SYSTEM_PROMPT } from "./types"
 
 interface GigaChatToken {
@@ -58,10 +60,7 @@ async function getAccessToken(signal?:AbortSignal): Promise<string> {
   return data.access_token
 }
 
-export const gigachatClient: AIClient = {
-  name: "GigaChat",
-  isConfigured: () => !!(process.env.GIGACHAT_CLIENT_ID && process.env.GIGACHAT_CLIENT_SECRET),
-  async query(prompt: string, systemPrompt = AUDIT_SYSTEM_PROMPT,options?:QueryOptions): Promise<string> {
+async function measured(prompt:string,systemPrompt=AUDIT_SYSTEM_PROMPT,options?:QueryOptions):Promise<MeasuredResponse> {
     const token = await getAccessToken(options?.signal)
 
     const response = await fetch(
@@ -74,13 +73,13 @@ export const gigachatClient: AIClient = {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "GigaChat",
+          model: MEASUREMENT_CONFIG.GIGACHAT.model,
           messages: [
             { role: "system", content: systemPrompt },
             { role: "user", content: prompt },
           ],
-          max_tokens: 1000,
-          temperature: 0.3,
+          max_tokens: MEASUREMENT_CONFIG.GIGACHAT.maxOutputTokens,
+          temperature: MEASUREMENT_CONFIG.GIGACHAT.temperature,
         }),
       }
     )
@@ -92,6 +91,6 @@ export const gigachatClient: AIClient = {
 
     const data = await response.json()
     captureAiUsage({inputTokens:data.usage?.prompt_tokens,outputTokens:data.usage?.completion_tokens})
-    return data.choices?.[0]?.message?.content ?? ""
-  },
+    return {response:data.choices?.[0]?.message?.content??"",metadata:responseMetadata({dialect:"gigachat",model:data.model,id:response.headers.get("x-request-id"),responseId:data.id,finishReason:data.choices?.[0]?.finish_reason,inputTokens:data.usage?.prompt_tokens,outputTokens:data.usage?.completion_tokens})}
 }
+export const gigachatClient:AIClient={name:"GigaChat",isConfigured:()=>!!(process.env.GIGACHAT_CLIENT_ID && process.env.GIGACHAT_CLIENT_SECRET),queryMeasured:measured,async query(p,s,o){return(await measured(p,s,o)).response}}

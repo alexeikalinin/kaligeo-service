@@ -1,4 +1,6 @@
 "use client"
+import type {BasicAnalysis} from "@/lib/report/basic-analysis"
+import {BasicInsights} from "./BasicInsights"
 
 import { getTierConfig, type Tier } from "@/lib/gates"
 import { useState } from "react"
@@ -89,6 +91,7 @@ interface ReportDashboardProps {
       mentionQuality?: number | null
     }[]
   }
+  basicAnalysis?: BasicAnalysis
   measurementMode?: boolean
   report: {
     overallScore: number
@@ -167,7 +170,7 @@ function getFirstAvailableTab(tier: string): TabKey {
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export function ReportDashboard({ measurementMode, job, report, nicheIntel, sources, verbatimQuotes, platformInsights, competitorGaps, nicheBenchmark, analysisNotes, contentRecommendations, comparison, sourcesReport, shareOfVoice, competitivePosition }: ReportDashboardProps) {
+export function ReportDashboard({ basicAnalysis, measurementMode, job, report, nicheIntel, sources, verbatimQuotes, platformInsights, competitorGaps, nicheBenchmark, analysisNotes, contentRecommendations, comparison, sourcesReport, shareOfVoice, competitivePosition }: ReportDashboardProps) {
   const [selectedTab, setTab] = useState<TabKey>(() => getFirstAvailableTab(job.tier))
   const tabDef = TABS.find((t) => t.key === selectedTab)!
   const tab = isReportTabLocked(tabDef, job.tier) ? getFirstAvailableTab(job.tier) : selectedTab
@@ -287,6 +290,7 @@ export function ReportDashboard({ measurementMode, job, report, nicheIntel, sour
 
         {tab === "overview" && (
           <div className="space-y-10">
+            {basicAnalysis&&<BasicInsights analysis={basicAnalysis}/>}
             {!measurementMode && <ExecutiveSummary
               companyName={job.companyName}
               overallScore={report.overallScore}
@@ -314,12 +318,12 @@ export function ReportDashboard({ measurementMode, job, report, nicheIntel, sour
               </h2>
               <PlatformScoresGrid scores={report.visibilityScores} weakPoints={report.weakPoints} benchmarkScore={benchmarkScore} platformHistory={platformHistory} />
             </section>
-            <section>
+            {!basicAnalysis&&<section>
               <h2 className="text-lg font-bold mb-4" style={{ color: "var(--ink)" }}>
                 Ключевые проблемы
               </h2>
               <WeakPointsList weakPoints={report.weakPoints.slice(0, 3)} />
-            </section>
+            </section>}
             {!measurementMode && (() => {
               const crs = calculateCitationReadiness(report.weakPoints, report.visibilityScores)
               return (
@@ -341,19 +345,19 @@ export function ReportDashboard({ measurementMode, job, report, nicheIntel, sour
                 </h2>
                 <div className="rounded-xl p-5 space-y-3" style={{ border: "2px solid var(--accent)", background: "var(--bone-2)" }}>
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-sm font-bold" style={{ color: "var(--ink)" }}>Добавить Schema.org разметку на сайт</p>
-                    <span className="monotag shrink-0" style={{ color: "var(--accent)", borderColor: "var(--accent)" }}>30 минут</span>
+                    <p className="text-sm font-bold" style={{ color: "var(--ink)" }}>Проверить факты и доступность ключевой страницы</p>
+                    <span className="monotag shrink-0" style={{ color: "var(--accent)", borderColor: "var(--accent)" }}>Задача проверки</span>
                   </div>
                   <p className="text-sm leading-relaxed" style={{ color: "var(--ink-2)" }}>
-                    Вставьте JSON-LD блок с описанием организации в &lt;head&gt; главной страницы.
-                    Это самый быстрый способ дать AI-системам понять кто вы, что предлагаете и где работаете.
+                    Сопоставьте факты о компании на ключевой странице с ответами моделей.
+                    Технические изменения рекомендуются по конкретной проверке URL, а не только по низкому индексу.
                   </p>
                   <div className="rounded-lg px-3 py-2 text-xs" style={{ background: "var(--bone)", color: "var(--ink-2)", border: "1px solid var(--rule)" }}>
                     <span style={{ color: "var(--accent)", fontWeight: 600 }}>→ </span>
-                    ChatGPT и Claude начнут правильно идентифицировать компанию через 2–4 недели
+                    После исправлений повторите тот же набор вопросов. Рост упоминаний и срок появления изменений не гарантируются.
                   </div>
                   <p className="text-xs" style={{ color: "var(--ink-3)" }}>
-                    Полный план с 15+ конкретными шагами, готовым кодом и контент-планом — в тарифе Standard
+                    В расширенном аудите доступны дополнительные рекомендации; каждую гипотезу нужно проверить по доказательствам.
                   </p>
                 </div>
               </section>

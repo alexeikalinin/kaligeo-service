@@ -1,3 +1,4 @@
+import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
 import { prisma } from "@/lib/prisma"
 import { notFound } from "next/navigation"
 import Link from "next/link"
@@ -5,15 +6,15 @@ import { EmailCaptureForm } from "@/components/freemium/EmailCaptureForm"
 
 // Show every platform with recorded answers.
 const ALL_PLATFORMS = [
-  { key: "CHATGPT",   name: "ChatGPT" },
-  { key: "GEMINI",    name: "Gemini" },
-  { key: "YANDEXGPT", name: "YandexGPT" },
-  { key: "CLAUDE",    name: "Claude" },
-  { key: "PERPLEXITY",name: "Perplexity" },
-  { key: "DEEPSEEK",  name: "DeepSeek" },
-  { key: "GIGACHAT",  name: "GigaChat" },
-  { key: "ALISA",     name: "Алиса" },
-  { key: "GROK",      name: "Grok" },
+  { key: "CHATGPT",   name: PLATFORM_NAMES.CHATGPT },
+  { key: "GEMINI",    name: PLATFORM_NAMES.GEMINI },
+  { key: "YANDEXGPT", name: PLATFORM_NAMES.YANDEXGPT },
+  { key: "CLAUDE",    name: PLATFORM_NAMES.CLAUDE },
+  { key: "PERPLEXITY",name: PLATFORM_NAMES.PERPLEXITY },
+  { key: "DEEPSEEK",  name: PLATFORM_NAMES.DEEPSEEK },
+  { key: "GIGACHAT",  name: PLATFORM_NAMES.GIGACHAT },
+  { key: "ALISA",     name: PLATFORM_NAMES.ALISA },
+  { key: "GROK",      name: PLATFORM_NAMES.GROK },
 ]
 
 function ScoreRing({ score }: { score: number }) {
@@ -120,10 +121,10 @@ export default async function PreviewPage({ params }: PageProps) {
             </p>
             <p className="text-sm mb-2" style={{ color: "var(--ink-3)" }}>
               {scan.previewScore < 30
-                ? "Низкая видимость — AI почти не упоминает ваш бренд"
+                ? "Низкий индекс на малой выборке API-ответов"
                 : scan.previewScore < 60
-                ? "Средняя видимость — есть значительный потенциал роста"
-                : "Хорошая видимость — но конкуренты могут опережать вас"}
+                ? "Средний индекс на малой выборке API-ответов"
+                : "Высокий индекс на малой выборке API-ответов"}
             </p>
             {hasRealData ? (
               <p className="text-xs px-2 py-1 rounded inline-block" style={{ background: "rgba(34,197,94,0.1)", color: "#22c55e" }}>
@@ -181,7 +182,7 @@ export default async function PreviewPage({ params }: PageProps) {
             </ol>
           ) : <p className="text-sm">В этой старой проверке тексты вопросов не сохранялись.</p>}
           <p className="text-xs mt-3" style={{ color: "var(--ink-3)" }}>
-            Вопрос о компании проверяет знание бренда, остальные — рекомендации в нише.
+            Прямой вопрос о компании проверяет узнавание. Упоминание в остальных ответах само по себе не доказывает рекомендацию.
             Это малая выборка, а не полная оценка рынка. Если ниша определена неверно, сообщите нам.
           </p>
         </section>
@@ -211,23 +212,23 @@ export default async function PreviewPage({ params }: PageProps) {
           className="rounded-xl p-5 mb-6"
           style={{ border: "1px solid var(--rule)", background: "var(--bone-2)" }}
         >
-          <p className="t-eyebrow mb-3">Что влияет на ваш score</p>
+          <p className="t-eyebrow mb-3">Границы этой проверки</p>
           <div className="space-y-2 text-sm" style={{ color: "var(--ink-2)" }}>
             <div className="flex items-start gap-2">
               <span style={{ color: "var(--ink)" }}>→</span>
-              <span><strong style={{ color: "var(--ink)" }}>Schema.org и llms.txt</strong> — структурированное описание помогает AI понять, чем вы занимаетесь</span>
+              <span><strong style={{ color: "var(--ink)" }}>API и приложения</strong> — результаты относятся к указанным API-режимам; ответы приложений могут отличаться</span>
             </div>
             <div className="flex items-start gap-2">
               <span style={{ color: "var(--ink)" }}>→</span>
-              <span><strong style={{ color: "var(--ink)" }}>Wikipedia и базы знаний</strong> — помогают проверить сведения о компании</span>
+              <span><strong style={{ color: "var(--ink)" }}>Ссылки</strong> — текстовый URL не равен подтверждённой цитате; причинное влияние источника не установлено</span>
             </div>
             <div className="flex items-start gap-2">
               <span style={{ color: "var(--ink)" }}>→</span>
-              <span><strong style={{ color: "var(--ink)" }}>Яндекс Бизнес</strong> — главный источник для Алисы и голосовых ответов</span>
+              <span><strong style={{ color: "var(--ink)" }}>Причины отсутствия</strong> — по одному индексу нельзя установить технический дефект или причину отсутствия бренда</span>
             </div>
             <div className="flex items-start gap-2">
               <span style={{ color: "var(--ink)" }}>→</span>
-              <span><strong style={{ color: "var(--ink)" }}>Авторитетные источники</strong> — Reddit, YouTube, деловые СМИ в зависимости от платформы</span>
+              <span><strong style={{ color: "var(--ink)" }}>Повтор</strong> — используйте одинаковые вопросы, сущности и режимы; рост и сроки эффекта правок не гарантированы</span>
             </div>
           </div>
         </div>

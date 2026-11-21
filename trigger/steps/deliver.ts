@@ -22,16 +22,16 @@ export interface FollowUpDeliveryOptions {
   market: Market
   companyName: string
   overallScore: number
-  baselineScore: number
+  baselineScore: number | null
   reportUrl: string
   pdfUrl?: string
 }
 
 export async function sendFollowUpEmail(opts: FollowUpDeliveryOptions): Promise<void> {
   const { to, companyName, overallScore, baselineScore, reportUrl, pdfUrl } = opts
-  const delta = overallScore - baselineScore
-  const deltaStr = delta > 0 ? `+${delta}` : `${delta}`
-  const deltaColor = delta > 0 ? "#16a34a" : delta < 0 ? "#dc2626" : "#666"
+  const delta = baselineScore === null ? null : overallScore - baselineScore
+  const deltaStr = delta === null ? "N/A" : delta > 0 ? `+${delta}` : `${delta}`
+  const deltaColor = delta === null ? "#666" : delta > 0 ? "#16a34a" : delta < 0 ? "#dc2626" : "#666"
   const scoreEmoji = overallScore >= 60 ? "🟢" : overallScore >= 30 ? "🟡" : "🔴"
 
   await getResend().emails.send({
@@ -52,7 +52,7 @@ export async function sendFollowUpEmail(opts: FollowUpDeliveryOptions): Promise<
     <div style="display: flex; justify-content: center; align-items: center; gap: 24px;">
       <div>
         <p style="margin: 0 0 4px; color: #999; font-size: 12px;">БЫЛО</p>
-        <div style="font-size: 48px; font-weight: 700; color: #999; line-height: 1;">${baselineScore}</div>
+        <div style="font-size: 48px; font-weight: 700; color: #999; line-height: 1;">${baselineScore ?? "N/A"}</div>
       </div>
       <div style="font-size: 28px; font-weight: 700; color: ${deltaColor};">${deltaStr}</div>
       <div>
@@ -63,12 +63,12 @@ export async function sendFollowUpEmail(opts: FollowUpDeliveryOptions): Promise<
     <p style="margin: 16px 0 0; color: #666; font-size: 14px;">для компании <strong>${companyName}</strong></p>
   </div>
 
-  <p>${delta > 0 ? "Отличные новости! Ваша AI-видимость выросла." : delta < 0 ? "AI-видимость снизилась — в отчёте найдёте причины и план действий." : "Видимость осталась на прежнем уровне. В отчёте — рекомендации по росту."}</p>
-  <p>В отчёте вы найдёте полный сравнительный анализ: что улучшилось, что осталось, какие конкуренты изменили позиции.</p>
+  <p>${delta === null ? "Динамика N/A: нет независимого сопоставимого baseline с подтверждённой моделью и полной панелью. Текущий результат доступен отдельно." : `Изменение частоты упоминаний на той же панели: ${deltaStr} п.п. Это наблюдение, а не доказательство причины или устойчивого изменения.`}</p>
+  <p>В отчёте доступны исходные вопросы, ответы и условия измерения. Сравнение отображается только при сопоставимых данных.</p>
 
   <div style="text-align: center; margin: 32px 0;">
     <a href="${reportUrl}" style="display: inline-block; background: #0f172a; color: white; padding: 14px 32px; border-radius: 8px; text-decoration: none; font-weight: 600; font-size: 16px;">
-      Открыть отчёт с динамикой →
+      Открыть отчёт →
     </a>
   </div>
 

@@ -212,7 +212,7 @@ export default function JobDetailPage() {
               rel="noopener noreferrer"
               className="px-5 py-3 bg-[#F2F1EB] text-[#0F1115] rounded-xl text-sm hover:bg-[#F2F1EB] transition-colors"
             >
-              PDF
+              PDF · архив
             </a>
           )}
         </div>

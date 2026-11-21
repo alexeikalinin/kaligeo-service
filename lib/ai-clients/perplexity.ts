@@ -1,3 +1,5 @@
+import { responseMetadata } from "./response-metadata"
+import { MEASUREMENT_CONFIG } from "./measurement-config"
 import { captureAiUsage } from "../analysis/ai-meter"
 import type { AIClient,QueryOptions } from "./types"
 import { AUDIT_SYSTEM_PROMPT } from "./types"
@@ -14,12 +16,12 @@ async function callPerplexityAPI(prompt: string, systemPrompt: string,options?:Q
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: "sonar",
+      model: MEASUREMENT_CONFIG.PERPLEXITY.model,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: prompt },
       ],
-      max_tokens: 1000,
+      max_tokens: MEASUREMENT_CONFIG.PERPLEXITY.maxOutputTokens,
     }),
   })
   if (!response.ok) throw new Error(`Perplexity error: ${response.status}`)
@@ -29,6 +31,12 @@ async function callPerplexityAPI(prompt: string, systemPrompt: string,options?:Q
 }
 
 export const perplexityClient: AIClient = {
+  async queryMeasured(prompt, systemPrompt = AUDIT_SYSTEM_PROMPT, options) {
+    const data = await callPerplexityAPI(prompt, systemPrompt, options)
+    return { response: data.choices?.[0]?.message?.content ?? "",
+      citations: Array.isArray(data.citations) ? data.citations : undefined,
+      metadata: responseMetadata({dialect:"openai",model:data.model,responseId:data.id,finishReason:data.choices?.[0]?.finish_reason,inputTokens:data.usage?.prompt_tokens,outputTokens:data.usage?.completion_tokens}) }
+  },
   name: "Perplexity",
   isConfigured: () => !!process.env.PERPLEXITY_API_KEY,
 

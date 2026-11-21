@@ -206,8 +206,8 @@ describe("categorizeDomain", () => {
     expect(categorizeDomain("https://vk.com/kaligeo", "https://kaligeo.ru", [])).toBe("social")
   })
 
-  it("classifies unknown domain as expert", () => {
-    expect(categorizeDomain("https://myblog.example.com/post", "https://kaligeo.ru", [])).toBe("expert")
+  it("does not infer expertise for an unknown domain", () => {
+    expect(categorizeDomain("https://myblog.example.com/post", "https://kaligeo.ru", [])).toBe("other")
   })
 
   it("handles malformed URL gracefully", () => {

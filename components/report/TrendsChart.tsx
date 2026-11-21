@@ -1,4 +1,5 @@
 "use client"
+import { PLATFORM_NAMES as PLATFORM_LABELS } from "@/lib/report/platform-labels"
 
 import { useState, useEffect } from "react"
 import {
@@ -9,7 +10,6 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend,
 } from "recharts"
 
 interface TrendPoint {
@@ -44,13 +44,7 @@ const PLATFORM_COLORS: Record<string, string> = {
   GROK:       "#6366f1",
 }
 
-const PLATFORM_LABELS: Record<string, string> = {
-  CHATGPT: "ChatGPT", CLAUDE: "Claude", GEMINI: "Gemini",
-  PERPLEXITY: "Perplexity", DEEPSEEK: "DeepSeek", YANDEXGPT: "YandexGPT",
-  GIGACHAT: "GigaChat", ALISA: "Алиса", GROK: "Grok",
-}
-
-export function TrendsChart({ jobId, token, clientEmail, companyName }: TrendsChartProps) {
+export function TrendsChart({ token, clientEmail, companyName }: TrendsChartProps) {
   const [points, setPoints] = useState<TrendPoint[]>([])
   const [loading, setLoading] = useState(true)
   const [activePlatforms, setActivePlatforms] = useState<string[]>([])

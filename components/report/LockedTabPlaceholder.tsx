@@ -3,7 +3,7 @@ import { TIER_CONFIG } from "@/lib/gates"
 const LOCKED_COPY: Record<string, { title: string; description: string }> = {
   competitors: {
     title: "Матрица конкурентов",
-    description: "Кто называется вместо вас в ChatGPT, Claude и других платформах — с числом упоминаний и разрывом по платформам.",
+    description: "Кто упоминается в сохранённых API-ответах — с числом упоминаний и разрывом по платформам.",
   },
   plan: {
     title: "30/60/90-дневный план роста",
@@ -11,7 +11,7 @@ const LOCKED_COPY: Record<string, { title: string; description: string }> = {
   },
   queries: {
     title: "Все запросы с ответами AI",
-    description: "Полные тексты 50 реальных запросов и ответов каждой платформы — с источниками которые AI цитирует.",
+    description: "Исходные вопросы аудита и ответы доступных API-режимов с сохранёнными ссылками. Поддержка citations зависит от режима.",
   },
   progress: {
     title: "Сравнительный анализ прогресса",

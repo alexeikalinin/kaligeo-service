@@ -57,15 +57,15 @@ export function CitationReadinessCard({
     {
       label: "Контентная ясность",
       value: contextual,
-      description: "Насколько AI понимает кто вы — standalone definition, FAQ, «ответ сначала»",
+      description: "Исторические контентные признаки; не доказательство понимания компании моделью",
     },
     {
       label: "Структура для AI",
       value: structural,
-      description: "Schema.org, llms.txt, доступность для AI-краулеров",
+      description: "Эвристические структурные признаки; наличие llms.txt не является обязательным условием цитирования",
     },
     {
-      label: "Авторитет источников",
+      label: "Исторические признаки источников",
       value: referential,
       description: "Качество источников, цитирование вашего сайта, упоминания в медиа",
     },
@@ -86,13 +86,13 @@ export function CitationReadinessCard({
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: "16px", marginBottom: "20px" }}>
         <div>
           <p style={{ margin: "0 0 2px", fontSize: "11px", color: "var(--ink-3, #9ca3af)", fontFamily: "var(--font-mono)", textTransform: "uppercase", letterSpacing: ".08em" }}>
-            — Готовность к цитированию AI
+            — Историческая эвристика
           </p>
           <h3 style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: "var(--ink, #111827)", letterSpacing: "-0.01em" }}>
-            Citation Readiness Score
+            Индекс старой методики
           </h3>
           <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--ink-3, #6b7280)" }}>
-            Насколько ваш контент готов к тому, чтобы AI его цитировал
+            Не измеряет вероятность цитирования. Для актуального аудита используйте подтверждённые citations и отдельные технические проверки.
           </p>
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: "8px", flexShrink: 0 }}>

@@ -1,0 +1,6 @@
+-- Apply on staging before IMPLEMENTATION_JOURNAL_ENABLED=true.
+CREATE TABLE "ImplementationJournal" (
+  "jobId" TEXT PRIMARY KEY REFERENCES "AuditJob"("id") ON DELETE CASCADE,
+  "data" JSONB NOT NULL,
+  "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

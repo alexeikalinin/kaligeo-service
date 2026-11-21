@@ -1,3 +1,4 @@
+import { PLATFORM_NAMES as PLATFORM_LABELS } from "@/lib/report/platform-labels"
 interface PlatformScore {
   platform: string
   score: number
@@ -29,9 +30,9 @@ interface Props {
 }
 
 function brandLabel(score: number): string {
-  if (score < 30) return "Невидимая компания"
-  if (score < 60) return "Частично известная"
-  return "Узнаваемый бренд"
+  if (score < 30) return "Низкий индекс в выборке"
+  if (score < 60) return "Средний индекс в выборке"
+  return "Высокий индекс в выборке"
 }
 
 export function ExecutiveSummary({
@@ -61,16 +62,6 @@ export function ExecutiveSummary({
       ? Math.round((chatgptScore.mentionCount / chatgptScore.totalQueries) * 100)
       : null
 
-  const PLATFORM_LABELS: Record<string, string> = {
-    CHATGPT: "ChatGPT",
-    CLAUDE: "Claude",
-    GEMINI: "Gemini",
-    PERPLEXITY: "Perplexity",
-    DEEPSEEK: "DeepSeek",
-    YANDEXGPT: "YandexGPT",
-    GIGACHAT: "GigaChat",
-  }
-
   const cardStyle: React.CSSProperties = {
     background: "var(--bone-2)",
     border: "1px solid var(--rule)",
@@ -94,7 +85,7 @@ export function ExecutiveSummary({
         {/* Block 1: Brand perception */}
         <div style={cardStyle}>
           <p className="t-eyebrow" style={{ color: "var(--ink-3)" }}>
-            AI знает вас как
+            Результат этого замера
           </p>
           <p
             className="text-xl font-bold leading-tight"
@@ -110,7 +101,7 @@ export function ExecutiveSummary({
         {/* Block 2: Top competitor */}
         <div style={cardStyle}>
           <p className="t-eyebrow" style={{ color: "var(--ink-3)" }}>
-            Главный конкурент
+            Часто упоминаемая альтернатива
           </p>
           {topCompetitor ? (
             <>
@@ -121,7 +112,7 @@ export function ExecutiveSummary({
                 {topCompetitor.name}
               </p>
               <p className="text-xs" style={{ color: "var(--ink-3)" }}>
-                {topCompetitor.mentionCount} упоминаний · называется вместо вас
+                {topCompetitor.mentionCount} упоминаний в сохранённых ответах
               </p>
             </>
           ) : (
@@ -149,7 +140,7 @@ export function ExecutiveSummary({
             {criticalCount}
           </p>
           <p className="text-xs" style={{ color: "var(--ink-3)" }}>
-            Мешают AI вас рекомендовать
+            Наблюдения требуют проверки; причинный эффект не установлен
           </p>
         </div>
 
@@ -182,7 +173,7 @@ export function ExecutiveSummary({
         {/* Block 4: Best platform */}
         <div style={cardStyle}>
           <p className="t-eyebrow" style={{ color: "var(--ink-3)" }}>
-            Лучшая платформа
+            Наибольший индекс в выборке
           </p>
           {bestPlatform ? (
             <>
@@ -193,7 +184,7 @@ export function ExecutiveSummary({
                 {PLATFORM_LABELS[bestPlatform.platform] ?? bestPlatform.platform}
               </p>
               <p className="text-xs" style={{ color: "var(--ink-3)" }}>
-                Здесь вас знают лучше всего · {bestPlatform.score}/100
+                Индекс этого замера · {bestPlatform.score}/100
               </p>
             </>
           ) : (
@@ -220,10 +211,10 @@ export function ExecutiveSummary({
           <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--ink-3)" }}>
             ИНСАЙТ ·{" "}
           </span>
-          ChatGPT называет{" "}
+          В сохранённой выборке встречается альтернатива{" "}
           <strong style={{ color: "var(--ink)" }}>{topCompetitor.name}</strong>{" "}
-          в ответ на запросы вашей категории,{" "}
-          {companyName} — только в {myMentionPct}% случаев.
+          . В ответах {PLATFORM_LABELS.CHATGPT}{" "}
+          {companyName} — в {myMentionPct}% проверенных ответов.
         </div>
       )}
     </section>

@@ -1,17 +1,7 @@
 "use client"
+import { PLATFORM_NAMES as PLATFORM_LABELS } from "@/lib/report/platform-labels"
 
 import type { AuditComparison } from "@/lib/analysis/compare-audits"
-
-const PLATFORM_LABELS: Record<string, string> = {
-  CHATGPT: "ChatGPT",
-  GEMINI: "Gemini",
-  CLAUDE: "Claude",
-  PERPLEXITY: "Perplexity",
-  DEEPSEEK: "DeepSeek",
-  YANDEXGPT: "YandexGPT",
-  GIGACHAT: "GigaChat",
-  ALISA: "Алиса",
-}
 
 function DeltaBadge({ value, suffix = "" }: { value: number; suffix?: string }) {
   const positive = value > 0
@@ -96,7 +86,7 @@ export function ProgressComparison({ comparison }: { comparison: AuditComparison
                   <th className="text-right px-4 py-3 font-semibold" style={{ color: "var(--ink-2)" }}>Было</th>
                   <th className="text-right px-4 py-3 font-semibold" style={{ color: "var(--ink-2)" }}>Стало</th>
                   <th className="text-right px-4 py-3 font-semibold" style={{ color: "var(--ink-2)" }}>Δ Score</th>
-                  <th className="text-right px-4 py-3 font-semibold" style={{ color: "var(--ink-2)" }}>Δ Цитир.</th>
+                  <th className="text-right px-4 py-3 font-semibold" style={{ color: "var(--ink-2)" }}>Δ Упомин., п.п.</th>
                 </tr>
               </thead>
               <tbody>
@@ -121,7 +111,7 @@ export function ProgressComparison({ comparison }: { comparison: AuditComparison
                       <DeltaBadge value={delta.scoreDelta} />
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <DeltaBadge value={delta.citationRateDelta} suffix="%" />
+                      <DeltaBadge value={delta.citationRateDelta} suffix=" п.п." />
                     </td>
                   </tr>
                 ))}

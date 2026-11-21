@@ -1,3 +1,4 @@
+import { PLATFORM_NAMES } from "./platform-labels"
 import { EVIDENCE_RULES } from "../analysis/query-methodology"
 import { generateText } from "ai"
 import { getActionPlanModel } from "../models"
@@ -33,13 +34,13 @@ export async function generateActionPlan(
 
   const weakPointsSummary = weakPoints.map((w) => `- ${w.title}: ${w.description}`).join("\n")
   const scoresSummary = Object.values(platformScores)
-    .map((s) => `${s.platform}: ${s.score}/100 (${s.citationRate}% citation rate)`)
+    .map((s) => `${PLATFORM_NAMES[s.platform] ?? s.platform}: ${s.score}/100; упоминания: ${s.mentionCount}/${s.totalQueries} ответов${s.totalQueries > 0 ? ` (${Math.round(100 * s.mentionCount / s.totalQueries)}%)` : " (не измерено)"}`)
     .join("\n")
 
-  // Алиса-блок: подключаем когда скор критически низкий
-  const alisaScore = platformScores["Alisa"]?.score ?? platformScores["alisa"]?.score ?? null
+  // API relay: низкий индекс не объясняет причину отсутствия.
+  const alisaScore = platformScores["ALISA"]?.score ?? platformScores["Alisa"]?.score ?? platformScores["alisa"]?.score ?? null
   const alisaContext = alisaScore !== null && alisaScore < 40
-    ? `\nАлиса: ${alisaScore}/100 в данной выборке. Не выводи техническую причину из низкого скора; предложи проверки по ответам и подтвержденным фактам. Локальные каталоги рекомендуй только релевантному бизнесу, без гарантий цитирования.`
+    ? `\nYandexGPT Lite API (relay): ${alisaScore}/100 в данной выборке. Не выводи техническую причину из низкого скора; предложи проверки по ответам и подтвержденным фактам. Локальные каталоги рекомендуй только релевантному бизнесу, без гарантий цитирования.`
     : ""
 
   // Фреймворк 5 типов запросов: подсказываем агенту
@@ -75,12 +76,13 @@ ${queryTypesContext}
 }
 
 Правила:
-- 30d: быстрые победы, 3-5 пунктов, низкие усилия / высокий эффект
-- 60d: контентные и технические исправления, 3-4 пункта
-- 90d: стратегическое построение авторитета, 2-3 пункта
+- 30d: первоочередные подтверждённые исправления или проверки гипотез, до 5 пунктов
+- 60d: следующие контентные и технические проверки, до 4 пунктов
+- 90d: следующие гипотезы по источникам и контенту, до 3 пунктов. Не заполняй квоту без основания.
 - Конкретно под нишу компании, не общие советы
 - Фокус на AI-видимости (GEO), не классическом SEO
-- Если Алиса в слабых местах — включи Алиса-специфичные задачи в 30d
+- Не выдавай API-замер YandexGPT Lite за проверку приложения Алиса или Поиска Яндекса. Низкий индекс сам по себе не обосновывает специфичные для платформы правки.
+- Сроки 30/60/90 дней — очередность работ, не сроки гарантированного роста. Для каждого пункта укажи проверяемое основание и повторную GEO-метрику; непроверенную причину обозначь как гипотезу.
 - На русском языке`
 
   const { text } = await generateText({ model, prompt, maxOutputTokens: 2000 })

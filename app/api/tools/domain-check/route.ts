@@ -1,16 +1,17 @@
 import { NextRequest, NextResponse } from "next/server"
+import { robotsAllows, hasValidJsonLd } from "@/lib/analysis/domain-check"
 import { checkRateLimit } from "@/lib/rate-limit"
 
 export interface DomainCheckResult {
   id: string
   label: string
-  passed: boolean
+  passed: boolean | null
   impact: "high" | "medium" | "low"
   fixHint: string
 }
 
 export interface DomainCheckResponse {
-  score: number
+  score: number | null
   url: string
   checks: DomainCheckResult[]
 }
@@ -26,102 +27,36 @@ async function fetchWithTimeout(url: string, timeout = 5000): Promise<Response> 
 }
 
 async function checkRobotsTxt(baseUrl: string): Promise<DomainCheckResult> {
+  const label = "robots.txt — доступ Googlebot к главной странице"
   try {
     const res = await fetchWithTimeout(`${baseUrl}/robots.txt`)
-    if (!res.ok) throw new Error("Not found")
-    const text = await res.text()
-    // Check for common AI bot user agents being allowed
-    const lower = text.toLowerCase()
-    const hasAiBot = lower.includes("gptbot") || lower.includes("claudebot") || lower.includes("anthropic-ai") || lower.includes("googlebot") || lower.includes("user-agent: *")
-    const hasDisallowAll = /user-agent:\s*\*[\s\S]*?disallow:\s*\//i.test(text)
-    const passed = hasAiBot && !hasDisallowAll
-
-    return {
-      id: "robots",
-      label: "robots.txt — AI-боты разрешены",
-      passed,
-      impact: "high",
-      fixHint: "Добавьте в robots.txt: `User-agent: GPTBot\\nAllow: /\\nUser-agent: ClaudeBot\\nAllow: /`",
-    }
+    if (res.status === 404 || res.status === 410) return { id: "robots", label, passed: true, impact: "medium", fixHint: "Файл отсутствует: запрет через robots.txt не установлен. Это не подтверждает индексирование." }
+    if (!res.ok) throw new Error("Unavailable")
+    return { id: "robots", label, passed: robotsAllows(await res.text(), "Googlebot"), impact: "medium", fixHint: "Проверьте правила Googlebot для пути /. Другие роботы и страницы требуют отдельной проверки." }
   } catch {
-    return {
-      id: "robots",
-      label: "robots.txt — AI-боты разрешены",
-      passed: false,
-      impact: "high",
-      fixHint: "Создайте файл robots.txt и добавьте правила для AI-ботов (GPTBot, ClaudeBot).",
-    }
+    return { id: "robots", label, passed: null, impact: "low", fixHint: "Не удалось проверить robots.txt. Повторите проверку; доступ поискового робота не установлен." }
   }
 }
 
 async function checkLlmsTxt(baseUrl: string): Promise<DomainCheckResult> {
-  try {
-    const res = await fetchWithTimeout(`${baseUrl}/llms.txt`)
-    const passed = res.ok && (await res.text()).trim().length > 0
-    return {
-      id: "llms",
-      label: "llms.txt — файл для AI-ассистентов",
-      passed,
-      impact: "high",
-      fixHint: "Создайте /llms.txt с кратким описанием компании, продуктов и ключевых страниц. Формат: markdown.",
-    }
-  } catch {
-    return {
-      id: "llms",
-      label: "llms.txt — файл для AI-ассистентов",
-      passed: false,
-      impact: "high",
-      fixHint: "Создайте /llms.txt — это прямой сигнал для AI о вашем бренде. Формат: markdown с описанием компании.",
-    }
-  }
+  let passed: boolean | null = null
+  try { const res = await fetchWithTimeout(`${baseUrl}/llms.txt`); passed = res.ok ? !!(await res.text()).trim() : res.status === 404 || res.status === 410 ? false : null } catch { /* unknown */ }
+  return { id: "llms", label: "llms.txt — дополнительный информационный файл", passed, impact: "low", fixHint: "Необязательный файл. Его отсутствие не доказывает проблему AI-видимости; наличие не гарантирует цитирование. В балл не входит." }
 }
 
-async function checkSchemaOrg(baseUrl: string): Promise<DomainCheckResult> {
+async function checkPage(baseUrl: string): Promise<DomainCheckResult[]> {
+  let html: string
   try {
     const res = await fetchWithTimeout(baseUrl)
-    const html = await res.text()
-    const hasLdJson = html.includes(`"@type":"Organization"`) || html.includes(`"@type": "Organization"`) || html.includes(`"@type":"LocalBusiness"`) || html.includes(`"@type":"Product"`) || html.includes(`"@type": "Product"`)
-    return {
-      id: "schema",
-      label: "Schema.org — структурированные данные",
-      passed: hasLdJson,
-      impact: "medium",
-      fixHint: "Добавьте Schema.org разметку Organization или LocalBusiness в тег <script type='application/ld+json'>.",
-    }
+    if (!res.ok) throw new Error("Unavailable")
+    html = await res.text()
   } catch {
-    return {
-      id: "schema",
-      label: "Schema.org — структурированные данные",
-      passed: false,
-      impact: "medium",
-      fixHint: "Добавьте JSON-LD разметку с типом Organization на главную страницу сайта.",
-    }
+    return ["schema", "ssr"].map(id => ({ id, label: id === "schema" ? "JSON-LD в исходном HTML" : "Title и H1 в исходном HTML", passed: null, impact: "low" as const, fixHint: "Страница недоступна для проверки. Содержимое не проверено." }))
   }
-}
-
-async function checkSsr(baseUrl: string): Promise<DomainCheckResult> {
-  try {
-    const res = await fetchWithTimeout(baseUrl)
-    const html = await res.text()
-    const hasTitle = /<title[^>]*>[^<]{3,}<\/title>/i.test(html)
-    const hasH1 = /<h1[^>]*>[^<]{2,}<\/h1>/i.test(html)
-    const passed = hasTitle && hasH1
-    return {
-      id: "ssr",
-      label: "SSR — контент виден без JavaScript",
-      passed,
-      impact: "medium",
-      fixHint: "Убедитесь, что сайт рендерит <title> и <h1> на сервере. Если используете React/Vue — настройте SSR или SSG.",
-    }
-  } catch {
-    return {
-      id: "ssr",
-      label: "SSR — контент виден без JavaScript",
-      passed: false,
-      impact: "medium",
-      fixHint: "AI-боты часто не выполняют JavaScript. Настройте серверный рендеринг (SSR) или статическую генерацию (SSG).",
-    }
-  }
+  return [
+    { id: "schema", label: "Синтаксически корректный JSON-LD с @type", passed: hasValidJsonLd(html), impact: "low", fixHint: "Проверены JSON-синтаксис и наличие @type, но не соответствие Schema.org и содержимому. Разметка после JavaScript не проверена. В балл не входит." },
+    { id: "ssr", label: "Title и H1 присутствуют в исходном HTML", passed: /<title[^>]*>[\s\S]*?\S[\s\S]*?<\/title>/i.test(html) && /<h1[^>]*>[\s\S]*?\S[\s\S]*?<\/h1>/i.test(html), impact: "low", fixHint: "Проверены только title и H1. Это не проверка всего основного контента и не доказательство SSR или индексирования." },
+  ]
 }
 
 function normalizeUrl(raw: string): string {
@@ -142,33 +77,24 @@ export async function POST(req: NextRequest) {
 
   const body = await req.json().catch(() => ({}))
   const rawUrl = body?.url ?? ""
-  if (!rawUrl || rawUrl.length > 200) {
+  if (typeof rawUrl !== "string" || !rawUrl || rawUrl.length > 200) {
     return NextResponse.json({ error: "Укажите URL сайта." }, { status: 400 })
   }
 
   let baseUrl: string
   try {
     baseUrl = normalizeUrl(rawUrl)
-    new URL(baseUrl) // validate
+    const parsed = new URL(baseUrl)
+    if (!["http:", "https:"].includes(parsed.protocol) || parsed.username || parsed.password) throw new Error("Invalid URL")
+    baseUrl = parsed.origin
   } catch {
     return NextResponse.json({ error: "Некорректный URL." }, { status: 400 })
   }
 
-  const [robots, llms, schema, ssr] = await Promise.allSettled([
-    checkRobotsTxt(baseUrl),
-    checkLlmsTxt(baseUrl),
-    checkSchemaOrg(baseUrl),
-    checkSsr(baseUrl),
+  const [robots, llms, page] = await Promise.all([
+    checkRobotsTxt(baseUrl), checkLlmsTxt(baseUrl), checkPage(baseUrl),
   ])
-
-  const checks: DomainCheckResult[] = [
-    robots.status === "fulfilled" ? robots.value : { id: "robots", label: "robots.txt", passed: false, impact: "high" as const, fixHint: "" },
-    llms.status === "fulfilled" ? llms.value : { id: "llms", label: "llms.txt", passed: false, impact: "high" as const, fixHint: "" },
-    schema.status === "fulfilled" ? schema.value : { id: "schema", label: "Schema.org", passed: false, impact: "medium" as const, fixHint: "" },
-    ssr.status === "fulfilled" ? ssr.value : { id: "ssr", label: "SSR", passed: false, impact: "medium" as const, fixHint: "" },
-  ]
-
-  const score = checks.filter((c) => c.passed).length * 25
-
-  return NextResponse.json({ score, url: baseUrl, checks } satisfies DomainCheckResponse)
+  const checks = [robots, llms, ...page]
+  // No composite AI-readiness score: these limited checks cannot establish it.
+  return NextResponse.json({ score: null, url: baseUrl, checks } satisfies DomainCheckResponse)
 }

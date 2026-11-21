@@ -1,3 +1,6 @@
+import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
+import type {BasicAnalysis} from "./basic-analysis"
+import {generateBasicPptx} from "./basic-pptx"
 import {getMarketConfig,type Market} from "../market"
 import pptxgen from "pptxgenjs"
 
@@ -42,6 +45,8 @@ type CompetitorEntry = {
 }
 
 export interface PptxReportData {
+  measurementNotes?:string[]
+  basicAnalysis?:BasicAnalysis
   market: Market
   companyName: string
   websiteUrl: string
@@ -76,6 +81,7 @@ const SANS = "Calibri"
 
 export async function generatePptx(data: PptxReportData): Promise<Buffer> {
   const serviceDomain=new URL(getMarketConfig(data.market).landingUrl).hostname
+  if(data.basicAnalysis)return generateBasicPptx(data.basicAnalysis,data.websiteUrl,data.completedAt,serviceDomain)
   const prs = new pptxgen()
 
   prs.layout = "LAYOUT_WIDE" // 13.33" x 7.5"
@@ -210,7 +216,7 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
   divider(s2, 1.5)
 
   const platformRows = platforms.map((p) => [
-    { text: p.platform, options: { fontFace: MONO, fontSize: 11, color: C.ink, bold: true } },
+    { text: PLATFORM_NAMES[p.platform] ?? p.platform, options: { fontFace: MONO, fontSize: 11, color: C.ink, bold: true } },
     {
       text: String(p.score),
       options: { fontFace: MONO, fontSize: 20, bold: true, color: scoreColor(p.score), align: "center" as const },
@@ -231,7 +237,7 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
         { text: "ПЛАТФОРМА", options: { fontFace: MONO, fontSize: 8, color: C.ink3 } },
         { text: "СКОР", options: { fontFace: MONO, fontSize: 8, color: C.ink3, align: "center" } },
         { text: "УПОМИНАНИЙ", options: { fontFace: MONO, fontSize: 8, color: C.ink3, align: "center" } },
-        { text: "COVERAGE", options: { fontFace: MONO, fontSize: 8, color: C.ink3, align: "center" } },
+        { text: "ДОЛЯ УПОМИНАНИЙ", options: { fontFace: MONO, fontSize: 8, color: C.ink3, align: "center" } },
       ],
       ...platformRows,
     ],
@@ -304,7 +310,7 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
         options: { fontFace: MONO, fontSize: 14, bold: true, color: C.ink2, align: "center" as const },
       },
       {
-        text: (c.platforms ?? []).join(", ") || "—",
+        text: (c.platforms ?? []).map(p => PLATFORM_NAMES[p] ?? p).join(", ") || "—",
         options: { fontFace: MONO, fontSize: 9, color: C.ink3 },
       },
     ])
@@ -437,6 +443,12 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
 
   // ── Export ────────────────────────────────────────────────────────────────
 
+  for (let i=0;i<(data.measurementNotes?.length??0);i+=5) {
+    const page=prs.addSlide()
+    page.background={color:C.bone}
+    page.addText("Паспорт измерения",{x:.6,y:.5,w:12,h:.5,fontSize:24,color:C.ink})
+    page.addText(data.measurementNotes!.slice(i,i+5).join("\n\n"),{x:.6,y:1.3,w:12,h:5.5,fontSize:14,color:C.ink,breakLine:false,fit:"shrink"})
+  }
   const buffer = await prs.write({ outputType: "nodebuffer" }) as Buffer
   return buffer
 }

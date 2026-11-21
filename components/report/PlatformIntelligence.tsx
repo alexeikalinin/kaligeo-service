@@ -1,3 +1,4 @@
+import { PLATFORM_NAMES as PLATFORM_LABELS } from "@/lib/report/platform-labels"
 export interface PlatformInsight {
   platform: string
   score: number
@@ -18,92 +19,17 @@ const STATUS_COLOR: Record<PlatformInsight["yourStatus"], string> = {
 }
 
 const STATUS_LABEL: Record<PlatformInsight["yourStatus"], string> = {
-  strong:  "Сильная позиция",
-  average: "Средняя позиция",
-  weak:    "Слабая позиция",
-}
-
-const PLATFORM_LABELS: Record<string, string> = {
-  CHATGPT:    "ChatGPT",
-  CLAUDE:     "Claude",
-  GEMINI:     "Gemini",
-  PERPLEXITY: "Perplexity",
-  DEEPSEEK:   "DeepSeek",
-  YANDEXGPT:  "YandexGPT",
-  GIGACHAT:   "GigaChat",
-  ALISA:      "Алиса",
-}
-
-const STATIC_PLATFORM_DATA: Record<
-  string,
-  { insight: string; topSignal: string; actionHint: string }
-> = {
-  CHATGPT: {
-    insight:
-      "ChatGPT опирается на данные из обучающего корпуса — Wikipedia, крупные медиа, отраслевые порталы. Важнее всего: упоминания в авторитетных источниках и Schema.org разметка.",
-    topSignal: "Авторитетные упоминания",
-    actionHint:
-      "Добавьте JSON-LD разметку Organization + Service на главную страницу. Разместите экспертный комментарий в авторитетном отраслевом медиа.",
-  },
-  CLAUDE: {
-    insight:
-      "Claude особенно хорошо работает с хорошо структурированным контентом. FAQ-страницы и чёткие описания услуг дают прямой эффект.",
-    topSignal: "Структурированный контент",
-    actionHint:
-      "Создайте страницу /faq с 10+ вопросами и развёрнутыми ответами. Структурируйте описания услуг в формате «что → кому → результат».",
-  },
-  GEMINI: {
-    insight:
-      "Gemini интегрирован с Google и активно использует данные Google Business Profile и сайтов с хорошей SEO-структурой.",
-    topSignal: "Google Business + SEO",
-    actionHint:
-      "Заполните Google Business Profile полностью, включая фото, описание услуг и категории. Настройте правильную SEO-структуру страниц.",
-  },
-  PERPLEXITY: {
-    insight:
-      "Perplexity — реальный веб-поиск в реальном времени. Ссылается на конкретные страницы. Свежий контент и активные источники важнее всего.",
-    topSignal: "Актуальный веб-контент",
-    actionHint:
-      "Публикуйте регулярные материалы (1-2 в месяц). Обеспечьте индексирование сайта — проверьте sitemap.xml и robots.txt.",
-  },
-  DEEPSEEK: {
-    insight:
-      "DeepSeek обучен преимущественно на англоязычных данных. Наличие англоязычного контента на сайте значительно повышает видимость.",
-    topSignal: "Англоязычный контент",
-    actionHint:
-      "Добавьте минимальную англоязычную версию: About, Services, Contact. Даже краткий перевод ключевых страниц даёт значимый прирост.",
-  },
-  YANDEXGPT: {
-    insight:
-      "YandexGPT использует данные Яндекс.Справочника, 2ГИС и отечественных медиа. Присутствие в Яндекс.Бизнес — базовый сигнал.",
-    topSignal: "Яндекс.Бизнес + 2ГИС",
-    actionHint:
-      "Создайте и полностью заполните профиль в Яндекс.Бизнес и 2ГИС. Попросите клиентов оставить отзывы — они напрямую влияют на рейтинг.",
-  },
-  GIGACHAT: {
-    insight:
-      "GigaChat обучен на отечественном корпусе — деловые медиа, Habr, vc.ru. Публикации на этих платформах дают прямой эффект.",
-    topSignal: "Отечественные медиа",
-    actionHint:
-      "Опубликуйте статью на vc.ru или Habr о вашей экспертизе. Зарегистрируйтесь как эксперт на Habr Q&A и отвечайте на вопросы в вашей нише.",
-  },
-  ALISA: {
-    insight:
-      "Алиса опирается на YandexGPT с акцентом на локальный бизнес и геолокацию. Актуальные данные в Яндекс.Бизнес обязательны.",
-    topSignal: "Яндекс.Бизнес (локация)",
-    actionHint:
-      "Убедитесь что адрес и телефон в Яндекс.Бизнес актуальны. Укажите точный список услуг с ценами — именно их Алиса озвучивает в ответах.",
-  },
+  strong:  "Высокий индекс",
+  average: "Средний индекс",
+  weak:    "Низкий индекс",
 }
 
 function getStaticData(platform: string) {
-  return (
-    STATIC_PLATFORM_DATA[platform] ?? {
-      insight: "Алгоритм этой платформы использует смешанные сигналы для оценки авторитетности.",
-      topSignal: "Смешанные сигналы",
-      actionHint: "Обеспечьте консистентное присутствие в основных источниках — каталогах и медиа.",
-    }
-  )
+  return {
+    insight: `${PLATFORM_LABELS[platform]??platform} обозначает API-адаптер. Модель и наличие поиска для конкретного замера смотрите в сохранённом паспорте. Ответы пользовательского приложения могут отличаться.`,
+    topSignal: "Режим измерения и исходные ответы",
+    actionHint: "Проверьте, на каких вопросах отсутствует целевая сущность и какие источники сохранены. Причина отсутствия и эффект правки требуют отдельных доказательств и повторного измерения.",
+  }
 }
 
 export function PlatformIntelligence({ insights }: PlatformIntelligenceProps) {
@@ -111,15 +37,15 @@ export function PlatformIntelligence({ insights }: PlatformIntelligenceProps) {
 
   return (
     <section>
-      <p className="t-eyebrow mb-1">Логика платформ</p>
+      <p className="t-eyebrow mb-1">Условия измерения</p>
       <h2
         className="text-lg font-bold mb-1"
         style={{ fontFamily: "var(--font-serif)", color: "var(--ink)" }}
       >
-        Почему одни бренды появляются, а другие нет
+        Как читать результаты API-режимов
       </h2>
       <p className="text-sm mb-6" style={{ color: "var(--ink-3)" }}>
-        Каждая AI-платформа использует разные сигналы авторитетности. Вот что важно именно для вас.
+        Результат относится к выбранным вопросам и режимам. По одному баллу нельзя установить причины различий.
       </p>
 
       <div className="flex flex-col gap-3">
@@ -182,7 +108,7 @@ export function PlatformIntelligence({ insights }: PlatformIntelligenceProps) {
                 {/* Top signal */}
                 <div className="flex items-center gap-2 mb-3">
                   <span className="text-xs" style={{ color: "var(--ink-3)" }}>
-                    Главный сигнал:
+                    Что проверить:
                   </span>
                   <span className="monotag">
                     ⚡ {topSignal}

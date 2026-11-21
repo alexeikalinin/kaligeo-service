@@ -1,0 +1,10 @@
+{
+  "label": "GEO update: 23/40 — 57%",
+  "completedCriteria": 23,
+  "totalCriteria": 40,
+  "displayPercent": 57,
+  "releaseTag": "geo-update-23-of-40-57pct-2026-11-21",
+  "rollbackTag": "backup/geo-before-update-2026-11-21",
+  "rollbackCommit": "94c0eeb9fa1428ebe834602b29506da75afd102d",
+  "roadmap": "docs/quality/measurement-and-audit-roadmap-2026-11-19.md"
+}

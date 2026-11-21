@@ -1,7 +1,9 @@
 "use client"
+import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
+
 import {useEffect,useRef,useState} from "react"
 import type {PlatformProbe} from "@/lib/ai-clients/preflight"
-const names:Record<string,string>={CHATGPT:"ChatGPT",GEMINI:"Gemini",YANDEXGPT:"YandexGPT",PERPLEXITY:"Perplexity",DEEPSEEK:"DeepSeek",ALISA:"Алиса",GROK:"Grok",CLAUDE:"Claude",GIGACHAT:"GigaChat"}
+const names = PLATFORM_NAMES
 export function PlatformHealth(){
  const [selected,setSelected]=useState(Object.keys(names).filter(p=>!["CLAUDE","GIGACHAT"].includes(p))),[results,setResults]=useState<PlatformProbe[]>([]),[runId,setRunId]=useState<string|null>(null),[loading,setLoading]=useState(false),[error,setError]=useState("")
  const pending=useRef(false)

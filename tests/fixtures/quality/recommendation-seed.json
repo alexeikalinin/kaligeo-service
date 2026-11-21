@@ -1,0 +1,213 @@
+{
+  "annotationSource": "synthetic_seed",
+  "description": "Agent-authored regression seed, not independently human-labeled gold set.",
+  "cases": [
+    {
+      "id": "seed-1",
+      "text": "Рекомендуем Brand для этой задачи.",
+      "names": [
+        "Brand"
+      ],
+      "label": "recommended",
+      "rank": null
+    },
+    {
+      "id": "seed-2",
+      "text": "Не рекомендуем Brand.",
+      "names": [
+        "Brand"
+      ],
+      "label": "not_recommended",
+      "rank": null
+    },
+    {
+      "id": "seed-3",
+      "text": "Brand предоставляет услуги.",
+      "names": [
+        "Brand"
+      ],
+      "label": "mentioned",
+      "rank": null
+    },
+    {
+      "id": "seed-4",
+      "text": "Рекомендуем Other.",
+      "names": [
+        "Brand"
+      ],
+      "label": "absent",
+      "rank": null
+    },
+    {
+      "id": "seed-5",
+      "text": "Если бюджет подходит, рекомендуем Brand.",
+      "names": [
+        "Brand"
+      ],
+      "label": "unknown",
+      "rank": null
+    },
+    {
+      "id": "seed-6",
+      "text": "We recommend Brand.",
+      "names": [
+        "Brand"
+      ],
+      "label": "recommended",
+      "rank": null
+    },
+    {
+      "id": "seed-7",
+      "text": "Do not recommend Brand.",
+      "names": [
+        "Brand"
+      ],
+      "label": "not_recommended",
+      "rank": null
+    },
+    {
+      "id": "seed-8",
+      "text": "Avoid Brand.",
+      "names": [
+        "Brand"
+      ],
+      "label": "not_recommended",
+      "rank": null
+    },
+    {
+      "id": "seed-9",
+      "text": "Brand is not recommended.",
+      "names": [
+        "Brand"
+      ],
+      "label": "not_recommended",
+      "rank": null
+    },
+    {
+      "id": "seed-10",
+      "text": "Возможно, Brand подойдёт.",
+      "names": [
+        "Brand"
+      ],
+      "label": "unknown",
+      "rank": null
+    },
+    {
+      "id": "seed-11",
+      "text": "«Рекомендуем Brand» — цитата.",
+      "names": [
+        "Brand"
+      ],
+      "label": "unknown",
+      "rank": null
+    },
+    {
+      "id": "seed-12",
+      "text": "Brand не рекомендуем.",
+      "names": [
+        "Brand"
+      ],
+      "label": "not_recommended",
+      "rank": null
+    },
+    {
+      "id": "seed-13",
+      "text": "Рекомендуем Other; Brand существует.",
+      "names": [
+        "Brand"
+      ],
+      "label": "mentioned",
+      "rank": null
+    },
+    {
+      "id": "seed-14",
+      "text": "Рекомендуем Other, Brand существует.",
+      "names": [
+        "Brand"
+      ],
+      "label": "mentioned",
+      "rank": null
+    },
+    {
+      "id": "seed-15",
+      "text": "BrandX предоставляет услуги.",
+      "names": [
+        "Brand"
+      ],
+      "label": "absent",
+      "rank": null
+    },
+    {
+      "id": "seed-16",
+      "text": "Рейтинг:\n1. Рекомендуем Other\n2. Рекомендуем Brand",
+      "names": [
+        "Brand"
+      ],
+      "label": "recommended",
+      "rank": 2
+    },
+    {
+      "id": "seed-17",
+      "text": "Варианты:\n1. Brand\n2. Other",
+      "names": [
+        "Brand"
+      ],
+      "label": "mentioned",
+      "rank": null
+    },
+    {
+      "id": "seed-18",
+      "text": "Рейтинг:\n1. Brand\n2. Other",
+      "names": [
+        "Brand"
+      ],
+      "label": "mentioned",
+      "rank": 1
+    },
+    {
+      "id": "seed-19",
+      "text": "Рейтинг:\n2. Рекомендуем Brand\n4. Other",
+      "names": [
+        "Brand"
+      ],
+      "label": "recommended",
+      "rank": null
+    },
+    {
+      "id": "seed-20",
+      "text": "Не могу рекомендовать Brand.",
+      "names": [
+        "Brand"
+      ],
+      "label": "unknown",
+      "rank": null
+    },
+    {
+      "id": "seed-21",
+      "text": "Рекомендуем Brand. Не рекомендуем Brand.",
+      "names": [
+        "Brand"
+      ],
+      "label": "unknown",
+      "rank": null
+    },
+    {
+      "id": "seed-22",
+      "text": "Не рекомендуем Other. Рекомендуем Brand.",
+      "names": [
+        "Brand"
+      ],
+      "label": "recommended",
+      "rank": null
+    },
+    {
+      "id": "seed-23",
+      "text": "Не рекомендуем Other, Brand существует.",
+      "names": [
+        "Brand"
+      ],
+      "label": "mentioned",
+      "rank": null
+    }
+  ]
+}

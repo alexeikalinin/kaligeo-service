@@ -1,3 +1,5 @@
+import { sameMeasurementScope } from "../lib/analysis/measurement-series"
+import { measurementOrigin } from "../lib/analysis/measurement-compatibility"
 import { schedules } from "@trigger.dev/sdk/v3"
 import { Resend } from "resend"
 import { prisma } from "../lib/prisma"
@@ -12,64 +14,19 @@ const MONITOR_TIERS = new Set(["MONITOR_START", "MONITOR_PRO", "MONITOR_AGENT"])
 // GEO-совет месяца — ротируется по индексу месяца
 const MONTHLY_GEO_TIPS = [
   {
-    title: "Добавьте llms.txt в корень сайта",
-    body: "Новый стандарт 2025 года — файл-инструкция для AI-краулеров. Укажите: Allow: /blog, Allow: /faq, Allow: /about. Аналог robots.txt, но для LLM.",
-    effort: "15 минут",
-  },
-  {
-    title: "Обновите Schema.org разметку",
-    body: "Добавьте или обновите JSON-LD с типом Organization: name, url, description, foundingDate, sameAs (LinkedIn, Wikipedia). Это основа Entity Recognition.",
+    title: "Проверьте доступность ключевых страниц",
+    body: "Проверьте HTTP-ответы, robots.txt и noindex для нужных поисковых роботов. Разрешения поискового обхода и обучения моделей различаются. Блокировка отдельного робота не доказывает нулевую AI-видимость.",
     effort: "30 минут",
   },
   {
-    title: "Создайте FAQ-страницу с ответами ≤60 слов",
-    body: "AI цитирует FAQ дословно, если ответы короткие и структурированные. Добавьте FAQPage schema. Целевой формат: вопрос + ответ 40-60 слов.",
-    effort: "2-3 часа",
-  },
-  {
-    title: "Проверьте Яндекс Бизнес",
-    body: "Алиса использует Яндекс Бизнес как основной источник для локальных рекомендаций. Убедитесь что карточка заполнена на 100%: описание, часы, категории, фото.",
-    effort: "45 минут",
-  },
-  {
-    title: "Опубликуйте экспертный материал",
-    body: "Статья на vc.ru, Habr или в отраслевом СМИ с вашим именем в авторах. Claude и Perplexity активно цитируют нишевых экспертов-практиков.",
-    effort: "1-2 дня",
-  },
-  {
-    title: "Добавьте Speakable разметку",
-    body: "Schema.org Speakable указывает голосовым ассистентам какие фрагменты страницы зачитывать вслух. Разметьте H1, первый абзац описания и FAQ-ответы.",
+    title: "Сверьте факты о компании",
+    body: "Проверьте названия, контакты, регионы обслуживания и актуальные условия на сайте и внешних карточках. Исправления затем проверяйте повторным аудитом на той же панели вопросов.",
     effort: "1 час",
   },
   {
-    title: "Проверьте robots.txt для AI-ботов",
-    body: "Убедитесь что YandexAdditionalBot, xAI и GPTBot не заблокированы в robots.txt. Заблокированный краулер = нулевая видимость на соответствующей платформе.",
-    effort: "10 минут",
-  },
-  {
-    title: "Создайте или обновите Wikipedia-статью",
-    body: "ChatGPT берёт 40-48% информации из Wikipedia. Если о вашей компании нет статьи — создайте её. Если есть — проверьте актуальность данных.",
-    effort: "3-5 часов",
-  },
-  {
-    title: "Выйдите в отраслевые рейтинги и каталоги",
-    body: "Catalogs.ru, 2GIS, профильные ТОП-списки — AI использует их как источники для рекомендаций. Подайте заявку в 2-3 отраслевых рейтинга.",
-    effort: "2-4 часа",
-  },
-  {
-    title: "Добавьте автора с credentials к статьям",
-    body: "Claude цитирует контент с видимым автором-экспертом на 40% чаще. Добавьте Person schema: имя, должность, ссылки на LinkedIn и Wikidata.",
-    effort: "1 час",
-  },
-  {
-    title: "Опубликуйте оригинальное исследование",
-    body: "Perplexity приоритизирует оригинальные данные. Даже небольшой опрос (50-100 клиентов) с конкретными цифрами становится цитируемым источником.",
-    effort: "1-2 недели",
-  },
-  {
-    title: "Создайте YouTube-контент с транскриптами",
-    body: "YouTube входит в топ-3 источников Gemini. Загрузите видео с субтитрами и структурированным описанием по главам — Gemini индексирует транскрипты.",
-    effort: "1-2 дня",
+    title: "Улучшите ответы на вопросы клиентов",
+    body: "Выберите тему из аудита, добавьте проверяемый ответ на подходящую страницу и сохраните дату изменения. Наличие FAQ, schema или llms.txt само по себе не гарантирует цитирование.",
+    effort: "2–3 часа",
   },
 ]
 
@@ -91,6 +48,7 @@ export const monitorDigest = schedules.task({
     const activeJobs = await prisma.auditJob.findMany({
       where: {
         subscriptionActiveUntil: { gt: now },
+        OR:[{source:null},{source:{not:"qa-acceptance"}}],
         status: "COMPLETED",
         emailOptOut: false,
       },
@@ -101,15 +59,17 @@ export const monitorDigest = schedules.task({
     const byEmail = new Map<string, typeof activeJobs[number]>()
     for (const job of activeJobs) {
       if (!MONITOR_TIERS.has(job.subscriptionTier ?? "")) continue
-      if (!byEmail.has(job.clientEmail)) {
-        byEmail.set(job.clientEmail, job)
+      const scope=JSON.stringify([job.clientId,job.clientEmail,job.market,job.websiteUrl])
+      if (!byEmail.has(scope)) {
+        byEmail.set(scope, job)
       }
     }
 
     console.log(`[monitor-digest] Sending to ${byEmail.size} active MONITOR clients`)
 
     let sent = 0
-    for (const [email, latestJob] of byEmail) {
+    for (const latestJob of byEmail.values()) {
+      const email=latestJob.clientEmail
       try {
         // Текущий отчёт
         const latestReport = await prisma.report.findUnique({
@@ -122,6 +82,7 @@ export const monitorDigest = schedules.task({
         const prevJob = await prisma.auditJob.findFirst({
           where: {
             clientEmail: email,
+            clientId:latestJob.clientId,
             market: latestJob.market,
             websiteUrl: latestJob.websiteUrl,
             OR: [{ source: null }, { source: { not: "qa-acceptance" } }],
@@ -133,13 +94,15 @@ export const monitorDigest = schedules.task({
         })
 
         const currentScore = latestReport.overallScore
-        const prevScore = prevJob?.report?.overallScore ?? null
+        const comparable = !!prevJob && sameMeasurementScope(latestJob, prevJob)
+          && measurementOrigin(latestJob.id, latestJob.analysisSnapshot) !== measurementOrigin(prevJob.id, prevJob.analysisSnapshot)
+        const prevScore = comparable ? prevJob?.report?.overallScore ?? null : null
         const scoreDelta = prevScore !== null ? currentScore - prevScore : null
 
         // Анализ платформ
         type PS = { score: number; mentionCount: number; totalQueries: number }
         const currentScores = latestReport.visibilityScores as Record<string, PS>
-        const prevScores = prevJob?.report?.visibilityScores as Record<string, PS> | null
+        const prevScores = (comparable ? prevJob?.report?.visibilityScores : null) as Record<string, PS> | null
 
         const platforms = Object.entries(currentScores).map(([platform, s]) => {
           const prev = prevScores?.[platform]?.score ?? null
@@ -164,6 +127,7 @@ export const monitorDigest = schedules.task({
           to: email,
           subject: `${latestJob.companyName}: AI-видимость за ${monthName} — дайджест`,
           html: buildDigestEmail({
+            measuredAt:(latestJob.completedAt??latestJob.createdAt).toISOString(),
             companyName: latestJob.companyName,
             monthName,
             currentScore,
@@ -190,10 +154,11 @@ export const monitorDigest = schedules.task({
 })
 
 function buildDigestEmail({
-  companyName, monthName, currentScore, prevScore, scoreDelta,
+  companyName, measuredAt, monthName, currentScore, prevScore, scoreDelta,
   bestPlatforms, warnPlatforms, geoTip, reportUrl, dashboardUrl, unsub,
 }: {
   companyName: string
+  measuredAt: string
   monthName: string
   currentScore: number
   prevScore: number | null
@@ -231,8 +196,9 @@ function buildDigestEmail({
   <div style="background:#fff;border-radius:16px;padding:32px;border:1px solid #e5e7eb">
 
     <p style="margin:0 0 6px;font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:.1em;font-family:monospace">Ежемесячный дайджест · ${monthName}</p>
-    <h1 style="margin:0 0 20px;font-size:22px;font-weight:700;color:#111827">${companyName}: AI-видимость за месяц</h1>
+    <h1 style="margin:0 0 20px;font-size:22px;font-weight:700;color:#111827">${companyName}: последний GEO-замер</h1>
 
+    <p style="font-size:12px;color:#6b7280">Дата последнего завершённого аудита: ${new Date(measuredAt).toLocaleDateString("ru-RU",{timeZone:"Europe/Minsk"})}. Это не новый замер в момент отправки письма.</p>
     <!-- Score block -->
     <div style="background:#f9fafb;border-radius:12px;padding:20px;margin:0 0 24px;text-align:center">
       <div style="display:inline-flex;align-items:baseline;gap:8px">

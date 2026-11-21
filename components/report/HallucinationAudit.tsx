@@ -1,8 +1,4 @@
-const PLATFORM_LABELS: Record<string, string> = {
-  CHATGPT: "ChatGPT", CLAUDE: "Claude", GEMINI: "Gemini",
-  PERPLEXITY: "Perplexity", DEEPSEEK: "DeepSeek", YANDEXGPT: "YandexGPT",
-  GIGACHAT: "GigaChat", ALISA: "Алиса",
-}
+import { PLATFORM_NAMES as PLATFORM_LABELS } from "@/lib/report/platform-labels"
 
 export interface HallucinationItem {
   id: string

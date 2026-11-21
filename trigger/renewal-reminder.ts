@@ -1,3 +1,4 @@
+import { comparableSeries } from "../lib/analysis/measurement-series"
 import { schedules } from "@trigger.dev/sdk/v3"
 import { Resend } from "resend"
 import { prisma } from "../lib/prisma"
@@ -47,6 +48,8 @@ export const renewalReminder = schedules.task({
         const allJobs = await prisma.auditJob.findMany({
           where: {
             clientEmail: job.clientEmail,
+            clientId:job.clientId,websiteUrl:job.websiteUrl,market:job.market,
+            OR:[{source:null},{source:{not:"qa-acceptance"}}],
             status: "COMPLETED",
             completedAt: { gte: new Date(job.createdAt.getTime() - 30 * 24 * 60 * 60 * 1000) },
           },
@@ -54,11 +57,12 @@ export const renewalReminder = schedules.task({
           orderBy: { completedAt: "asc" },
         })
 
-        const scores = allJobs.map((j) => j.report?.overallScore ?? 0).filter(Boolean)
-        const firstScore = scores[0] ?? 0
-        const lastScore = scores[scores.length - 1] ?? 0
-        const scoreDelta = lastScore - firstScore
-        const auditCount = allJobs.length
+        const series=comparableSeries(job,allJobs)
+        const scores=series.map(j=>j.report!.overallScore)
+        const firstScore=scores[0]??null
+        const lastScore=scores[scores.length-1]??null
+        const scoreDelta=scores.length>=2?lastScore!-firstScore!:null
+        const auditCount=series.length
 
         const { appUrl, fromEmail } = getMarketConfig((job.market as Market) ?? "ru")
         const pricingUrl = `${appUrl}/pricing`
@@ -74,7 +78,6 @@ export const renewalReminder = schedules.task({
             tierName,
             expiryDate,
             auditCount,
-            firstScore,
             lastScore,
             scoreDelta,
             pricingUrl,
@@ -101,21 +104,20 @@ export const renewalReminder = schedules.task({
 
 function buildRenewalEmail({
   companyName, tierName, expiryDate, auditCount,
-  firstScore, lastScore, scoreDelta, pricingUrl, reportUrl, unsub,
+  lastScore, scoreDelta, pricingUrl, reportUrl, unsub,
 }: {
   companyName: string
   tierName: string
   expiryDate: string
   auditCount: number
-  firstScore: number
-  lastScore: number
-  scoreDelta: number
+  lastScore: number|null
+  scoreDelta: number|null
   pricingUrl: string
   reportUrl: string
   unsub: string
 }) {
-  const deltaColor = scoreDelta > 0 ? "#16a34a" : scoreDelta < 0 ? "#dc2626" : "#6b7280"
-  const deltaStr = scoreDelta > 0 ? `+${scoreDelta}` : `${scoreDelta}`
+  const deltaColor = (scoreDelta??0) > 0 ? "#16a34a" : (scoreDelta??0) < 0 ? "#dc2626" : "#6b7280"
+  const deltaStr = scoreDelta===null?"N/A":scoreDelta > 0 ? `+${scoreDelta}` : `${scoreDelta}`
 
   return `<!DOCTYPE html><html lang="ru">
 <head><meta charset="utf-8"></head>
@@ -145,7 +147,7 @@ function buildRenewalEmail({
           <p style="margin:0;font-size:12px;color:#9ca3af">аудитов</p>
         </div>
         <div>
-          <p style="margin:0 0 4px;font-size:24px;font-weight:700;color:#111827">${lastScore}</p>
+          <p style="margin:0 0 4px;font-size:24px;font-weight:700;color:#111827">${lastScore??"N/A"}</p>
           <p style="margin:0;font-size:12px;color:#9ca3af">текущий score</p>
         </div>
         <div>

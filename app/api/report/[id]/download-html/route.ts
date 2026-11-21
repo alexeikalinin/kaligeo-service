@@ -1,3 +1,7 @@
+import { prepareReportJob, reportDelivery, exportHeaders } from "@/lib/report/report-delivery"
+import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
+import {basicAnalysisForJob} from "@/lib/report/basic-report"
+import {basicHtml} from "@/lib/report/basic-html"
 import { NextRequest, NextResponse } from "next/server"
 import { attachmentHeader, escapeHtml, escapeHtmlValues } from "@/lib/report/download-utils"
 import { getMarketConfig, type Market } from "@/lib/market"
@@ -12,7 +16,7 @@ export async function GET(
 
   const job = await prisma.auditJob.findUnique({
     where: { id },
-    include: { report: true },
+    include: { report: true,queryResults:true },
   })
 
   if (!job || !job.report) {
@@ -22,10 +26,17 @@ export async function GET(
     return NextResponse.json({ error: "Неверный токен" }, { status: 403 })
   }
 
+  if(job.status!=="COMPLETED")return NextResponse.json({error:"report_not_ready"},{status:409,headers:{"Cache-Control":"private, no-store"}})
+  const preparedJob=await prepareReportJob(job)
+  const delivery=reportDelivery(preparedJob)
+  if(delivery.payload.state==="partial")return NextResponse.json({error:"incomplete_measurement",payload:delivery.payload},{status:409,headers:exportHeaders(delivery.payload.fingerprint)})
+  const basicAnalysis=basicAnalysisForJob(preparedJob,delivery.payload)
+  if(basicAnalysis)return new NextResponse(basicHtml(basicAnalysis,job.queryResults,job.websiteUrl,job.completedAt),{headers:{...exportHeaders(delivery.payload.fingerprint),"Content-Type":"text/html; charset=utf-8","Content-Disposition":attachmentHeader(`kaligeo-${job.companyName}.html`,`kaligeo-${job.id}.html`)}})
+
   const displayName = escapeHtml(job.companyName)
   const displayWebsite = escapeHtml(job.websiteUrl ?? "")
   const landingHost = new URL(getMarketConfig((job.market ?? "ru") as Market).landingUrl).host
-  const report = escapeHtmlValues(job.report)
+  const report = escapeHtmlValues({...job.report,...delivery.projection})
   type PS = { platform: string; score: number; citationRate: number; mentionCount: number; totalQueries: number }
   const scores = report.visibilityScores as Record<string, PS>
   const weakPoints = report.weakPoints as { id: string; title: string; description: string; severity: string; detected?: boolean }[]
@@ -42,7 +53,7 @@ export async function GET(
 
   const platformRows = Object.values(scores).map((s) => `
     <tr>
-      <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;font-weight:500">${s.platform}</td>
+      <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;font-weight:500">${PLATFORM_NAMES[s.platform] ?? s.platform}</td>
       <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;text-align:right">
         <span style="font-size:20px;font-weight:700;color:${scoreColor(s.score)}">${s.score}</span>
         <span style="color:#9ca3af">/100</span>
@@ -88,6 +99,7 @@ export async function GET(
 </style>
 </head>
 <body>
+<section><h2>Паспорт измерения</h2>${delivery.notes.map(note=>`<p>${escapeHtml(note)}</p>`).join("")}</section>
 <div class="page">
 
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:32px">
@@ -159,6 +171,7 @@ export async function GET(
 
   return new NextResponse(html, {
     headers: {
+      ...exportHeaders(delivery.payload.fingerprint),
       "Content-Type": "text/html; charset=utf-8",
       "Content-Disposition": attachmentHeader(`kaligeo-${job.companyName}-${new Date().toISOString().slice(0, 10)}.html`, `kaligeo-${job.id}.html`),
     },

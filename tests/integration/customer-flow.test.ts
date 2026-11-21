@@ -16,8 +16,10 @@ import OrderPage from "@/app/order/page"
 describe("customer journey", () => {
   it("shows every measured platform and the actual questions without a repeated trial offer", async () => {
     const html = renderToStaticMarkup(await PreviewPage({ params: Promise.resolve({ scanId: "scan-1" }) }))
-    expect(html).toContain("ChatGPT")
-    expect(html).toContain("YandexGPT")
+    expect(html).toContain("OpenAI API")
+    expect(html).toContain("YandexGPT API (relay)")
+    expect(html).not.toContain("главный источник для Алисы")
+    expect(html).not.toContain("Что влияет на ваш score")
     expect(html).toContain("Где пройти квест?")
     expect(html).toContain('/pricing?scanId=scan-1')
     expect(html).not.toContain("Попробуйте первый аудит бесплатно")

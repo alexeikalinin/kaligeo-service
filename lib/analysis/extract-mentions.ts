@@ -48,7 +48,7 @@ export function categorizeDomain(url: string, websiteUrl: string, competitors: s
     if (MEDIA_PATTERNS.some((p) => hostname.includes(p) || url.toLowerCase().includes(p))) return "media"
     if (SOCIAL_PATTERNS.some((p) => hostname.includes(p))) return "social"
 
-    return "expert"
+    return "other"
   } catch {
     return "other"
   }
@@ -137,7 +137,7 @@ export function extractMentions(
     }
   }
 
-  const sources = [...new Set(citationsFromApi && citationsFromApi.length > 0 ? citationsFromApi : regexUrls)]
+  const sources = [...new Set(citationsFromApi !== undefined ? citationsFromApi : regexUrls)]
 
   // Категоризация источников
   const sourceCategories: Record<SourceCategory, string[]> = {
@@ -167,15 +167,16 @@ export function extractMentions(
     ]
     const negativeWords = [
       "avoid", "poor", "bad", "worst", "scam", "unreliable", "expensive", "slow",
+      "not recommended", "do not recommend", "don't recommend", "не рекомендую", "не советуем", "не советую",
       "не рекомендуем", "плохой", "мошенник", "ненадёжный", "дорогой", "медленный",
       "жалоба", "проблема", "осторожно",
     ]
     const contextWindow = extractContext(response, companyName, 300)
     const ctxLower = contextWindow.toLowerCase()
-    if (positiveWords.some((w) => ctxLower.includes(w))) {
-      sentiment = "positive"
-    } else if (negativeWords.some((w) => ctxLower.includes(w))) {
+    if (negativeWords.some((w) => ctxLower.includes(w))) {
       sentiment = "negative"
+    } else if (positiveWords.some((w) => ctxLower.includes(w))) {
+      sentiment = "positive"
     } else {
       sentiment = "neutral"
     }

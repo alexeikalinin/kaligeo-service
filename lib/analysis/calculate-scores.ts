@@ -1,3 +1,4 @@
+import { mentionRate } from "./metric-definitions"
 import { isBrandQuestion } from "./query-methodology"
 import type { QueryResult } from "@prisma/client"
 
@@ -8,6 +9,8 @@ export interface PlatformScore {
   totalQueries: number
   mentionCount: number
   positiveCount: number
+  mentionRate?: number | null
+  /** @deprecated Legacy alias of mentionRate; does not measure citations. */
   citationRate: number
   avgPosition: number       // 0–4 (0=не упомянут, 1=первый, 4=поздно)
   positionScore100: number  // 0–100 (нормализованный для отображения)
@@ -16,8 +19,8 @@ export interface PlatformScore {
 }
 
 /**
- * Новая формула скоринга GEO 2026:
- * 40% citationRate   — упоминают ли вообще
+ * Legacy weighted diagnostic; entity-frequency-v1 overrides its score in the pipeline.
+ * 40% mention rate   — упоминают ли вообще
  * 25% positiveRate   — как описывают
  * 20% positionAvg    — на каком месте в ответе (1=лучше)
  * 15% sourceRate     — цитируют ли сайт как источник
@@ -91,7 +94,8 @@ export function calculateVisibilityScores(results: QueryResult[]): Record<string
       totalQueries: total,
       mentionCount: mentions,
       positiveCount: positives,
-      citationRate: Math.round(citationRate * 100),
+      mentionRate: mentionRate(mentions, total),
+      citationRate: mentionRate(mentions, total) ?? 0,
       avgPosition: Math.round(avgPosition * 10) / 10,
       positionScore100: Math.round(positionNorm),
       sourceQualityScore,

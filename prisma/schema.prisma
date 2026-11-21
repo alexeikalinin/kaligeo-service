@@ -94,6 +94,8 @@ model AuditJob {
   executionDiagnostics Json? // per-platform coverage and safe failure diagnostics
   generatedQueries    Json?
   queryResults        QueryResult[]
+  observations        MeasurementObservation[]
+  implementationJournal ImplementationJournal?
   report              Report?
 
   @@index([subscriptionId])
@@ -301,4 +303,45 @@ model ServiceInquiry {
   createdAt   DateTime @default(now())
 
   @@index([kind, createdAt])
+}
+
+// Journal is additive; QueryResult remains the single-trial report projection.
+model MeasurementObservation {
+  id             String   @id
+  jobId          String
+  job            AuditJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  platform       String
+  query          String
+  runKey         String   @default("audit")
+  trial          Int      @default(0)
+  contract       Json
+  status         String   @default("PENDING")
+  response       String?
+  sourceEvidence Json?
+  observedAt     DateTime?
+  leaseToken     String?
+  leaseExpiresAt DateTime?
+  createdAt      DateTime @default(now())
+  attempts       MeasurementAttempt[]
+
+  @@index([jobId, platform])
+}
+
+model MeasurementAttempt {
+  id            String   @id
+  observationId String
+  observation   MeasurementObservation @relation(fields: [observationId], references: [id], onDelete: Cascade)
+  status        String   @default("RUNNING")
+  errorCode     String?
+  startedAt     DateTime @default(now())
+  finishedAt    DateTime?
+
+  @@index([observationId, startedAt])
+}
+
+model ImplementationJournal {
+  jobId String @id
+  job AuditJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  data Json
+  updatedAt DateTime @updatedAt
 }

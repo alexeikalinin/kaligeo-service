@@ -1,25 +1,24 @@
+import { responseMetadata } from "./response-metadata"
+import { MEASUREMENT_CONFIG } from "./measurement-config"
 import { captureAiUsage } from "../analysis/ai-meter"
 import OpenAI from "openai"
-import type { AIClient } from "./types"
+import type { AIClient, MeasuredResponse, QueryOptions } from "./types"
 import { AUDIT_SYSTEM_PROMPT } from "./types"
 
-export const deepseekClient: AIClient = {
-  name: "DeepSeek",
-  isConfigured: () => !!process.env.DEEPSEEK_API_KEY,
-  async query(prompt, systemPrompt = AUDIT_SYSTEM_PROMPT, options) {
+async function measured(prompt:string,systemPrompt=AUDIT_SYSTEM_PROMPT,options?:QueryOptions):Promise<MeasuredResponse>{
     const client = new OpenAI({ maxRetries:0,
       apiKey: process.env.DEEPSEEK_API_KEY,
       baseURL: "https://api.deepseek.com",
     })
     const response = await client.chat.completions.create({
-      model: "deepseek-chat",
+      model: MEASUREMENT_CONFIG.DEEPSEEK.model,
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: prompt },
       ],
-      max_tokens: 1000,
+      max_tokens: MEASUREMENT_CONFIG.DEEPSEEK.maxOutputTokens,
     },{signal:options?.signal})
     captureAiUsage({inputTokens:response.usage?.prompt_tokens,outputTokens:response.usage?.completion_tokens})
-    return response.choices[0]?.message?.content ?? ""
-  },
+    return {response:response.choices[0]?.message?.content??response.choices[0]?.message?.refusal??"",metadata:responseMetadata({dialect:"openai",model:response.model,id:response._request_id,responseId:response.id,finishReason:response.choices[0]?.finish_reason,refusal:response.choices[0]?.message?.refusal===undefined?undefined:!!response.choices[0]?.message?.refusal,inputTokens:response.usage?.prompt_tokens,outputTokens:response.usage?.completion_tokens})}
 }
+export const deepseekClient:AIClient={name:"DeepSeek",isConfigured:()=>!!process.env.DEEPSEEK_API_KEY,queryMeasured:measured,async query(p,s,o){return(await measured(p,s,o)).response}}
