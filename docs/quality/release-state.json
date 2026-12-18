@@ -3,7 +3,7 @@
   "completedCriteria": 33,
   "totalCriteria": 40,
   "displayPercent": 83,
-  "releaseTag": "geo-update-33-of-40-83pct-owner-2026-12-18-probes",
+  "releaseTag": "geo-update-33-of-40-83pct-consultant-2026-12-18-insights",
   "rollbackTag": "backup/geo-before-update-2026-11-21",
   "rollbackCommit": "94c0eeb9fa1428ebe834602b29506da75afd102d",
   "roadmap": "docs/quality/measurement-and-audit-roadmap-2026-11-19.md",
@@ -19,21 +19,21 @@
     },
     "web": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-owner-2026-12-18-probes",
-      "commit": "bc332d719fc82214935e7446aa0380adaec76828",
-      "deploymentId": "dpl_DizdMsMWAdj8JGPnabBUBfnoCMcY",
-      "previousDeployment": "dpl_4Fe8WBnqPSHHVm4CtJZ4d1GuQV3k",
-      "beforeRelease": "dpl_4zdrnzJtbtiXVQA9341K8UJtRqkf",
+      "releaseTag": "geo-update-33-of-40-83pct-consultant-2026-12-18-insights",
+      "commit": "7dd94ee25b200ed90a25038c250b2dcd5f29aa96",
+      "deploymentId": "dpl_9NqV1WS8LYi2ghM9zdkgpLHZtdP5",
+      "previousDeployment": "dpl_DBPUYYUKsumMSdgzQTjeebYSaZgh",
+      "beforeRelease": "dpl_DizdMsMWAdj8JGPnabBUBfnoCMcY",
       "deploymentChanged": true,
       "deployedVersionReverified": true
     },
     "worker": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-owner-2026-12-18",
-      "commit": "49ed836f4bf75d0521a3188ae5dda9daa58ba037",
-      "version": "20261218.5",
-      "previousVersion": "20261218.4",
-      "deploymentId": "85yrlt51",
+      "releaseTag": "geo-update-33-of-40-83pct-consultant-2026-12-18-insights",
+      "commit": "7dd94ee25b200ed90a25038c250b2dcd5f29aa96",
+      "version": "20261218.7",
+      "previousVersion": "20261218.6",
+      "deploymentId": "qzjtln88",
       "deploymentChanged": true,
       "deployedVersionReverified": true
     },
@@ -47,12 +47,12 @@
     },
     "landing": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-owner-2026-12-18",
-      "commit": "49ed836f4bf75d0521a3188ae5dda9daa58ba037",
+      "releaseTag": "geo-update-33-of-40-83pct-consultant-2026-12-18",
+      "commit": "234732b5fd429041816eabb5687fa3ffd0627a39",
       "service": "217638",
       "path": "www/kaligeo.by/index.html",
-      "sha256": "7b057ae4c4db040d5b89a0caf47bcafe51685201c562130f22ef1e6e4c54892b",
-      "previousSha256": "3b8b91bd49063bd18630be963a317375f79197c207661d4da4f76a55ef020da6"
+      "sha256": "ff71b2bffa691a1a0cbd7e5d08fc2551c350d345410ebc19f24b98e286cb6a88",
+      "previousSha256": "7b057ae4c4db040d5b89a0caf47bcafe51685201c562130f22ef1e6e4c54892b"
     }
   }
 }
