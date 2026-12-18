@@ -3,7 +3,7 @@
   "completedCriteria": 33,
   "totalCriteria": 40,
   "displayPercent": 83,
-  "releaseTag": "geo-update-33-of-40-83pct-consultant-2026-12-18-insights",
+  "releaseTag": "geo-update-33-of-40-83pct-search-2026-12-19",
   "rollbackTag": "backup/geo-before-update-2026-11-21",
   "rollbackCommit": "94c0eeb9fa1428ebe834602b29506da75afd102d",
   "roadmap": "docs/quality/measurement-and-audit-roadmap-2026-11-19.md",
@@ -19,23 +19,24 @@
     },
     "web": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-consultant-2026-12-18-insights",
-      "commit": "7dd94ee25b200ed90a25038c250b2dcd5f29aa96",
-      "deploymentId": "dpl_9NqV1WS8LYi2ghM9zdkgpLHZtdP5",
-      "previousDeployment": "dpl_DBPUYYUKsumMSdgzQTjeebYSaZgh",
+      "releaseTag": "geo-update-33-of-40-83pct-search-2026-12-19",
+      "commit": "75e29cbbf152e05a6a4c10dd0d967d1a0bddf0de",
+      "deploymentId": "dpl_X7RM9pPKtSNDbhdYueZKYU97wHUU",
+      "previousDeployment": "dpl_9NqV1WS8LYi2ghM9zdkgpLHZtdP5",
       "beforeRelease": "dpl_DizdMsMWAdj8JGPnabBUBfnoCMcY",
       "deploymentChanged": true,
       "deployedVersionReverified": true
     },
     "worker": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-consultant-2026-12-18-insights",
-      "commit": "7dd94ee25b200ed90a25038c250b2dcd5f29aa96",
-      "version": "20261218.7",
-      "previousVersion": "20261218.6",
-      "deploymentId": "qzjtln88",
+      "releaseTag": "geo-update-33-of-40-83pct-search-2026-12-19",
+      "commit": "75e29cbbf152e05a6a4c10dd0d967d1a0bddf0de",
+      "version": "20261218.8",
+      "previousVersion": "20261218.7",
+      "deploymentId": "4pckshbs",
       "deploymentChanged": true,
-      "deployedVersionReverified": true
+      "deployedVersionReverified": false,
+      "previousDeployment": "qzjtln88"
     },
     "gigachatRelay": {
       "label": "GEO update: 33/40 — 83%",
