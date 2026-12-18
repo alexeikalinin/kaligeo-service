@@ -3,7 +3,7 @@ import { redirect, notFound } from "next/navigation"
 import { getClientSession } from "@/lib/client-session"
 import { marketFromHost } from "@/lib/market"
 import { prisma } from "@/lib/prisma"
-import { originOf, type Snapshot } from "@/lib/search/stats"
+import { standaloneSite, originOf, type Snapshot } from "@/lib/search/stats"
 import { outcome } from "@/lib/implementation/outcome"
 import { config } from "@/lib/search/connect"
 import { readJournal, enabled } from "@/lib/implementation/journal"
@@ -16,11 +16,18 @@ export const metadata = {
 export default async function SearchPage({
   searchParams,
 }: {
-  searchParams: Promise<{ job?: string; status?: string }>
+  searchParams: Promise<{ job?: string; status?: string; domain?: string }>
 }) {
-  const { job, status } = await searchParams,
+  const { job, status, domain } = await searchParams,
     clientId = await getClientSession()
   if (!clientId) redirect("/my/login")
+  if (typeof domain === "string" && domain.trim()) {
+    let target = ""
+    try {
+      target = "site:" + originOf("https://" + domain.trim().replace(/^https?:\/\//i, ""))
+    } catch {}
+    if (standaloneSite(target)) redirect("/my/search?job=" + encodeURIComponent(target))
+  }
   const market = marketFromHost((await headers()).get("host"))
   const scope = {
     market,
@@ -40,12 +47,56 @@ export default async function SearchPage({
     generatedQueries: true,
     queryResults: { select: { query: true, platform: true, response: true, createdAt: true } },
   }
-  const current = await prisma.auditJob.findFirst({
-    where: { ...scope, ...(job ? { id: job } : {}) },
-    orderBy: { completedAt: "desc" },
-    select,
-  })
-  if (!current?.completedAt) notFound()
+  const current = job?.startsWith("site:")
+    ? null
+    : await prisma.auditJob.findFirst({
+        where: { ...scope, ...(job ? { id: job } : {}) },
+        orderBy: { completedAt: "desc" },
+        select,
+      })
+  if (!current?.completedAt) {
+    const site = standaloneSite(job || "")
+    if (job && !site) notFound()
+    const saved = await prisma.searchConnection.findMany({
+      where: { clientId, market },
+      select: { site: true, provider: true, property: true, snapshot: true, syncedAt: true },
+    })
+    const selected = site || saved[0]?.site
+    return (
+      <>
+        <form className="mb-6 flex flex-wrap gap-3" action="/my/search">
+          <label>
+            Сайт в поисковой системе
+            <input name="domain" required placeholder="example.by" className="ml-2 border rounded-xl p-2" />
+          </label>
+          <button className="rounded-xl bg-black px-4 py-2 text-white">Выбрать сайт</button>
+        </form>
+        {domain && <p role="alert">Укажите домен, например example.by</p>}
+        {selected && (
+          <Workspace
+            key={selected}
+            job={"site:" + selected}
+            url={selected}
+            sites={[]}
+            journals={[]}
+            outcomes={{}}
+            progress={null}
+            status={status}
+            sources={(["google", "yandex"] as const).map((provider) => {
+              const r = saved.find((x) => x.site === selected && x.provider === provider)
+              return {
+                provider,
+                ready: !!config(provider),
+                property: r?.property,
+                synced: r?.syncedAt.toISOString(),
+                stats: r?.snapshot as Snapshot | undefined,
+              }
+            })}
+          />
+        )}
+      </>
+    )
+  }
   const site = originOf(current.websiteUrl)
   const [sites, connections, records, previous] = await Promise.all([
     prisma.auditJob.findMany({

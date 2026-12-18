@@ -94,13 +94,16 @@ export function opportunities(s: Snapshot) {
         r.impressions < old.impressions &&
         before !== null &&
         (now === null || (old.impressions - r.impressions) * before >= r.impressions * (before - now))
-      const target = /цен|стоимост|сколько|тариф|дешев/i.test(r.query)
-        ? "Покажите цену, единицу расчёта и что входит в стоимость. Сверьте сумму в заголовке с условиями на странице."
-        : /как |что |почему|зачем|инструкц/i.test(r.query)
-          ? "Дайте короткий ответ под заголовком и добавьте проверяемый пример с источником."
-          : /сравн|лучш|рейтинг|отзыв/i.test(r.query)
-            ? "Добавьте таблицу вариантов с критериями выбора, ограничениями и датой проверки."
-            : "Сверьте заголовок и первый абзац с задачей посетителя. Уточните услугу, условия и следующий шаг."
+      const target =
+        /(?:^|[^а-яё])(?:цен[аыуеой]?|стоимост[ьи]|сколько стоит|тариф[а-я]*|дешев[а-я]*)(?:$|[^а-яё])/i.test(
+          r.query,
+        )
+          ? "Покажите цену, единицу расчёта и что входит в стоимость. Сверьте сумму в заголовке с условиями на странице."
+          : /как |что |почему|зачем|инструкц/i.test(r.query)
+            ? "Дайте короткий ответ под заголовком и добавьте проверяемый пример с источником."
+            : /сравн|лучш|рейтинг|отзыв/i.test(r.query)
+              ? "Добавьте таблицу вариантов с критериями выбора, ограничениями и датой проверки."
+              : "Сверьте заголовок и первый абзац с задачей посетителя. Уточните услугу, условия и следующий шаг."
       const action = thin
         ? "Мало показов для вывода. Зафиксируйте страницу по запросу и накопите ещё 28 дней данных. Не меняйте заголовок по единичным кликам."
         : lost && visibility
@@ -112,16 +115,56 @@ export function opportunities(s: Snapshot) {
             : "Сохраните текущий заголовок. Проверьте, какая страница получает переходы и отвечает ли она на вопрос полностью. " +
               target +
               " Через 28 дней сверьте клики и CTR. Меняйте только один элемент за раз."
+      const diff = (n: number) => (n > 0 ? "+" : "") + Number(n.toFixed(1)).toLocaleString("ru-RU")
+      const evidence =
+        old && before !== null && now !== null
+          ? "Показы " +
+            diff(r.impressions - old.impressions) +
+            ", CTR " +
+            diff(now - before) +
+            " п. п. При прежнем CTR текущий объём показов дал бы около " +
+            Math.round((r.impressions * before) / 100) +
+            " кликов. Фактически " +
+            r.clicks +
+            "."
+          : "Нет сопоставимой базы для расчёта изменения CTR."
+      const focus = thin
+        ? "Накопить данные"
+        : lost && visibility
+          ? "Проверить видимость страницы"
+          : !r.clicks || lost || (now !== null && before !== null && now < before)
+            ? "Проверить переходы из выдачи"
+            : "Сохранить результат"
       return {
         ...r,
+        focus,
+        evidence,
         delta,
         old,
         ctr: now === null ? null : Math.round(now * 10) / 10,
         priority: thin ? 0 : lost ? 3 : !r.clicks ? 2 : 1,
-        action,
+        action: evidence + " " + action,
       }
     })
     .sort(
       (a, b) => b.priority - a.priority || (a.delta ?? 0) - (b.delta ?? 0) || b.impressions - a.impressions,
     )
+}
+
+export function standaloneSite(job: string) {
+  if (!job.startsWith("site:")) return null
+  try {
+    const u = new URL(job.slice(5))
+    if (
+      u.protocol !== "https:" ||
+      job !== "site:" + u.origin ||
+      u.port ||
+      !/^[a-z0-9.-]+[.][a-z]+$/.test(u.hostname) ||
+      u.hostname.length > 253
+    )
+      return null
+    return u.origin
+  } catch {
+    return null
+  }
 }

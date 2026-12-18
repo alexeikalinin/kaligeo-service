@@ -15,3 +15,8 @@ it("separates volume, click rate, intent and weak evidence", () => {
   expect(advice(5, 0)).toContain("Мало показов")
   expect(advice(200, 25)).toContain("Сохраните")
 })
+it("ties the intervention to measured traffic and distinguishes ratings from prices", () => {
+  expect(advice(180, 9)).toContain("около 18 кликов")
+  expect(advice(180, 9)).toContain("CTR -5 п. п.")
+  expect(advice(180, 9, "оценка сайта")).not.toContain("Покажите цену")
+})

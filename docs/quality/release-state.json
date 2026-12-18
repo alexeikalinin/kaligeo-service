@@ -48,12 +48,12 @@
     },
     "landing": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-consultant-2026-12-18",
-      "commit": "234732b5fd429041816eabb5687fa3ffd0627a39",
+      "releaseTag": "geo-update-33-of-40-83pct-search-2026-12-19",
+      "commit": "75e29cbbf152e05a6a4c10dd0d967d1a0bddf0de",
       "service": "217638",
       "path": "www/kaligeo.by/index.html",
-      "sha256": "ff71b2bffa691a1a0cbd7e5d08fc2551c350d345410ebc19f24b98e286cb6a88",
-      "previousSha256": "7b057ae4c4db040d5b89a0caf47bcafe51685201c562130f22ef1e6e4c54892b"
+      "sha256": "c3c60447f7bdfd6dec754fe687bf632ec454e212dcfc646a65731c7d91d47916",
+      "previousSha256": "ff71b2bffa691a1a0cbd7e5d08fc2551c350d345410ebc19f24b98e286cb6a88"
     }
   }
 }

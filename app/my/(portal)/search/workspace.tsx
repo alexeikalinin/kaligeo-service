@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation"
 import type { ImplementationJournal, ImplementationTask } from "@/lib/implementation/journal"
 import { opportunities, type Provider, type Snapshot } from "@/lib/search/stats"
 const messages: Record<string, string> = {
+  permission: "Источник отклонил запрос. Проверьте права на сайт и доступ приложения к API.",
   ok: "Статистика обновлена.",
   imported: "Выгрузка загружена.",
   removed: "Подключение и сохранённая статистика удалены. Записи в журнале сохранены.",
@@ -127,7 +128,7 @@ export default function Workspace({
       </a>
       <h1 className="text-3xl font-bold mt-4">Поиск и журнал внедрения</h1>
       <p>
-        {url} · Отчёт {active?.date}
+        {url} {active ? "· Отчёт " + active.date : "· Журнал откроется после первого аудита."}
       </p>
       {sites.length > 1 && (
         <select
@@ -166,8 +167,9 @@ export default function Workspace({
                   {s.start} — {s.end} · Обновлено {synced?.slice(0, 10)}
                 </p>
                 <p className="text-xs">
-                  До 100 запросов. Сначала показываем потери кликов и запросы без переходов с базой от 30 показов. Это ориентир для проверки, а не доказательство причины. Отсутствие запроса
-                  не считается нулём.
+                  До 100 запросов. Сначала показываем потери кликов и запросы без переходов с базой от 30
+                  показов. Это ориентир для проверки, а не доказательство причины. Отсутствие запроса не
+                  считается нулём.
                 </p>
                 {!s.rows.length && <p>Пока нет доступных запросов.</p>}
                 {opportunities(s)
@@ -175,7 +177,7 @@ export default function Workspace({
                   .map((r) => (
                     <details key={r.query} className="border-t pt-2">
                       <summary className="cursor-pointer font-medium">
-                        {r.query}
+                        {r.focus} · {r.query}
                         <span className="block text-sm font-normal">
                           {r.impressions} показов · {r.clicks} кликов · CTR{" "}
                           {r.ctr === null ? "—" : r.ctr + "%"} ·{" "}
@@ -187,7 +189,10 @@ export default function Workspace({
                       {r.old && (
                         <p className="text-sm">
                           Ранее за {s.previous?.start} — {s.previous?.end} · {r.old.impressions} показов,{" "}
-                          {r.old.clicks} кликов · CTR {r.old.impressions ? (100 * r.old.clicks / r.old.impressions).toFixed(1) + "%" : "—"}
+                          {r.old.clicks} кликов · CTR{" "}
+                          {r.old.impressions
+                            ? ((100 * r.old.clicks) / r.old.impressions).toFixed(1) + "%"
+                            : "—"}
                         </p>
                       )}
                       <p className="my-2">{r.action}</p>
@@ -208,12 +213,46 @@ export default function Workspace({
               </>
             )}
             {ready && (!s || !s.manual) && (
-              <form action={endpoint(p, "start")} method="post">
-                <input type="hidden" name="job" value={job} />
-                <button className={btn}>{s ? "Подключить заново" : "Подключить " + names[p]}</button>
-              </form>
+              <div className="space-y-3">
+                {p === "google" && (
+                  <p>
+                    Пилотный доступ Google открыт для тестовых аккаунтов. После аудита можно также загрузить
+                    CSV.
+                  </p>
+                )}
+                {p === "yandex" && (
+                  <p>
+                    Откройте Яндекс, разрешите чтение и вернитесь сюда с одноразовым кодом. Срок действия — 10
+                    минут.
+                  </p>
+                )}
+                <form
+                  action={endpoint(p, "start")}
+                  method="post"
+                  target={p === "yandex" ? "_blank" : "_self"}
+                >
+                  <input type="hidden" name="job" value={job} />
+                  <button className={btn}>{s ? "Подключить заново" : "Подключить " + names[p]}</button>
+                </form>
+                {p === "yandex" && (
+                  <form action={endpoint(p, "code")} method="post" className="flex flex-wrap gap-2">
+                    <input type="hidden" name="job" value={job} />
+                    <input
+                      className={input}
+                      name="code"
+                      aria-label="Код Яндекса"
+                      inputMode="numeric"
+                      placeholder="Код Яндекса"
+                      required
+                      maxLength={16}
+                      autoComplete="off"
+                    />
+                    <button className={btn}>Подтвердить код</button>
+                  </form>
+                )}
+              </div>
             )}
-            {!ready && !s && (
+            {!ready && !s && !job.startsWith("site:") && (
               <p className="text-sm">Пока доступна загрузка выгрузки без подключения аккаунта.</p>
             )}
             {s && (
@@ -237,7 +276,7 @@ export default function Workspace({
                 ))}
               </div>
             )}
-            {(!s || s.manual) && (
+            {!job.startsWith("site:") && (!s || s.manual) && (
               <details>
                 <summary className="cursor-pointer underline">Загрузить CSV</summary>
                 <form
@@ -331,7 +370,7 @@ export default function Workspace({
         </form>
       )}
       <h2 className="font-bold text-xl">Журнал внедрения</h2>
-      {!journals.some((r) => r.journal.tasks.length) && (
+      {active && !journals.some((r) => r.journal.tasks.length) && (
         <p>Пока нет задач. Добавьте рекомендацию из отчёта или из поискового запроса.</p>
       )}
       {journals.flatMap((r) =>

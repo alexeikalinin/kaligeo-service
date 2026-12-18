@@ -103,6 +103,7 @@ export default async function DashboardPage() {
         <span style={{ fontSize: "12px", color: "var(--ink-3)", flexShrink: 0 }}>{today}</span>
       </div>
 
+      {!latestJob && <Link className="block rounded-2xl border p-5 mb-6" href="/my/search">Подключить поисковую статистику сайта →</Link>}
       {latestJob&&<Link className="block rounded-2xl border p-5 mb-6" href={`/my/search?job=${latestJob.id}`}><strong>Поиск и журнал внедрения →</strong><p className="text-sm mt-1">Подключите Google и Яндекс, выберите задачу и отслеживайте результат после правки.</p></Link>}
       {await MonitoringProgress({clientId,market})}
       {/* CommandHero or empty state */}

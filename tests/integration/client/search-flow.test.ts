@@ -24,9 +24,10 @@ vi.mock("@/lib/prisma", () => ({
   },
 }))
 const origin = "https://app.kaligeo.by"
-function route(provider: string, action: string, qs = "", cookie = "") {
+function route(provider: string, action: string, qs = "", cookie = "", job = "job") {
   const form = new FormData()
-  form.set("job", "job")
+  form.set("job", job)
+  if (action === "code") form.set("code", "1234567")
   const cb = action === "callback"
   const req = new NextRequest(origin + "/api/client/search/" + provider + "/" + action + qs, {
     headers: { origin, host: "app.kaligeo.by", cookie },
@@ -91,6 +92,26 @@ it.each(["google", "yandex"])("GamePark authorizes, refreshes and disconnects %s
   )
   expect(api).not.toHaveBeenCalled()
   expect((await route(provider, "callback", valid, cookie)).headers.get("location")).toContain("status=ok")
+  const siteJob = "site:https://gamepark.by"
+  const first = await route(provider, "start", "", "", siteJob)
+  const auth = new URL(first.headers.get("location")!)
+  const session = first.headers.get("set-cookie")!.split(";")[0]
+  if (provider === "yandex") {
+    expect(auth.searchParams.get("redirect_uri")).toBe("https://oauth.yandex.ru/verification_code")
+    expect(
+      (await route(provider, "code", "", session, "site:https://other.by")).headers.get("location"),
+    ).toContain("expired")
+    expect((await route(provider, "code", "", session, siteJob)).headers.get("location")).toContain(
+      "status=ok",
+    )
+  } else {
+    expect(
+      (
+        await route(provider, "callback", "?code=ok&state=" + auth.searchParams.get("state"), session)
+      ).headers.get("location"),
+    ).toContain("status=ok")
+  }
+  expect((await route(provider, "import", "", "", siteJob)).status).toBe(403)
   expect(storage.row.snapshot.rows[0]).toMatchObject({ clicks: 4, impressions: 100 })
   expect(JSON.stringify(storage.row)).not.toContain("private-")
   expect(() => unlock(storage.row.credential, "someone else", Buffer.alloc(32, 1))).toThrow()
