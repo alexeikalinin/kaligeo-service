@@ -3,7 +3,7 @@
   "completedCriteria": 33,
   "totalCriteria": 40,
   "displayPercent": 83,
-  "releaseTag": "geo-update-33-of-40-83pct-search-2026-12-19",
+  "releaseTag": "geo-update-33-of-40-83pct-search-2026-12-19-oauth-verify",
   "rollbackTag": "backup/geo-before-update-2026-11-21",
   "rollbackCommit": "94c0eeb9fa1428ebe834602b29506da75afd102d",
   "roadmap": "docs/quality/measurement-and-audit-roadmap-2026-11-19.md",
@@ -19,10 +19,10 @@
     },
     "web": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-search-2026-12-19",
-      "commit": "75e29cbbf152e05a6a4c10dd0d967d1a0bddf0de",
-      "deploymentId": "dpl_X7RM9pPKtSNDbhdYueZKYU97wHUU",
-      "previousDeployment": "dpl_9NqV1WS8LYi2ghM9zdkgpLHZtdP5",
+      "releaseTag": "geo-update-33-of-40-83pct-search-2026-12-19-oauth-verify",
+      "commit": "ef76b6da318a143e170a4862a52e8314e46bf8c9",
+      "deploymentId": "dpl_ZZEL2aHXY7oqQnVWWfYymx7DtjzV",
+      "previousDeployment": "dpl_AKaqTCaKqJsbnhb2kzo8GsACAxGm",
       "beforeRelease": "dpl_DizdMsMWAdj8JGPnabBUBfnoCMcY",
       "deploymentChanged": true,
       "deployedVersionReverified": true
