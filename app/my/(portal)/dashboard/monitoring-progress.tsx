@@ -9,12 +9,21 @@ const date = (d: Date | string) => new Date(d).toLocaleDateString("ru-RU", { tim
 const pct = (n: number) => (n * 100).toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + "%"
 export default async function MonitoringProgress({ clientId, market }: { clientId: string; market: string }) {
   const plans = await prisma.subscription.findMany({
-    where: { clientId, market, status: { in: ["ACTIVE", "PAST_DUE", "PENDING_FIRST_PAYMENT"] } },
+    where: {
+      clientId,
+      market,
+      OR: [
+        { status: { in: ["ACTIVE", "PAST_DUE", "PENDING_FIRST_PAYMENT"] } },
+        { status: "CANCELED", auditJobs: { some: { paidAt: { not: null } } } },
+      ],
+    },
     select: {
       id: true,
       tier: true,
       status: true,
       nextChargeAt: true,
+      prepaidRemaining: true,
+      renewalDisabled: true,
       auditJobs: {
         where: {
           clientId,
@@ -63,6 +72,12 @@ export default async function MonitoringProgress({ clientId, market }: { clientI
               ),
             }
           })
+        const start = periods.at(-1)?.progress,
+          end = periods[0]?.progress
+        const change =
+          start && end && periods.length > 1 && periods.slice(0, -1).every((x) => x.progress?.comparable)
+            ? end.score - start.score
+            : null
         const panel = completedPanel(latest?.analysisSnapshot)
         const current = latest?.status === "COMPLETED" ? latest.report?.overallScore : null
         const before = previous?.status === "COMPLETED" ? previous.report?.overallScore : null
@@ -107,17 +122,27 @@ export default async function MonitoringProgress({ clientId, market }: { clientI
                 {panel && date(panel.at) + " · "}Только часть вопросов, отдельно от полного аудита.
               </div>
               <div>
-                Продление
+                {plan.status === "CANCELED"
+                  ? "История подписки"
+                  : plan.prepaidRemaining > 0
+                    ? "Оплаченный аудит"
+                    : "Продление"}
                 <p className="font-semibold">
-                  {plan.status === "PAST_DUE"
-                    ? "Платёж не прошёл"
-                    : plan.status === "PENDING_FIRST_PAYMENT"
-                      ? "Ожидаем привязку карты"
-                      : plan.nextChargeAt
-                        ? date(plan.nextChargeAt)
-                        : "Дата уточняется"}
+                  {plan.status === "CANCELED"
+                    ? "Продление отключено"
+                    : plan.status === "PAST_DUE"
+                      ? "Платёж не прошёл"
+                      : plan.status === "PENDING_FIRST_PAYMENT"
+                        ? "Ожидаем привязку карты"
+                        : plan.nextChargeAt
+                          ? date(plan.nextChargeAt)
+                          : "Дата уточняется"}
                 </p>
-                После оплаты начнётся новый аудит.
+                {plan.status === "CANCELED"
+                  ? "Новых списаний не будет."
+                  : plan.prepaidRemaining > 0
+                    ? `Без списания. Осталось оплаченных отчётов — ${plan.prepaidRemaining}.${plan.renewalDisabled ? " Продление отключено." : ""}`
+                    : "После оплаты начнётся новый аудит."}
               </div>
             </div>
             <div className="flex flex-wrap gap-4 text-sm underline">
@@ -137,7 +162,15 @@ export default async function MonitoringProgress({ clientId, market }: { clientI
                   Доля ответов с упоминанием без подсказки бренда. Для динамики нужны одинаковые вопросы,
                   правила и платформы. Рост не доказывает эффект отдельной правки.
                 </p>
+                {change !== null && start && end && (
+                  <p className="font-semibold">
+                    За {periods.length} замеров · {start.score}% → {end.score}% ({change > 0 ? "+" : ""}
+                    {change} п. п.)
+                  </p>
+                )}
                 {periods.map(({ job, progress: p }, i) => {
+                  const prior = periods[i + 1]?.progress
+                  const delta = p?.comparable && prior ? p.score - prior.score : null
                   const policy = chatPolicy(job)
                   return (
                     <details key={job.id} open={i === 0} className="rounded-xl border bg-white p-3 text-sm">
@@ -151,6 +184,12 @@ export default async function MonitoringProgress({ clientId, market }: { clientI
                             />
                           </span>
                           {p ? p.score + "% · " + p.hits + "/" + p.total : "Нет данных для расчёта"}
+                          {delta !== null && (
+                            <strong>
+                              {delta > 0 ? "+" : ""}
+                              {delta} п. п.
+                            </strong>
+                          )}
                         </span>
                       </summary>
                       {p && (
@@ -173,6 +212,9 @@ export default async function MonitoringProgress({ clientId, market }: { clientI
                             <strong>Что проверить</strong> · {p.task}
                           </p>
                           <p>{p.check}</p>
+                          <Link className="inline-block underline" href={`/my/search?job=${job.id}#plan`}>
+                            Взять задачу месяца в работу →
+                          </Link>
                         </div>
                       )}
                       <div className="flex flex-wrap gap-3 pt-2 underline">

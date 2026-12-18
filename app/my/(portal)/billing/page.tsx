@@ -228,7 +228,7 @@ export default async function BillingPage() {
 
             {subscription.status === "ACTIVE" && subscription.nextChargeAt && (
               <p style={{ margin: 0, fontSize: "13px", color: "var(--ink-2)" }}>
-                Следующее списание: <strong>{formatDate(subscription.nextChargeAt)}</strong>
+                {subscription.prepaidRemaining>0?`Ещё оплачено отчётов — ${subscription.prepaidRemaining}. Следующий аудит без списания — `:"Следующее списание — "}<strong>{formatDate(subscription.nextChargeAt)}</strong>
               </p>
             )}
             {subscription.status === "PENDING_FIRST_PAYMENT" && (
@@ -249,7 +249,7 @@ export default async function BillingPage() {
 
             {(subscription.status === "ACTIVE" || subscription.status === "PAST_DUE") && (
               <div style={{ paddingTop: "4px" }}>
-                <SubscriptionCancelButton />
+                {subscription.renewalDisabled ? "Автопродление отключено. Оплаченные проверки сохраняются." : <SubscriptionCancelButton id={subscription.id} />}
               </div>
             )}
           </div>

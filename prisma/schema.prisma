@@ -6,7 +6,21 @@ datasource db {
   provider = "postgresql"
 }
 
+model SearchConnection {
+  clientId String
+  client Client @relation(fields:[clientId],references:[id],onDelete:Cascade)
+  market String
+  site String
+  provider String
+  credential String
+  property String
+  snapshot Json
+  syncedAt DateTime
+  @@id([clientId,market,site,provider])
+}
+
 model Client {
+  searchConnections SearchConnection[]
   id              String            @id @default(cuid())
   clientNumber    Int               @unique @default(autoincrement())
   email           String            @unique
@@ -89,6 +103,7 @@ model AuditJob {
   emailOptOut          Boolean       @default(false) // клиент отписался от email-рассылок (по clientEmail)
   subscriptionId       String?       // ссылка на Subscription — если этот аудит создан автосписанием
   subscription         Subscription? @relation(fields: [subscriptionId], references: [id])
+  initialPeriods      Int @default(1) // frozen with the bank order, never inferred from current prices
   quotedMinor         Int? // price frozen when registering a payment or charging a renewal
   ownerCosts          Json? // owner-only reconciliation in the order currency
   aiUsage             Json? // independent ledger: survives snapshot rewrites
@@ -108,6 +123,8 @@ model AuditJob {
 /// Источник истины по автосписаниям — отдельно от старых AuditJob.subscriptionTier/subscriptionActiveUntil,
 /// которые остаются как есть и не используются этой моделью.
 model Subscription {
+  prepaidRemaining Int @default(0)
+  renewalDisabled Boolean @default(false)
   id                String    @id @default(cuid())
   clientId          String
   client            Client    @relation(fields: [clientId], references: [id])

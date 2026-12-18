@@ -13,6 +13,7 @@ const mockUpdate = vi.fn()
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    subscription: { findFirst: async () => null },
     auditJob: {
       findUnique: (...args: unknown[]) => mockFindUnique(...args),
       update: (...args: unknown[]) => mockUpdate(...args),
@@ -75,6 +76,17 @@ describe("POST /api/payment/create", () => {
   beforeEach(() => {
     vi.clearAllMocks()
     capturedFetchParams = null
+  })
+
+  it.each([["MONITOR_START",29700],["MONITOR_PRO",119700],["MONITOR_AGENT",179700]] as const)("requires informed prepayment for %s", async (tier, amount) => {
+    mockFindUnique.mockResolvedValue({id:"order19",clientId:"owner",market:"by",tier,companyName:"KaliGEO"})
+    setupGlobalFetch({orderId:"bank",formUrl:"https://bank.example"})
+    const body = {jobId:"order19",locale:"by"}
+    expect((await (await callCreate(body)).json()).formUrl).toBe("https://app.kaligeo.by/order/confirm?job=order19")
+    expect((await callCreate({...body, initialMinor:amount/3})).status).toBe(409)
+    expect(global.fetch).not.toHaveBeenCalled()
+    expect((await callCreate({...body, initialMinor:amount})).status).toBe(200)
+    expect(capturedFetchParams?.get("amount")).toBe(String(amount))
   })
 
   it("returns 400 when jobId is missing", async () => {

@@ -26,7 +26,7 @@ export default async function OrderPage({ searchParams }: {
       <Link href={`/pricing${scanId ? `?scanId=${encodeURIComponent(scanId)}` : ""}`}>← Выбрать другой тариф</Link>
       <h1 className="text-3xl font-bold mt-8 mb-3">Оформление аудита: {config.displayName}</h1>
       <p className="mb-3">{market === "by" ? config.priceLabelByn : config.priceLabel}</p>
-      <p className="text-sm mb-6">{config.queryCount} вопросов · {config.platforms.length} платформ. {config.isSubscription ? "Подписка с ежемесячной оплатой. Управление и отмена — в личном кабинете." : "Разовая оплата."}</p>
+      <p className="text-sm mb-6">{config.queryCount} вопросов · {config.platforms.length} платформ. {config.isSubscription ? (market==="by"?"Первые 3 периода оплачиваются вместе. Дальше оплата каждые 30 дней.":"Подписка с ежемесячной оплатой. Управление и отмена — в личном кабинете.") : "Разовая оплата."}</p>
       <OrderForm tier={tier} market={market} initialCompany={initialCompany}
         initialWebsite={scan?.websiteUrl ?? ""} initialNiche={initialNiche} />
     </main>

@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 
-export function SubscriptionCancelButton() {
+export function SubscriptionCancelButton({id}:{id:string}) {
   const router = useRouter()
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
@@ -26,7 +26,7 @@ export function SubscriptionCancelButton() {
           padding: 0,
         }}
       >
-        Отменить подписку
+        Отключить автопродление
       </button>
       </div>
     )
@@ -35,7 +35,7 @@ export function SubscriptionCancelButton() {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
       <span style={{ fontSize: "13px", color: "var(--ink-2)" }}>
-        Точно отменить? Доступ сохранится до конца оплаченного периода.
+        Отключить продление? Оплаченные проверки будут выполнены по графику.
       </span>
       <button
         disabled={loading}
@@ -43,7 +43,7 @@ export function SubscriptionCancelButton() {
           setLoading(true)
           try {
             setError("")
-            const response = await fetch("/api/client/subscription/cancel", { method: "POST" })
+            const response = await fetch("/api/client/subscription/cancel?id="+encodeURIComponent(id), { method: "POST" })
             if (!response.ok) throw new Error("Не удалось отменить подписку. Попробуйте ещё раз.")
             router.refresh()
           } catch (reason) {

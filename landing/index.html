@@ -1950,6 +1950,9 @@ function setPricingMode(isSubscription) {
   let _activePlan = null;
 
   window.openPayment = function(plan, amount) {
+    if(PLAN_TIER[plan]?.startsWith("MONITOR_") && location.hostname.endsWith("kaligeo.by")){
+      location.assign("https://app.kaligeo.by/order?tier="+PLAN_TIER[plan]);return;
+    }
     _activePlan = plan;
     document.getElementById('pm-plan').textContent = plan;
     document.getElementById('pm-amount').textContent = amount;
@@ -2342,6 +2345,8 @@ const PLAN_LABELS = isBelarus
 
 /* ── Plan selector ── */
 window.selectPlan = function(name) {
+  const sub = {"Мониторинг Старт":"MONITOR_START","Мониторинг Про":"MONITOR_PRO","Мониторинг Агент":"MONITOR_AGENT"}[name]
+  if(isBelarus&&sub){location.assign("https://app.kaligeo.by/order?tier="+sub);return}
   const allPlans = ['Базовый','Стандарт','Продвинутый','Мониторинг Старт','Мониторинг Про','Мониторинг Агент'];
   const idx = allPlans.indexOf(name);
   const label = idx !== -1 ? PLAN_LABELS[idx] : name;

@@ -1,4 +1,4 @@
-import {tariffMinor} from "@/lib/billing/prices"
+import {firstPayment} from "@/lib/billing/prices"
 import { byTestMerchant, isByTestId } from "@/lib/billing/by-test"
 /**
  * POST /api/payment/create
@@ -98,7 +98,8 @@ export async function POST(req: NextRequest) {
   const isRu = locale === "ru"
   const isSubscription = SUBSCRIPTION_TIERS.has(tier)
 
-  const amount = tariffMinor(tier,locale)
+  const offer=firstPayment(tier,locale)
+  const amount=offer?.amount
   if (!amount) {
     return NextResponse.json(
       { error: `Неверный тариф: ${tier}` },
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest) {
   }
 
   const { appUrl } = getMarketConfig(locale)
-  const description = `KaliGEO — аудит видимости ${job.companyName}, тариф ${tier}`
+  const description = `KaliGEO — аудит видимости ${job.companyName}, тариф ${tier}${offer?.periods===3?" за 3 периода по 30 дней":""}`
   const test = isByTestId(job.id)
   if (!test && locale === "by" && process.env.BY_TEST_JOB_ID && process.env.ALFABANK_SANDBOX === "true") {
     // Never let a shared sandbox flag grant other buyers a free audit.
@@ -115,6 +116,12 @@ export async function POST(req: NextRequest) {
   }
   if (test && !byTestMerchant(job)) {
     return NextResponse.json({ error: "Тестовый заказ недоступен" }, { status: 403, headers: corsHeaders })
+  }
+  if(offer?.periods===3){
+    if(body?.initialMinor===undefined) return NextResponse.json({formUrl:appUrl+"/order/confirm?job="+encodeURIComponent(job.id)}, {headers:corsHeaders})
+    if(body?.initialMinor!==amount)return NextResponse.json({error:"Подтвердите оплату первых трёх периодов на обновлённой странице заказа."},{status:409,headers:corsHeaders})
+    if(!job.clientId||await prisma.subscription.findFirst({where:{clientId:job.clientId,market:locale,tier,status:{not:"CANCELED"}}}))
+      return NextResponse.json({error:"Проверьте действующую подписку в кабинете."},{status:409,headers:corsHeaders})
   }
   const provider = resolveProvider(locale)
 
@@ -135,7 +142,7 @@ export async function POST(req: NextRequest) {
 
     await prisma.auditJob.update({
       where: { id: job.id },
-      data: { alfaBankOrderId: result.orderId, quotedMinor:amount }, // reused as generic "provider order id" column
+      data: { alfaBankOrderId: result.orderId, quotedMinor:amount,...(offer?.periods===3?{initialPeriods:3}:{}) }, // reused as generic "provider order id" column
     })
 
     return NextResponse.json({ orderId: result.orderId, formUrl: result.formUrl }, { headers: corsHeaders })
@@ -176,7 +183,7 @@ export async function POST(req: NextRequest) {
     // Persist bank orderId so we can look up payment status later
     await prisma.auditJob.update({
       where: { id: job.id },
-      data: { alfaBankOrderId: result.orderId, quotedMinor:amount },
+      data: { alfaBankOrderId: result.orderId, quotedMinor:amount,...(offer?.periods===3?{initialPeriods:3}:{}) },
     })
 
     return NextResponse.json({ orderId: result.orderId, formUrl: result.formUrl }, { headers: corsHeaders })

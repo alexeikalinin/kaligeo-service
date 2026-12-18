@@ -1236,7 +1236,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <div class="amt" id="amt-m0">99<span class="cur cur-suf">BYN</span></div>
           <div class="per">в месяц · автоматически</div>
           <div class="desc">Ежемесячный автоаудит 3 платформ. Вы видите динамику, не занимаясь этим вручную.</div>
-          <ul>
+          <ul><li><strong>Сейчас 297 BYN за 3 периода по 30 дней</strong>, далее 99 BYN каждые 30 дней.</li>
             <li>15 запросов · 3 AI-платформы</li>
             <li>Дельта к прошлому месяцу</li>
             <li>График динамики score</li>
@@ -1252,7 +1252,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <div class="amt" id="amt-m1">399<span class="cur cur-suf">BYN</span></div>
           <div class="per">в месяц · автоматически</div>
           <div class="desc">Полный аудит каждый месяц: 6 платформ, PDF, план и бенчмарк vs конкурентов по нише.</div>
-          <ul>
+          <ul><li><strong>Сейчас 1197 BYN за 3 периода по 30 дней</strong>, далее 399 BYN каждые 30 дней.</li>
             <li>30 запросов · 6 AI-платформ</li>
             <li>PDF + план роста каждый месяц</li>
             <li>Бенчмарк: ваш score vs медиана ниши</li>
@@ -1267,7 +1267,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
           <div class="amt" id="amt-m2">599<span class="cur cur-suf">BYN</span></div>
           <div class="per">в месяц · автоматически</div>
           <div class="desc">Максимальное покрытие: все 9 платформ, AI-агенты и полная автоматика.</div>
-          <ul>
+          <ul><li><strong>Сейчас 1797 BYN за 3 периода по 30 дней</strong>, далее 599 BYN каждые 30 дней.</li>
             <li>50 запросов · все 9 платформ</li>
             <li>AI-агенты: конкуренты + пробелы + тональность</li>
             <li>Бенчмарк + Website Fix</li>
@@ -1280,7 +1280,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 
       <div class="plan-note">
         <span class="plan-note-icon">↻</span>
-        <span>Мониторинг — это те же самые аудиты, только автоматические. Каждый цикл создаёт новый отчёт с дельтой к предыдущему. Минимальный период — 3 месяца, далее отмена в любой момент.</span>
+        <span>Мониторинг — это те же самые аудиты, только автоматические. Каждый цикл создаёт новый отчёт с дельтой к предыдущему. Первый платёж за три периода по 30 дней. Автопродление можно отключить сразу, оплаченные отчёты сохраняются.</span>
       </div>
     </div>
 
@@ -1397,6 +1397,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
               <input type="tel" id="f-phone" name="phone" placeholder="+375 (XX) XXX-XX-XX">
             </div>
           </div>
+          <label id="prepay" hidden style="display:flex;gap:10px;color:white"><input id="prepay-confirm" type="checkbox"><span id="prepay-terms"></span></label>
           <label class="consent-row" style="display:flex;align-items:flex-start;gap:10px;cursor:pointer;user-select:none">
             <input type="checkbox" id="f-consent" name="consent" style="margin-top:2px;width:16px;height:16px;flex-shrink:0;accent-color:var(--accent);cursor:pointer" required>
             <span style="font-size:12px;color:#6A6D75;line-height:1.5">Я согласен с <a href="/privacy.html" target="_blank" style="color:#9A9D9B;text-decoration:underline">политикой обработки персональных данных</a> и использованием <a href="/privacy.html" target="_blank" style="color:#9A9D9B;text-decoration:underline">cookie-файлов</a></span>
@@ -1704,6 +1705,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   let _activePlan = null;
 
   window.openPayment = function(plan, amount) {
+    if(PLAN_TIER[plan]?.startsWith("MONITOR_")){location.assign("https://app.kaligeo.by/order?tier="+PLAN_TIER[plan]);return}
     _activePlan = plan;
     document.getElementById('pm-plan').textContent = plan;
     document.getElementById('pm-amount').textContent = amount;
@@ -2112,6 +2114,11 @@ window.selectPlan = function(name) {
   document.getElementById('choose-free').hidden=false;
   const idxO = ['Базовый','Стандарт','Продвинутый'].indexOf(name);
   const idxM = ['Мониторинг Старт','Мониторинг Про','Мониторинг Агент'].indexOf(name);
+  const month=[99,399,599][idxM];
+  document.getElementById("prepay").hidden=!month;
+  const consent=document.getElementById("prepay-confirm");
+  consent.checked=false;consent.required=!!month;
+  document.getElementById("prepay-terms").textContent=month?`Подтверждаю оплату ${month*3} BYN за 3 периода по 30 дней, далее ${month} BYN каждые 30 дней. Отключить продление можно в кабинете в любое время.`:"";
   let label;
   if (idxO !== -1) label = PLAN_LABELS[idxO];
   else if (idxM !== -1) label = PLAN_LABELS_MONITOR[idxM];
@@ -2151,6 +2158,9 @@ if (ctaForm) {
     document.getElementById('cta-free-desc').style.display = 'block';
     document.getElementById('cta-paid-desc').style.display = 'none';
     resetPlan.hidden=true;
+    document.getElementById("prepay").hidden=true;
+    document.getElementById("prepay-confirm").required=false;
+    document.getElementById("prepay-confirm").checked=false;
     submit.innerHTML=initial[0];hint.textContent=initial[1];hint.style.color='';
   }
   resetPlan.addEventListener('click',freeCheck);
@@ -2199,7 +2209,7 @@ if (ctaForm) {
         const payResp = await fetch('https://app.kaligeo.by/api/payment/create', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ jobId, locale: 'by' })
+          body: JSON.stringify({ jobId, locale: 'by',initialMinor:({MONITOR_START:29700,MONITOR_PRO:119700,MONITOR_AGENT:179700})[tier] })
         });
         const payData = await payResp.json().catch(() => null);
         if (!payResp.ok || !payData?.formUrl) {

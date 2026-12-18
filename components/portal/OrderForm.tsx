@@ -1,5 +1,6 @@
 "use client"
 
+import { firstPayment } from "@/lib/billing/prices"
 import { useRef, useState } from "react"
 import Link from "next/link"
 import type { Tier } from "@/lib/gates"
@@ -8,6 +9,7 @@ import type { Market } from "@/lib/market"
 export default function OrderForm({ tier, market, initialCompany, initialWebsite, initialNiche }: {
   tier: Tier; market: Market; initialCompany: string; initialWebsite: string; initialNiche: string
 }) {
+  const offer=firstPayment(tier,market)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [jobId, setJobId] = useState<string | null>(null)
@@ -40,7 +42,7 @@ export default function OrderForm({ tier, market, initialCompany, initialWebsite
       }
       const response = await fetch("/api/payment/create", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ jobId: currentJobId, locale: market }),
+        body: JSON.stringify({ jobId: currentJobId, locale: market, initialMinor:offer?.amount }),
       })
       const payment = await response.json()
       if (!response.ok || !payment.formUrl) throw new Error(payment.errorMessage || payment.error || "Не удалось открыть оплату.")
@@ -77,6 +79,7 @@ export default function OrderForm({ tier, market, initialCompany, initialWebsite
             <label>Маржинальность<select name={"margin"+i} className="block border p-2 w-full"><option value="">Не указана</option>{[1,2,3,4,5].map(v=><option key={v}>{v}</option>)}</select></label>
           </div>)}
         </details>}
+        {offer?.periods===3&&<label className="flex gap-2 text-sm"><input type="checkbox" required/><span>Подтверждаю первый платёж {offer.amount/100} BYN за 3 периода по 30 дней. С 91-го дня — {offer.unit/100} BYN каждые 30 дней. Автопродление можно отключить в кабинете в любой момент. Оплаченные отчёты сохранятся.</span></label>}
         <label className="flex gap-2 text-sm">
           <input type="checkbox" required />
           <span>Принимаю <Link href="/legal/offer" target="_blank">оферту</Link> и <Link href="/legal/privacy" target="_blank">условия обработки персональных данных</Link>.</span>

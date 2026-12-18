@@ -74,7 +74,7 @@ export const subscriptionBilling = schedules.task({
       where: {
         status: "ACTIVE",
         nextChargeAt: { lte: now },
-        OR: [{ bindingId: { not: null } }, { paymentMethodId: { not: null } }],
+        OR: [{prepaidRemaining:{gt:0}}, {renewalDisabled:false,OR:[{ bindingId: { not: null } }, { paymentMethodId: { not: null } }]}],
       },
       include: { client: true },
     })
@@ -92,7 +92,9 @@ export const subscriptionBilling = schedules.task({
       }
 
       if (!sub.nextChargeAt || !["by", "ru"].includes(sub.market)) continue
-      if (
+      const prepaid=sub.prepaidRemaining>0
+      if(!prepaid && sub.renewalDisabled)continue
+      if (!prepaid &&
         !(
           (sub.provider === "alfabank" && sub.bindingId) ||
           (sub.provider === "yookassa" && sub.paymentMethodId && sub.market === "ru")
@@ -105,7 +107,7 @@ export const subscriptionBilling = schedules.task({
         .slice(0, 24)
       const orderNumber = "sub-" + key
       // Fail closed after a timeout or crash. Only a reconciled decline permits a new bank attempt.
-      const claim = await prisma.subscription.updateMany({
+      const claim = prepaid ? {count:1} : await prisma.subscription.updateMany({
         where: { id: sub.id, status: "ACTIVE", nextChargeAt: sub.nextChargeAt, updatedAt: sub.updatedAt },
         data: { nextChargeAt: null, lastChargeError: "RECONCILE:" + orderNumber },
       })
@@ -115,7 +117,8 @@ export const subscriptionBilling = schedules.task({
       let result: { ok: boolean; error?: string; uncertain?: boolean }
 
       try {
-        if (sub.provider === "yookassa" && sub.paymentMethodId) {
+        if(prepaid)result={ok:true}
+        else if (sub.provider === "yookassa" && sub.paymentMethodId) {
           result = await chargeSavedMethod({
             amount,
             currency: "RUB",
@@ -147,7 +150,7 @@ export const subscriptionBilling = schedules.task({
         continue
       }
       if (result.ok) {
-        charged++
+        if(!prepaid)charged++
 
         const lastJob = await prisma.auditJob.findFirst({
           where: {
@@ -179,6 +182,10 @@ export const subscriptionBilling = schedules.task({
           : null
 
         const newJob = await prisma.$transaction(async (tx) => {
+          if(prepaid){
+            const reserved=await tx.subscription.updateMany({where:{id:sub.id,status:"ACTIVE",updatedAt:sub.updatedAt,nextChargeAt:sub.nextChargeAt,prepaidRemaining:sub.prepaidRemaining},data:{prepaidRemaining:{decrement:1}}})
+            if(!reserved.count)return null
+          }
           const created = await tx.auditJob.create({
             data: {
               id: "c" + key,
@@ -198,9 +205,9 @@ export const subscriptionBilling = schedules.task({
               recurringFrequency,
               aiBudgetUsd: sameScheduleScope ? lastJob.aiBudgetUsd : null,
               baselineJobId: lastJob?.id,
-              adminNotes: `Автосписание по подписке ${sub.id}`,
+              adminNotes: prepaid?"Период оплачен в составе стартового пакета":`Автосписание по подписке ${sub.id}`,
               paidAt: now,
-              quotedMinor: amount,
+              quotedMinor: prepaid?0:amount,
               status: "PENDING",
             },
           })
@@ -208,8 +215,8 @@ export const subscriptionBilling = schedules.task({
           await tx.subscription.update({
             where: { id: sub.id },
             data: {
-              nextChargeAt: new Date(now.getTime() + ONE_MONTH_MS),
-              lastChargeAt: now,
+              nextChargeAt: prepaid&&sub.renewalDisabled&&sub.prepaidRemaining===1?null:new Date(now.getTime() + ONE_MONTH_MS),
+              ...(prepaid?(sub.renewalDisabled&&sub.prepaidRemaining===1?{status:"CANCELED",canceledAt:sub.canceledAt??now}:{}):{lastChargeAt:now}),
               lastChargeError: null,
               failedChargeCount: 0,
             },
@@ -217,12 +224,14 @@ export const subscriptionBilling = schedules.task({
 
           return created
         })
+        if(!newJob)continue
         try {
           await dispatchRenewal(newJob.id)
         } catch {
           console.error("[renewal] dispatch pending", newJob.id)
         }
 
+        if(prepaid)continue
         notifySubscriptionCharged({
           market: sub.market as "by" | "ru",
           companyName: sub.client.companyName,

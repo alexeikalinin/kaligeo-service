@@ -19,3 +19,10 @@ export function tariffMinor(tier: string, market: string) {
   const prices = market === "by" ? BY_PRICES : market === "ru" ? RU_PRICES : null
   return prices && Object.hasOwn(prices, tier) ? prices[tier as keyof typeof BY_PRICES] * 100 : null
 }
+
+export function firstPayment(tier:string,market:string){
+ const unit=tariffMinor(tier,market)
+ if(!unit)return null
+ const periods=market==="by"&&tier.startsWith("MONITOR_")?3:1
+ return {periods,unit,amount:unit*periods}
+}

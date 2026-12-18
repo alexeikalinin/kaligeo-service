@@ -33,7 +33,7 @@ export async function activateSubscriptionForJob(params: {
         market: true,
         tier: true,
         subscriptionId: true,
-        paidAt: true,
+        paidAt: true,initialPeriods:true,
         subscriptionActiveUntil: true,
         recurringFrequency: true,
       },
@@ -53,6 +53,8 @@ export async function activateSubscriptionForJob(params: {
 
     if (existing?.lastChargeError?.startsWith("RECONCILE:"))
       throw Error("Сначала сверьте списание по подписке")
+    const prepaid=job.initialPeriods===3
+    if(prepaid && existing && existing.id!==job.subscriptionId)throw Error("Повторная оплата подписки требует сверки")
     const hasPaymentMethod = !!(
       bindingId ||
       paymentMethodId ||
@@ -65,10 +67,11 @@ export async function activateSubscriptionForJob(params: {
       ? await tx.subscription.update({
           where: { id: existing.id },
           data: {
-            status: hasPaymentMethod ? "ACTIVE" : "PENDING_FIRST_PAYMENT",
+            status: prepaid || hasPaymentMethod ? "ACTIVE" : "PENDING_FIRST_PAYMENT",
             bindingId: bindingId ?? existing.bindingId,
             paymentMethodId: paymentMethodId ?? existing.paymentMethodId,
-            nextChargeAt: hasPaymentMethod ? (existing.nextChargeAt ?? nextChargeAt) : existing.nextChargeAt,
+            nextChargeAt: prepaid||hasPaymentMethod ? (existing.nextChargeAt ?? nextChargeAt) : existing.nextChargeAt,
+            ...(prepaid?{prepaidRemaining:2,renewalDisabled:!hasPaymentMethod}:{}),
           },
         })
       : await tx.subscription.create({
@@ -77,10 +80,11 @@ export async function activateSubscriptionForJob(params: {
             tier,
             market,
             provider,
-            status: hasPaymentMethod ? "ACTIVE" : "PENDING_FIRST_PAYMENT",
+            status: prepaid || hasPaymentMethod ? "ACTIVE" : "PENDING_FIRST_PAYMENT",
             bindingId,
             paymentMethodId,
-            nextChargeAt: hasPaymentMethod ? nextChargeAt : null,
+            nextChargeAt: prepaid || hasPaymentMethod ? nextChargeAt : null,
+            ...(prepaid?{prepaidRemaining:2,renewalDisabled:!hasPaymentMethod}:{}),
           },
         })
 

@@ -317,7 +317,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                       {isByn ? cfg.priceLabelByn : cfg.priceLabel}
                     </p>
                     <p style={{ fontSize: "12px", color: "var(--ink-3)" }}>
-                      автопродление · минимум 3 месяца
+                      {isByn ? `Первый платёж ${3*BY_PRICES[tier]} BYN за 3 периода по 30 дней. Далее ${BY_PRICES[tier]} BYN каждые 30 дней. Автопродление можно отключить сразу.` : "Ежемесячное автопродление"}
                     </p>
                   </div>
 

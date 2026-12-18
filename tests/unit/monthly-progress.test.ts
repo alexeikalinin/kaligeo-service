@@ -46,3 +46,33 @@ it("rotates tied gaps, flags repeats and gives priority to losses", () => {
     })?.task,
   ).toContain("диагностику")
 })
+import { outcome, questionBaseline } from "../../lib/implementation/outcome"
+import type { ImplementationTask } from "../../lib/implementation/journal"
+it("checks the exact implemented question after the change on an identical panel", () => {
+  const make = (answer: string, date: string) => {
+    const j = sample(answer)
+    return {
+      ...j,
+      tier: "MONITOR_AGENT",
+      subscriptionId: "s",
+      queryResults: j.queryResults.map((x) => ({ ...x, createdAt: new Date(date) })),
+    }
+  }
+  const before = make("Другая компания", "2026-10-12")
+  const after = make("GamePark", "2026-11-12")
+  const t = {
+    implementedAt: "2026-10-13",
+    title: query,
+    aiBaseline: questionBaseline(before, query),
+  } as ImplementationTask
+  expect(outcome(t, before)).toContain("Ждём")
+  expect(outcome(t, after)).toContain("0/1 → 1/1")
+  expect(outcome(t, { ...after, subscriptionId: "another" })).toContain("несопоставимы")
+})
+it("distinguishes service provision from delivery", () => {
+  const j = sample("Конкурент")
+  const text = "Кто предоставляет услуги по настройке оборудования?"
+  j.generatedQueries[0] = j.queryResults[0].query = j.analysisSnapshot.questionCards[0].query = text
+  expect(monthlyProgress(j)?.task).toContain("поддерживаемые модели")
+  expect(monthlyProgress(j)?.task).not.toContain("самовывоза")
+})
