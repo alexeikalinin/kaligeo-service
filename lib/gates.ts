@@ -5,7 +5,7 @@ export type Tier = "BASIC" | "STANDARD" | "ADVANCED"
 export type RecurringFrequency = "weekly" | "monthly" | "quarterly"
 
 export interface TierConfig {
-  displayName: string // Старт / Профи / Агентский / …
+  displayName: string // Базовый / Стандарт / Продвинутый / …
   positioning: string // Разовый аудит / Подписка
   queryCount: number
   platforms: string[]
@@ -34,7 +34,7 @@ export interface TierConfig {
 
 export const TIER_CONFIG: Record<Tier, TierConfig> = {
   BASIC: {
-    displayName: "Старт",
+    displayName: "Базовый",
     positioning: "Разовый аудит",
     queryCount: 15,
     platforms: ["CHATGPT", "GEMINI", "YANDEXGPT"],
@@ -61,7 +61,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     priceLabelByn: "149 BYN",
   },
   STANDARD: {
-    displayName: "Профи",
+    displayName: "Стандарт",
     positioning: "Разовый аудит",
     queryCount: 30,
     platforms: ["CHATGPT", "GEMINI", "YANDEXGPT", "CLAUDE", "PERPLEXITY", "DEEPSEEK"],
@@ -88,7 +88,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     priceLabelByn: "449 BYN",
   },
   ADVANCED: {
-    displayName: "Агентский",
+    displayName: "Продвинутый",
     positioning: "Разовый аудит",
     queryCount: 50,
     platforms: ["CHATGPT", "GEMINI", "YANDEXGPT", "CLAUDE", "PERPLEXITY", "DEEPSEEK", "GIGACHAT", "ALISA", "GROK"],
@@ -144,7 +144,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     priceLabelByn: "99 BYN/мес",
   },
   MONITOR_PRO: {
-    displayName: "Мониторинг Профи",
+    displayName: "Мониторинг Про",
     positioning: "Подписка",
     // = STANDARD-уровень, но периодический. 6 платформ, PDF, план.
     queryCount: 30,

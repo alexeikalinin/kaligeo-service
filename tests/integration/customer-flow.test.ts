@@ -47,7 +47,7 @@ it("sends locked report features directly to current pricing without obsolete do
   const { LockedTabPlaceholder } = await import("@/components/report/LockedTabPlaceholder")
   const html = renderToStaticMarkup(LockedTabPlaceholder({ requiredTier: "STANDARD", tabKey: "plan" }))
   expect(html).toContain('href="/pricing"')
-  expect(html).toContain("Профи")
+  expect(html).toContain("Стандарт")
   expect(html).not.toContain("$150")
   expect(html).not.toContain('href="/#pricing"')
 })

@@ -68,7 +68,7 @@ export default async function SourcesPage() {
           style={{ background: "var(--bone-2)", border: "1px solid var(--rule)" }}
         >
           <p style={{ color: "var(--ink-3)", fontSize: "14px" }}>
-            Нет данных об источниках. Запустите аудит уровня Профи или выше.
+            Нет данных об источниках. Запустите аудит уровня «Стандарт» или выше.
           </p>
           <Link
             href="/pricing"

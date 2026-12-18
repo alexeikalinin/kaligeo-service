@@ -256,7 +256,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             <span style={{ fontSize: "20px", flexShrink: 0 }}>💡</span>
             <p style={{ fontSize: "13px", color: "var(--ink-2)", lineHeight: 1.6, margin: 0 }}>
               <strong style={{ color: "var(--ink)" }}>VisioBrand Про стоит {isByn ? "970 BYN/мес" : "29 990 ₽/мес"}</strong> — это {isByn ? "11 640 BYN" : "359 880 ₽"} в год за подписку.
-              Наш Агентский аудит — разово {isByn ? BY_PRICES.ADVANCED+" BYN" : "27 900 ₽"}, отчёт остаётся у вас навсегда.
+              Аудит «Продвинутый» стоит {isByn ? BY_PRICES.ADVANCED+" BYN" : "27 900 ₽"}, отчёт можно скачать в PDF.
               Нужен мониторинг? Есть подписочные тарифы ниже.
             </p>
           </div>

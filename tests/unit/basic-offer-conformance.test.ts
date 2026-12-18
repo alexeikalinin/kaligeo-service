@@ -38,7 +38,7 @@ it.each(["by","ru"] as const)("uses regional %s prices and preserves BASIC PDF, 
 it.each(["by","ru"] as const)("offers the same BASIC tariff on %s pricing without hiding evidence actions behind the 30/60/90 flag",async market=>{
  m.host=`app.kaligeo.${market}`
  const markup=renderToStaticMarkup(await PricingPage({searchParams:Promise.resolve({})}))
- const basic=markup.slice(markup.indexOf("Старт"),markup.indexOf("Профи"))
+ const basic=markup.slice(markup.indexOf("Базовый"),markup.indexOf("Стандарт"))
  expect(basic).toContain(getRegion(market).prices.basic.label)
  expect(basic).toContain("API-платформ: 3");expect(basic).toContain("Вопросов: 15")
  expect(basic).toContain("PDF-отчёт");expect(basic).toContain("Полный журнал вопросов и ответов")

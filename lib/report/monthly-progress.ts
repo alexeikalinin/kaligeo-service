@@ -2,6 +2,7 @@ import { literalMention } from "../analysis/entity-visibility"
 import { isBrandQuestion } from "../analysis/query-methodology"
 import type { QuestionCard } from "../questions/question-cards"
 type Period = {
+  completedAt?: Date | null
   analysisSnapshot: unknown
   generatedQueries?: unknown
   selectedPlatforms?: string[]
@@ -81,19 +82,27 @@ export function monthlyProgress(j: Period, older?: Period) {
     groups.set(c.query, group)
   }
   const comparable = !!past && pairs === now.expected && pairs === past.expected
-  const focus = [...groups.values()].sort(
+  const ranked = [...groups.values()].sort(
     (a, b) =>
       (comparable ? b.lost - a.lost : 0) || a.hits / a.n - b.hits / b.n || a.query.localeCompare(b.query),
-  )[0]
+  )
+  // When several questions tie, rotate the priority across reporting months.
+  const first = ranked[0]
+  const ties = ranked.filter(
+    (x) => x.hits * first.n === first.hits * x.n && (!comparable || x.lost === first.lost),
+  )
+  const month = j.completedAt ? j.completedAt.getUTCFullYear() * 12 + j.completedAt.getUTCMonth() : 0
+  const focus = ties[month % ties.length] ?? first
+  const repeatedGap = comparable && focus.hits === 0 && focus.lost === 0
   const q = focus.query.toLowerCase()
-  const experiment = /цен|стоит|бюджет|недорог|стоимост/.test(q)
+  const experiment = /(?:^|[^а-яё])цен(?:а|ы|е|у|ой|ам|ах)?(?![а-яё])|сколько стоит|бюджет|недорог|стоимост/.test(q)
     ? "Покажите актуальную цену, состав предложения и пример итогового расчёта с датой."
-    : /где|рядом|город|достав|минск|адрес/.test(q)
-      ? "Проверьте адрес, часы и условия обслуживания на странице и в Яндекс Бизнесе. Исправьте расхождения и добавьте маршрут или зону доставки."
-      : /сравн|лучш|выбра|рекоменд|альтернатив/.test(q)
-        ? "Сравните доступные варианты по трём критериям выбора. Добавьте пример с исходными условиями и объясните, кому вариант не подойдёт."
-        : /ремонт|сервис|гарант/.test(q)
-          ? "Разберите реальное обращение с симптомом, порядком работ, сроком и условиями гарантии. Укажите специалиста, проверившего описание."
+    : /ремонт|сервисн[а-яё]* центр|слом|полом|разъ[её]м/.test(q)
+      ? "На странице ремонта разберите подтверждённый случай по этой неисправности. Укажите модель, диагностику, срок, условия гарантии и специалиста. Если услуга недоступна, уточните границы обслуживания."
+      : /где|рядом|город|достав|минск|адрес/.test(q)
+        ? "Сверьте адрес, часы и условия обслуживания с карточкой в Яндекс Бизнесе. Исправьте расхождения и добавьте маршрут или зону доставки."
+        : /сравн|лучш|выбра|рекоменд|альтернатив/.test(q)
+          ? "Сравните доступные варианты по трём критериям выбора. Добавьте пример с исходными условиями и объясните, кому вариант не подойдёт."
           : "Опубликуйте прямой ответ и один проверяемый пример из практики с датой, автором и условиями применимости."
   const evidence =
     "«" +
@@ -113,7 +122,9 @@ export function monthlyProgress(j: Period, older?: Period) {
         " ответов. Сначала повторите пропущенные запросы и проверьте доступ платформ."
       : focus.hits === focus.n
         ? "Проверьте точность предложений и ссылок в ответах. Зафиксируйте ошибки и исправьте первоисточник, если сведения устарели."
-        : "Проверьте в Вебмастере, какую страницу видят по этому запросу. Если на ней нет ответа, доработайте её. " +
+        : (repeatedGap
+            ? "В двух замерах подряд нет упоминаний по этому вопросу. Если уже меняли страницу, проверьте дату последнего обхода и канонический URL. Если робот видел правку, сопоставьте ответ на странице с формулировкой вопроса. "
+            : "Проверьте в Вебмастере, какую страницу видят по этому запросу. Если на ней нет ответа, доработайте её. ") +
           experiment
   const check =
     "После обновления проверьте индексацию URL. В следующем замере повторите этот вопрос на тех же платформах и сравните долю упоминаний с " +

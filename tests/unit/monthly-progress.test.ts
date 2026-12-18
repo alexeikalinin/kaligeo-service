@@ -28,3 +28,21 @@ it("keeps the lost question and only compares equal panels", () => {
   expect(monthlyProgress({ ...now, selectedPlatforms: ["Gemini", "Claude"] }, now)?.comparable).toBe(false)
   expect(monthlyProgress(sample(""))).toBeNull()
 })
+
+it("rotates tied gaps, flags repeats and gives priority to losses", () => {
+  const other = "Где найти сервисный центр в Минске?"
+  const j = sample("Чужая компания")
+  j.generatedQueries.push(other)
+  j.analysisSnapshot.questionCards.push({ ...j.analysisSnapshot.questionCards[0], query: other })
+  j.queryResults.push({ ...j.queryResults[0], query: other })
+  const july = { ...j, completedAt: new Date("2026-07-15") }
+  const aug = { ...j, completedAt: new Date("2026-08-15") }
+  expect(monthlyProgress(aug, july)?.evidence).not.toEqual(monthlyProgress(july)?.evidence)
+  expect(monthlyProgress(aug, july)?.task).toContain("двух замерах")
+  expect(
+    monthlyProgress(aug, {
+      ...j,
+      queryResults: [j.queryResults[0], { ...j.queryResults[1], response: "GamePark" }],
+    })?.task,
+  ).toContain("диагностику")
+})

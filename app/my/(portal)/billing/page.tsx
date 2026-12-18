@@ -12,11 +12,11 @@ export const metadata: Metadata = {
 }
 
 const TIER_LABELS: Record<string, string> = {
-  BASIC: "Старт",
-  STANDARD: "Профи",
-  ADVANCED: "Агентский",
+  BASIC: "Базовый",
+  STANDARD: "Стандарт",
+  ADVANCED: "Продвинутый",
   MONITOR_START: "Мониторинг Старт",
-  MONITOR_PRO: "Мониторинг Профи",
+  MONITOR_PRO: "Мониторинг Про",
   MONITOR_AGENT: "Мониторинг Агент",
 }
 
