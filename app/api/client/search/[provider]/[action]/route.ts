@@ -60,7 +60,7 @@ async function handle(req: NextRequest, ctx: Context) {
         job = info.job
         if (input.get("job") !== job) return back("expired")
         code = String(input.get("code") || "").trim()
-        if (!/^\d{6,16}$/.test(code)) return back("expired")
+        if (!/^[a-zA-Z0-9_-]{6,128}$/.test(code)) return back("expired")
       } else code = req.nextUrl.searchParams.get("code") || ""
       if ((!codeForm && info.state !== req.nextUrl.searchParams.get("state")) || info.until < Date.now())
         return back("expired")

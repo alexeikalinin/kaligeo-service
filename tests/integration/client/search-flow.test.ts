@@ -27,7 +27,7 @@ const origin = "https://app.kaligeo.by"
 function route(provider: string, action: string, qs = "", cookie = "", job = "job") {
   const form = new FormData()
   form.set("job", job)
-  if (action === "code") form.set("code", "1234567")
+  if (action === "code") form.set("code", "vR23aZ098RsD8571")
   const cb = action === "callback"
   const req = new NextRequest(origin + "/api/client/search/" + provider + "/" + action + qs, {
     headers: { origin, host: "app.kaligeo.by", cookie },

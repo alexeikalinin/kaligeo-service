@@ -167,11 +167,11 @@ export default function Workspace({
                   {s.start} — {s.end} · Обновлено {synced?.slice(0, 10)}
                 </p>
                 <p className="text-xs">
-                  До 100 запросов. Сначала показываем потери кликов и запросы без переходов с базой от 30
+                  До 100 запросов. Это выборка, её сумма может отличаться от общего трафика сайта. Сначала показываем потери кликов и запросы без переходов с базой от 30
                   показов. Это ориентир для проверки, а не доказательство причины. Отсутствие запроса не
                   считается нулём.
                 </p>
-                {!s.rows.length && <p>Пока нет доступных запросов.</p>}
+                {!s.rows.length && <p>Источник не вернул запросы за период. Это не означает нулевой трафик. Сверьте адрес, даты и наличие данных в отчёте поисковой системы. Пока нет базы, ориентируйтесь на вопросы из аудита.</p>}
                 {opportunities(s)
                   .slice(0, 5)
                   .map((r) => (
@@ -241,10 +241,10 @@ export default function Workspace({
                       className={input}
                       name="code"
                       aria-label="Код Яндекса"
-                      inputMode="numeric"
+                      autoCapitalize="none" spellCheck={false}
                       placeholder="Код Яндекса"
                       required
-                      maxLength={16}
+                      maxLength={128}
                       autoComplete="off"
                     />
                     <button className={btn}>Подтвердить код</button>
