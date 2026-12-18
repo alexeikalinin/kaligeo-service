@@ -73,6 +73,7 @@ export default function Workspace({
     [notice, setNotice] = useState(messages[status || ""] || "")
   const active = journals.find((x) => x.job === job)
   const defaults = {
+    page: url,
     title: progress?.query.slice(0, 600) || "",
     action: progress?.task || "",
     source:
@@ -164,14 +165,26 @@ export default function Workspace({
                   {s.manual ? "Загружено из CSV" : "Подключено"} · {property}
                 </p>
                 <p className="text-sm">
-                  {s.start} — {s.end} · Обновлено {synced?.slice(0, 10)}
+                  {s.start} — {s.end} · Обновлено{" "}
+                  {synced && new Date(synced).toLocaleDateString("ru-RU", { timeZone: "Europe/Minsk" })}
                 </p>
+                {s.totals && (
+                  <p className="font-semibold">
+                    Всего по сайту · показы {s.totals.impressions} · клики {s.totals.clicks}
+                  </p>
+                )}
                 <p className="text-xs">
-                  До 100 запросов. Это выборка, её сумма может отличаться от общего трафика сайта. Сначала показываем потери кликов и запросы без переходов с базой от 30
-                  показов. Это ориентир для проверки, а не доказательство причины. Отсутствие запроса не
-                  считается нулём.
+                  До 100 запросов. Это выборка, её сумма может отличаться от общего трафика сайта. Сначала
+                  показываем потери кликов и запросы без переходов с базой от 30 показов. Это ориентир для
+                  проверки, а не доказательство причины. Отсутствие запроса не считается нулём.
                 </p>
-                {!s.rows.length && <p>Источник не вернул запросы за период. Это не означает нулевой трафик. Сверьте адрес, даты и наличие данных в отчёте поисковой системы. Пока нет базы, ориентируйтесь на вопросы из аудита.</p>}
+                {!s.rows.length && (
+                  <p>
+                    Источник не вернул запросы за период. Это не означает нулевой трафик. Сверьте адрес, даты
+                    и наличие данных в отчёте поисковой системы. Пока нет базы, ориентируйтесь на вопросы из
+                    аудита.
+                  </p>
+                )}
                 {opportunities(s)
                   .slice(0, 5)
                   .map((r) => (
@@ -179,11 +192,11 @@ export default function Workspace({
                       <summary className="cursor-pointer font-medium">
                         {r.focus} · {r.query}
                         <span className="block text-sm font-normal">
-                          {r.impressions} показов · {r.clicks} кликов · CTR{" "}
-                          {r.ctr === null ? "—" : r.ctr + "%"} ·{" "}
+                          Показы {r.impressions} · Клики {r.clicks} · CTR {r.ctr === null ? "—" : r.ctr + "%"}{" "}
+                          ·{" "}
                           {r.delta === null
                             ? "Нет базы сравнения"
-                            : (r.delta > 0 ? "+" : "") + r.delta + " кликов за период"}
+                            : "Изменение кликов " + (r.delta > 0 ? "+" : "") + r.delta}
                         </span>
                       </summary>
                       {r.old && (
@@ -195,12 +208,29 @@ export default function Workspace({
                             : "—"}
                         </p>
                       )}
+                      {r.page && (
+                        <p className="text-sm">
+                          Страница с наибольшим числом показов в выборке ·{" "}
+                          <a className="underline" href={r.page} rel="noreferrer" target="_blank">
+                            {r.page}
+                          </a>
+                        </p>
+                      )}
+                      {r.old?.page && r.page && r.old.page !== r.page && (
+                        <p className="text-sm">Ранее · {r.old.page}</p>
+                      )}
+                      {r.position && (
+                        <p className="text-sm">
+                          Средняя позиция запроса · {r.old?.position ? r.old.position + " → " : ""}
+                          {r.position}
+                        </p>
+                      )}
                       <p className="my-2">{r.action}</p>
                       {active && (
                         <button
                           className={btn}
                           onClick={() => {
-                            setDraft({ title: r.query, action: r.action, source: p })
+                            setDraft({ page: r.page || url, title: r.query, action: r.action, source: p })
                             location.hash = "plan"
                             document.getElementById("plan")?.scrollIntoView()
                           }}
@@ -241,7 +271,8 @@ export default function Workspace({
                       className={input}
                       name="code"
                       aria-label="Код Яндекса"
-                      autoCapitalize="none" spellCheck={false}
+                      autoCapitalize="none"
+                      spellCheck={false}
                       placeholder="Код Яндекса"
                       required
                       maxLength={128}
@@ -352,7 +383,14 @@ export default function Workspace({
           </label>
           <label className="block">
             Страница сайта
-            <input className={input} name="url" required type="url" defaultValue={url} />
+            <input
+              className={input}
+              name="url"
+              required
+              type="url"
+              key={draft.page}
+              defaultValue={draft.page}
+            />
           </label>
           <div className="grid sm:grid-cols-2 gap-3">
             <label>

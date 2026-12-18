@@ -1,8 +1,9 @@
 export type Provider = "google" | "yandex"
-export type Row = { query: string; clicks: number; impressions: number }
+export type Row = { page?: string; position?: number; query: string; clicks: number; impressions: number }
 export type Snapshot = {
   start: string
   end: string
+  totals?: { clicks: number; impressions: number }
   rows: Row[]
   previous?: { start: string; end: string; rows: Row[] }
   manual?: boolean
@@ -17,7 +18,8 @@ export function originOf(value: string) {
   return u.origin
 }
 export function period(now = Date.now(), offset = 0) {
-  const day = (n: number) => new Date(now + 3 * 3600000 - (n + 28 * offset) * 86400000).toISOString().slice(0, 10)
+  const day = (n: number) =>
+    new Date(now + 3 * 3600000 - (n + 28 * offset) * 86400000).toISOString().slice(0, 10)
   return { start: day(30), end: day(3) }
 }
 export function row(query: unknown, clicks: unknown, impressions: unknown): Row {
@@ -104,9 +106,18 @@ export function opportunities(s: Snapshot) {
             : /сравн|лучш|рейтинг|отзыв/i.test(r.query)
               ? "Добавьте таблицу вариантов с критериями выбора, ограничениями и датой проверки."
               : "Сверьте заголовок и первый абзац с задачей посетителя. Уточните услугу, условия и следующий шаг."
+      const positionLoss = old?.position && r.position && r.position - old.position >= 2
+      const changed = old?.page && r.page && old.page !== r.page
+      const context = changed
+        ? "В выборке сменилась ведущая страница. Проверьте обе страницы по запросу, их назначение и внутренние ссылки до правок. "
+        : positionLoss
+          ? "Средняя позиция ухудшилась. Сравните содержание и доступность страницы с результатами выше по тому же запросу. "
+          : ""
       const action = thin
         ? "Мало показов для вывода. В отчёте по запросу зафиксируйте адрес страницы, позицию и страну. Проверьте, совпадает ли язык страницы с аудиторией. " +
-          (/[α-ωάέήίόύώ]/i.test(r.query) ? "Для запроса на греческом сначала уточните, нужен ли бизнесу этот рынок. " : "Если страница не отвечает на запрос, проверьте следующую гипотезу. "+target+" ") +
+          (/[α-ωάέήίόύώ]/i.test(r.query)
+            ? "Для запроса на греческом сначала уточните, нужен ли бизнесу этот рынок. "
+            : "Если страница не отвечает на запрос, проверьте следующую гипотезу. " + target + " ") +
           "Не меняйте заголовок по единичным кликам. Через 28 дней сравните показы и переходы по этому запросу в той же стране."
         : lost && visibility
           ? "Снижение показов даёт больший или равный вклад в потерю кликов. Найдите страницу по запросу, проверьте её индексацию, позицию и сезонность. Если URL выпал из индекса, проверьте canonical и запреты обхода. Через 28 дней сравните показы и клики по этому URL."
@@ -145,7 +156,7 @@ export function opportunities(s: Snapshot) {
         old,
         ctr: now === null ? null : Math.round(now * 10) / 10,
         priority: thin ? 0 : lost ? 3 : !r.clicks ? 2 : 1,
-        action: evidence + " " + action,
+        action: evidence + " " + context + action,
       }
     })
     .sort(

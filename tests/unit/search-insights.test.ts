@@ -20,7 +20,7 @@ it("ties the intervention to measured traffic and distinguishes ratings from pri
   expect(advice(180, 9)).toContain("CTR -5 п. п.")
   expect(advice(180, 9, "оценка сайта")).not.toContain("Покажите цену")
 })
-it("checks intent even for small samples without assuming a CTR problem",()=>{
-  expect(advice(13,0,"как попасть в ответы нейросетей")).toContain("проверяемый пример")
-  expect(advice(8,0,"τι είναι geo")).toContain("рынок")
+it("checks intent even for small samples without assuming a CTR problem", () => {
+  expect(advice(13, 0, "как попасть в ответы нейросетей")).toContain("проверяемый пример")
+  expect(advice(8, 0, "τι είναι geo")).toContain("рынок")
 })

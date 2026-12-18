@@ -51,7 +51,21 @@ async function request(url: string, init: RequestInit) {
     redirect: "error",
     signal: AbortSignal.timeout(12000),
   })
-  if (!r.ok) throw Error("provider " + r.status)
+  if (!r.ok) {
+    const stage = url.endsWith("/token")
+      ? "token"
+      : url.endsWith("/user")
+        ? "user"
+        : url.endsWith("/hosts")
+          ? "hosts"
+          : "stats"
+    const reason = await r
+      .json()
+      .then((x) => String(x.error_code ?? x.error?.status ?? ""))
+      .catch(() => "")
+    console.warn("Search response", stage, r.status, /^[A-Z_]{1,60}$/.test(reason) ? reason : "unknown")
+    throw Error("provider " + r.status)
+  }
   return r.json()
 }
 export async function exchange(
@@ -113,33 +127,66 @@ export async function loadStats(p: Provider, site: string, grant: Grant, prior?:
   async function query(offset: number) {
     const { start, end } = period(Date.now(), offset)
     if (google) {
-      const res = await request(base + "/" + encodeURIComponent(property) + "/searchAnalytics/query", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          startDate: start,
-          endDate: end,
-          dimensions: ["query"],
-          ...(property.startsWith("sc-domain:")
-            ? {
-                dimensionFilterGroups: [
-                  {
-                    filters: [
-                      {
-                        dimension: "page",
-                        operator: "includingRegex",
-                        expression: "^" + site.replace(/[.]/g, "\\.") + "/",
-                      },
-                    ],
-                  },
-                ],
-              }
+      const run = (dimensions: string[], rowLimit: number) =>
+        request(base + "/" + encodeURIComponent(property) + "/searchAnalytics/query", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            startDate: start,
+            endDate: end,
+            dimensions,
+            ...(property.startsWith("sc-domain:")
+              ? {
+                  dimensionFilterGroups: [
+                    {
+                      filters: [
+                        {
+                          dimension: "page",
+                          operator: "includingRegex",
+                          expression: "^" + site.replace(/[.]/g, "\\.") + "/",
+                        },
+                      ],
+                    },
+                  ],
+                }
+              : {}),
+            type: "web",
+            rowLimit,
+          }),
+        })
+      const [res, pages, overall] = await Promise.all([
+        run(["query"], 100),
+        run(["query", "page"], 1000).catch(() => null),
+        run([], 1).catch(() => null),
+      ])
+      const top = new Map<string, { url: string; impressions: number }>()
+      for (const x of pages?.rows ?? []) {
+        const [q, path] = x.keys ?? []
+        if (typeof path !== "string" || path.length > 2048 || !Number.isFinite(x.impressions)) continue
+        try {
+          const u = new URL(path)
+          if (u.origin !== site || u.username || u.password || u.search || u.hash) continue
+          if ((top.get(q)?.impressions ?? 0) < x.impressions)
+            top.set(q, { url: u.href, impressions: x.impressions })
+        } catch {
+          continue
+        }
+      }
+      const total = overall?.rows?.[0]
+      return {
+        start,
+        end,
+        ...(Number.isSafeInteger(total?.clicks) && Number.isSafeInteger(total?.impressions)
+          ? { totals: { clicks: total.clicks, impressions: total.impressions } }
+          : {}),
+        rows: (res.rows ?? []).map((x: any) => ({
+          ...row(x.keys[0], x.clicks, x.impressions),
+          ...(Number.isFinite(x.position) && x.position > 0
+            ? { position: Math.round(x.position * 10) / 10 }
             : {}),
-          type: "web",
-          rowLimit: 100,
-        }),
-      })
-      return { start, end, rows: (res.rows ?? []).map((x: any) => row(x.keys[0], x.clicks, x.impressions)) }
+          ...(top.has(x.keys[0]) ? { page: top.get(x.keys[0])!.url } : {}),
+        })),
+      }
     }
     const params = new URLSearchParams({
       order_by: "TOTAL_SHOWS",

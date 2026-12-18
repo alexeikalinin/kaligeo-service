@@ -52,6 +52,19 @@ afterEach(() => {
 it.each(["google", "yandex"])("GamePark authorizes, refreshes and disconnects %s", async (provider) => {
   const api = vi.fn(async (url: string, init: RequestInit) => {
     const u = new URL(url)
+    if (u.pathname.endsWith("/searchAnalytics/query")) {
+      const dims = JSON.parse(String(init.body)).dimensions
+      if (dims.length === 0) return Response.json({ rows: [{ impressions: 149, clicks: 1 }] })
+      if (dims.length === 2)
+        return Response.json({
+          rows: [
+            "https://evil.example/",
+            "https://gamepark.by/?token=test",
+            "https://gamepark.by/service",
+          ].map((url, i) => ({ keys: ["Ремонт приставки", url], impressions: 99 - i })),
+        })
+    }
+
     if (u.pathname === "/token")
       return Response.json({
         access_token: "private-access",
@@ -113,6 +126,10 @@ it.each(["google", "yandex"])("GamePark authorizes, refreshes and disconnects %s
   }
   expect((await route(provider, "import", "", "", siteJob)).status).toBe(403)
   expect(storage.row.snapshot.rows[0]).toMatchObject({ clicks: 4, impressions: 100 })
+  if (provider === "google") {
+    expect(storage.row.snapshot.totals).toEqual({ impressions: 149, clicks: 1 })
+    expect(storage.row.snapshot.rows[0].page).toBe("https://gamepark.by/service")
+  }
   expect(JSON.stringify(storage.row)).not.toContain("private-")
   expect(() => unlock(storage.row.credential, "someone else", Buffer.alloc(32, 1))).toThrow()
   expect((await route(provider, "refresh")).headers.get("location")).toContain("status=ok")
