@@ -95,7 +95,7 @@ it.each(["google", "yandex"])("GamePark authorizes, refreshes and disconnects %s
   const res = await route(provider, "start"),
     link = new URL(res.headers.get("location")!)
   expect(link.searchParams.get("scope")).toBe(
-    provider === "google" ? "https://www.googleapis.com/auth/webmasters.readonly" : "webmaster:hostinfo",
+    provider === "google" ? "https://www.googleapis.com/auth/webmasters.readonly" : "webmaster:hostinfo webmaster:verify",
   )
   expect(link.searchParams.has("code_challenge")).toBe(true)
   const cookie = res.headers.get("set-cookie")!.split(";")[0]

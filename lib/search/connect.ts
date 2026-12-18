@@ -40,7 +40,7 @@ export function authorize(p: Provider, redirect: string, state: string, verifier
           access_type: "offline",
           prompt: "consent",
         }
-      : { scope: "webmaster:hostinfo" }),
+      : { scope: "webmaster:hostinfo webmaster:verify" }),
   }).toString()
   return url
 }
