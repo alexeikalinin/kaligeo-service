@@ -1,0 +1,55 @@
+{
+  "retrievedOn": "2026-12-04",
+  "repository": "https://github.com/google/fonts",
+  "files": [
+    {
+      "file": "InterTight-Variable.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/intertight/InterTight%5Bwght%5D.ttf",
+      "gitBlobSha": "7d64212163dc15e7f3de5487672668dbde589365",
+      "sha256": "b81b73dcb64df3c230cabade7df6c5773bf863233f24c9ee51087519f1f88b6f",
+      "bytes": 581588
+    },
+    {
+      "file": "InterTight-OFL.txt",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/intertight/OFL.txt",
+      "gitBlobSha": "18d0da5dfcf4b1703293ed87f8e3efcf34aa643f",
+      "sha256": "50240ab035cf1b6b3307940235481d515c4b6de3ab1fa843dbe59e7892cb9d58",
+      "bytes": 4383
+    },
+    {
+      "file": "InstrumentSerif-Regular.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/InstrumentSerif-Regular.ttf",
+      "gitBlobSha": "36fac00ef9b7d523236df6536cb09c712bb2c7e4",
+      "sha256": "498efd461f6ddfcb7a111bf9a565709d2085d48201d501ead960d93e84ffbb88",
+      "bytes": 70012
+    },
+    {
+      "file": "InstrumentSerif-Italic.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/InstrumentSerif-Italic.ttf",
+      "gitBlobSha": "192c3eda9864241ad280e9bcc84e258c80a4a588",
+      "sha256": "08939b8bdf534afec24ae0ef5e03f948940cd9a8fe08e7fecbad040e62327385",
+      "bytes": 71592
+    },
+    {
+      "file": "InstrumentSerif-OFL.txt",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/instrumentserif/OFL.txt",
+      "gitBlobSha": "669ce7917bec662fcf7244d37f49c4277f6fbd73",
+      "sha256": "129ed7618959716959f2941fdd5b49e0ad6e6c1d78726761786a00253d865521",
+      "bytes": 4405
+    },
+    {
+      "file": "JetBrainsMono-Variable.ttf",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/JetBrainsMono%5Bwght%5D.ttf",
+      "gitBlobSha": "aa310be8b717fe3774f9444dd89d5f4101cc6d10",
+      "sha256": "48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda",
+      "bytes": 187208
+    },
+    {
+      "file": "JetBrainsMono-OFL.txt",
+      "source": "https://raw.githubusercontent.com/google/fonts/main/ofl/jetbrainsmono/OFL.txt",
+      "gitBlobSha": "821a3dac22aff15a1f1c9689a1d79c45bb58ca39",
+      "sha256": "b2fe5e8987594e9ffd1d2ca52a2f5d73eb8335243893c5d6254b5ad69269591d",
+      "bytes": 4399
+    }
+  ]
+}

@@ -16,8 +16,10 @@ const mockReportDelete     = vi.fn()
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    $transaction:(fn:(tx:unknown)=>unknown)=>fn({auditJob:{deleteMany:mockJobDelete}}),
     auditJob: {
       findUnique: (...a: unknown[]) => mockJobFindUnique(...a),
+      updateMany: (...a: unknown[]) => mockJobUpdate(...a),
       update:     (...a: unknown[]) => mockJobUpdate(...a),
       delete:     (...a: unknown[]) => mockJobDelete(...a),
     },
@@ -88,7 +90,7 @@ async function callRestart(id: string) {
 
 const sampleJob = {
   id: "job-1",
-  companyName: "ACME",
+  companyName: "ACME", market:"by",quotedMinor:null,
   tier: "STANDARD",
   status: "PENDING_PAYMENT",
   paidAt: null,
@@ -105,18 +107,24 @@ describe("DELETE /api/admin/jobs/[id]", () => {
     mockJobFindUnique.mockResolvedValue(sampleJob)
     mockQueryResultDelete.mockResolvedValue({})
     mockReportDelete.mockResolvedValue({})
-    mockJobDelete.mockResolvedValue({})
+    mockJobDelete.mockResolvedValue({count:1})
   })
 
-  it("deletes job and related records, returns ok", async () => {
+  it("deletes only an unprotected draft", async () => {
     const res = await callDelete("job-1")
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(json.ok).toBe(true)
-    expect(json.deleted).toBe("job-1")
-    expect(mockQueryResultDelete).toHaveBeenCalled()
-    expect(mockReportDelete).toHaveBeenCalled()
+    expect(json.deleted).toBe(1)
+    expect(mockQueryResultDelete).not.toHaveBeenCalled()
+    expect(mockReportDelete).not.toHaveBeenCalled()
     expect(mockJobDelete).toHaveBeenCalled()
+  })
+
+  it("refuses a protected audit without deleting its evidence",async()=>{
+    mockJobDelete.mockResolvedValueOnce({count:0})
+    expect((await callDelete("job-1")).status).toBe(409)
+    expect(mockReportDelete).not.toHaveBeenCalled()
   })
 
   it("returns 404 when job not found", async () => {
@@ -144,27 +152,18 @@ describe("POST /api/admin/jobs/[id]/confirm", () => {
     mockJobUpdate.mockResolvedValue({})
   })
 
-  it("confirms payment, updates tier, triggers pipeline", async () => {
-    const res = await callConfirm("job-1", { tier: "ADVANCED" })
-    expect(res.status).toBe(200)
-    const json = await res.json()
-    expect(json.success).toBe(true)
-    expect(mockJobUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ paidAt: expect.any(Date), tier: "ADVANCED" }),
-      })
-    )
-    expect(mockTasksTrigger).toHaveBeenCalledWith("audit-pipeline", { jobId: "job-1" })
+  it("atomically confirms the original order once",async()=>{
+    mockJobUpdate.mockResolvedValueOnce({count:1}).mockResolvedValueOnce({count:0})
+    expect((await callConfirm("job-1",{minor:44900})).status).toBe(200)
+    expect(mockJobUpdate).toHaveBeenCalledWith(expect.objectContaining({where:expect.objectContaining({paidAt:null,status:"PENDING_PAYMENT"}),data:expect.objectContaining({quotedMinor:44900})}))
+    expect((await callConfirm("job-1",{minor:44900})).status).toBe(409)
+    expect(mockTasksTrigger).toHaveBeenCalledTimes(1)
   })
-
-  it("confirms without changing tier when tier not provided", async () => {
-    const res = await callConfirm("job-1", {})
-    expect(res.status).toBe(200)
-    expect(mockJobUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.not.objectContaining({ tier: expect.anything() }),
-      })
-    )
+  it("rejects mismatches and manual subscription activation",async()=>{
+    expect((await callConfirm("job-1",{tier:"ADVANCED",minor:69900})).status).toBe(400)
+    mockJobFindUnique.mockResolvedValueOnce({...sampleJob,tier:"MONITOR_AGENT"})
+    expect((await callConfirm("job-1",{minor:59900})).status).toBe(409)
+    expect(mockTasksTrigger).not.toHaveBeenCalled()
   })
 
   it("returns 400 when job is already confirmed (paidAt set)", async () => {

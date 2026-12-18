@@ -26,9 +26,9 @@ try {
       const job = await prisma.auditJob.create({ data: {
         clientId: client.id, clientEmail: client.email, companyName: 'GamePark', websiteUrl: scan.websiteUrl,
         niche: scan.niche, competitors: scan.suggestedCompetitors.slice(0, 3), tier, market: 'by',
-        source: 'qa-acceptance', adminNotes: 'Acceptance test. No payment, subscription binding, or notifications. Gemini and GigaChat excluded.',
+        source: 'qa-acceptance', adminNotes: 'Acceptance test. No payment, subscription binding, or notifications. Full tier platform list.',
         paidAt: null, emailOptOut: true, status: 'PENDING',
-        selectedPlatforms: TIER_CONFIG[tier].platforms.filter(p => !['GEMINI', 'GIGACHAT'].includes(p)),
+        selectedPlatforms: TIER_CONFIG[tier].platforms,
       } })
       state.jobs.push({ tier, jobId: job.id, runId: null, status: 'NOT_STARTED' })
       save(state)
@@ -36,7 +36,7 @@ try {
   }
   for (const item of state.jobs) {
     if (!item.runId) {
-      const run = await tasks.trigger('audit-pipeline', { jobId: item.jobId, validation: true }, { idempotencyKey: `qa-${item.jobId}` })
+      const run = await tasks.trigger('audit-pipeline', { jobId: item.jobId, validation: true, excludedPlatforms: [] }, { idempotencyKey: `qa-${item.jobId}` })
       item.runId = run.id
       save(state)
       console.log(JSON.stringify({ tier: item.tier, runId: run.id, state: 'TRIGGERED' }))

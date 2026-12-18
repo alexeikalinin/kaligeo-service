@@ -3,7 +3,8 @@ import { PLATFORM_NAMES as PLATFORM_LABELS } from "@/lib/report/platform-labels"
 
 import type { AuditComparison } from "@/lib/analysis/compare-audits"
 
-function DeltaBadge({ value, suffix = "" }: { value: number; suffix?: string }) {
+function DeltaBadge({ value, suffix = "" }: { value: number | null; suffix?: string }) {
+  if (value === null) return <span className="text-xs text-[var(--ink-3)]">N/A</span>
   const positive = value > 0
   const neutral = value === 0
   return (
@@ -18,7 +19,7 @@ function DeltaBadge({ value, suffix = "" }: { value: number; suffix?: string }) 
         color: neutral ? "var(--ink-3)" : positive ? "#16a34a" : "#dc2626",
       }}
     >
-      {positive ? "+" : ""}{value}{suffix}
+      {positive ? "+" : ""}{String(value).replace(".",",")}{suffix}
     </span>
   )
 }
@@ -65,7 +66,7 @@ export function ProgressComparison({ comparison }: { comparison: AuditComparison
             <p className="text-3xl font-bold" style={{ fontFamily: "var(--font-serif)", color: "var(--ink-3)" }}>{baseline.overallScore}</p>
           </div>
           <div className="pb-1">
-            <DeltaBadge value={scoreDelta} />
+            <DeltaBadge value={scoreDelta} suffix=" п.п." />
           </div>
           <div className="text-right">
             <p className="text-xs mb-1" style={{ color: "var(--ink-3)", fontFamily: "var(--font-mono)" }}>СТАЛО</p>
@@ -111,7 +112,7 @@ export function ProgressComparison({ comparison }: { comparison: AuditComparison
                       <DeltaBadge value={delta.scoreDelta} />
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <DeltaBadge value={delta.citationRateDelta} suffix=" п.п." />
+                      <DeltaBadge value={delta.mentionRateDelta ?? null} suffix=" п.п." />
                     </td>
                   </tr>
                 ))}

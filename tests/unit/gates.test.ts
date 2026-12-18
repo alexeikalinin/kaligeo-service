@@ -18,12 +18,12 @@ import {
 // ── getTierConfig ─────────────────────────────────────────────────────────────
 
 describe("getTierConfig", () => {
-  it("BASIC: hasPdf=true, hasActionPlan=false, chatMessageLimit=0", () => {
+  it("BASIC: hasPdf=true, hasActionPlan=false, chatMessageLimit=5", () => {
     const config = getTierConfig("BASIC")
     expect(config.hasPdf).toBe(true)
     expect(config.hasActionPlan).toBe(false)
-    expect(config.chatMessageLimit).toBe(0)
-    expect(config.hasPostAuditChat).toBe(false)
+    expect(config.chatMessageLimit).toBe(5)
+    expect(config.hasPostAuditChat).toBe(true)
     expect(config.hasAnalysisAgent).toBe(false)
     expect(config.hasContentAgent).toBe(false)
     expect(config.hasWebsiteFix).toBe(false)
@@ -37,11 +37,11 @@ describe("getTierConfig", () => {
     expect(config.platforms).toHaveLength(3)
   })
 
-  it("STANDARD: hasPdf=true, hasActionPlan=true, chatMessageLimit=10", () => {
+  it("STANDARD: hasPdf=true, hasActionPlan=true, chatMessageLimit=15", () => {
     const config = getTierConfig("STANDARD")
     expect(config.hasPdf).toBe(true)
     expect(config.hasActionPlan).toBe(true)
-    expect(config.chatMessageLimit).toBe(10)
+    expect(config.chatMessageLimit).toBe(15)
     expect(config.hasPostAuditChat).toBe(true)
     expect(config.hasCompetitorMatrix).toBe(true)
     expect(config.hasComparison).toBe(true)
@@ -56,11 +56,11 @@ describe("getTierConfig", () => {
     expect(config.platforms).toHaveLength(6)
   })
 
-  it("ADVANCED: all premium flags true, chatMessageLimit=Infinity", () => {
+  it("ADVANCED: all premium flags true, chatMessageLimit=50", () => {
     const config = getTierConfig("ADVANCED")
     expect(config.hasPdf).toBe(true)
     expect(config.hasActionPlan).toBe(true)
-    expect(config.chatMessageLimit).toBe(Infinity)
+    expect(config.chatMessageLimit).toBe(50)
     expect(config.hasAnalysisAgent).toBe(true)
     expect(config.hasContentAgent).toBe(true)
     expect(config.hasWebsiteFix).toBe(true)
@@ -87,7 +87,7 @@ describe("getTierConfig", () => {
     const config = getTierConfig("MONITOR_PRO")
     expect(config.isSubscription).toBe(true)
     expect(config.hasPdf).toBe(true)
-    expect(config.chatMessageLimit).toBe(10)
+    expect(config.chatMessageLimit).toBe(20)
   })
 
   it("MONITOR_AGENT: isSubscription=true, monthly frequency, all agents", () => {
@@ -98,7 +98,7 @@ describe("getTierConfig", () => {
     expect(config.recurringFrequencies).not.toContain("weekly")
     expect(config.hasAnalysisAgent).toBe(true)
     expect(config.hasContentAgent).toBe(true)
-    expect(config.chatMessageLimit).toBe(Infinity)
+    expect(config.chatMessageLimit).toBe(60)
   })
 })
 

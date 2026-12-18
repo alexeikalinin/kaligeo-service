@@ -34,7 +34,7 @@ describe("customer journey", () => {
   })
   it("prefills the business and niche at checkout without disclosing captured email", async () => {
     const html = renderToStaticMarkup(await OrderPage({ searchParams: Promise.resolve({ scanId: "scan-1", tier: "ADVANCED" }) }))
-    expect(html).toContain("899 BYN")
+    expect(html).toContain("699 BYN")
     expect(html).toContain('value="GamePark"')
     expect(html).toContain('value="Квесты"')
     expect(html).toContain('value="https://example.com"')

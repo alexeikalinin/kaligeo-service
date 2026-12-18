@@ -26,6 +26,29 @@ it("does not invent rendered content when the optional browser runtime is absent
  const r=await captureRenderedPage("https://brand.test/",{fetchPage:fetch})
  expect(r.status).toBe("unknown");expect(r.rendered).toBeNull();expect(fetch).not.toHaveBeenCalled()
 })
+it("detects equal-length content replacement and marks a truncated source baseline partial",async()=>{
+ const r=runtime(),baseline={...signals,text:"Brand A"},changed={...signals,text:"Brand B"}
+ const context=await r.runtime.chromium.connect("fixture").then(browser=>browser.newContext({}))
+ const browserPage=await context.newPage()
+ vi.mocked(browserPage.evaluate).mockReset().mockResolvedValueOnce(baseline).mockResolvedValueOnce(changed)
+ const fetch=vi.fn(async(url:string)=>page(url,"<main>Brand A</main>"))
+ const result=await captureRenderedPage("https://brand.test/",{runtime:r.runtime,guardFactory:r.guardFactory,fetchPage:fetch,settleMs:0})
+ expect(result.changes.map(change=>change.field)).toEqual(["textContentHash"])
+ expect(result.changes[0].source).toMatch(/^[a-f0-9]{64}$/)
+ expect(result.changes[0].rendered).not.toBe(result.changes[0].source)
+ vi.mocked(browserPage.evaluate).mockReset().mockResolvedValueOnce({...baseline,text:"a".repeat(1_000_000)}).mockResolvedValueOnce(changed)
+ const truncated=await captureRenderedPage("https://brand.test/",{runtime:r.runtime,guardFactory:r.guardFactory,fetchPage:fetch,settleMs:0})
+ expect(truncated.status).toBe("partial")
+ expect(truncated.blocked).toContain("source DOM text size limit reached")
+})
+it.runIf(!!process.env.GEO_RENDERER_TEST_RUNTIME)("detects real JavaScript replacement with unchanged text length",async()=>{
+ const real=createRequire(import.meta.url)(process.env.GEO_RENDERER_TEST_RUNTIME!) as RenderRuntime
+ const fetch=vi.fn(async(url:string)=>page(url,'<main id="content">Brand A</main><script>document.querySelector("#content").textContent="Brand B"</script>'))
+ const result=await captureRenderedPage("https://brand.test/",{runtime:real,fetchPage:fetch,settleMs:0})
+ expect(result.status).toBe("observed")
+ expect(result.source?.text).toBe("Brand A");expect(result.rendered?.text).toBe("Brand B")
+ expect(result.changes.map(change=>change.field)).toEqual(["textContentHash"])
+})
 it("embeds only bounded same-origin assets fetched through the DNS-pinned transport and isolates the browser",async()=>{
  const r=runtime(),fetch=vi.fn(async(url:string)=>url.endsWith("app.js")?page(url,script,"application/javascript"):page(url,source))
  const result=await captureRenderedPage("https://brand.test/",{runtime:r.runtime,guardFactory:r.guardFactory,fetchPage:fetch,settleMs:0})
@@ -116,3 +139,15 @@ it.runIf(!!process.env.GEO_RENDERER_TEST_RUNTIME)("does not turn forbidden top-l
   expect(r.status,target).not.toBe("observed")
  }
 },20000)
+
+it("preserves a safe size-limit diagnosis without raising source bounds or leaking transport errors",async()=>{
+ const r=runtime(),fetch=vi.fn().mockRejectedValue(new Error("Page too large"))
+ const result=await captureRenderedPage("https://brand.test/",{runtime:r.runtime,fetchPage:fetch})
+ expect(result).toMatchObject({status:"unknown",failureReason:"source-size-limit",source:null,rendered:null,sourceHash:null})
+ expect(r.chromium.launchServer).not.toHaveBeenCalled()
+ const audit=await auditRenderedContent("https://brand.test/",["https://brand.test/"],{runtime:r.runtime,fetchPage:fetch})
+ expect(renderedAuditNotes({renderedContentAudit:audit}).join(" ")).toContain("source-size-limit")
+ const secret=await captureRenderedPage("https://brand.test/",{runtime:r.runtime,fetchPage:vi.fn().mockRejectedValue(new Error("transport error private-marker-123"))})
+ expect(secret.failureReason).toBe("capture-unavailable")
+ expect(JSON.stringify(secret)).not.toContain("private-marker-123")
+})

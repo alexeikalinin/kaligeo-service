@@ -64,6 +64,7 @@ model AuditJob {
   reportToken      String        @unique @default(cuid())
   pdfUrl           String?
   errorMessage     String?
+  chatTurns ReportChatTurn[]
   chatMessagesUsed  Int           @default(0)
   selectedPlatforms Platform[]
   createdAt         DateTime      @default(now())
@@ -88,6 +89,8 @@ model AuditJob {
   emailOptOut          Boolean       @default(false) // клиент отписался от email-рассылок (по clientEmail)
   subscriptionId       String?       // ссылка на Subscription — если этот аудит создан автосписанием
   subscription         Subscription? @relation(fields: [subscriptionId], references: [id])
+  quotedMinor         Int? // price frozen when registering a payment or charging a renewal
+  ownerCosts          Json? // owner-only reconciliation in the order currency
   aiUsage             Json? // independent ledger: survives snapshot rewrites
   aiBudgetUsd         Float? // optional administrator-approved estimate budget
   analysisSnapshot    Json?
@@ -344,4 +347,16 @@ model ImplementationJournal {
   job AuditJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
   data Json
   updatedAt DateTime @updatedAt
+}
+
+// Partial unique index for a single pending turn is managed in the rollout SQL.
+model ReportChatTurn {
+  jobId String
+  job AuditJob @relation(fields:[jobId],references:[id],onDelete:Cascade)
+  viewer String
+  id String
+  question String
+  answer String?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+  @@id([jobId,viewer,id])
 }

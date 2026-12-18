@@ -82,6 +82,15 @@ describe("POST /api/payment/create", () => {
     expect(res.status).toBe(400)
   })
 
+  it("blocks an old STANDARD draft referencing BASIC before contacting the bank", async () => {
+    setupGlobalFetch({})
+    mockFindUnique.mockResolvedValueOnce({ id: "old-draft", tier: "STANDARD", baselineJob: { tier: "BASIC" } })
+    const res = await callCreate({ jobId: "old-draft" })
+    expect(res.status).toBe(400)
+    expect(await res.json()).toMatchObject({ error: expect.stringContaining("того же уровня") })
+    expect(global.fetch).not.toHaveBeenCalled()
+  })
+
   it("returns 404 when job not found", async () => {
     mockFindUnique.mockResolvedValue(null)
     const res = await callCreate({ jobId: "nonexistent-job" })
@@ -116,6 +125,15 @@ describe("POST /api/payment/create", () => {
     expect(res.status).toBe(400)
     const json = await res.json()
     expect(json.error).toMatch(/заказ/i)
+  })
+
+  it("charges 699 BYN for Advanced regardless of a submitted price",async()=>{
+    mockFindUnique.mockResolvedValue({id:"advanced-by",market:"by",tier:"ADVANCED",companyName:"BY",paidAt:null,alfaBankOrderId:null})
+    mockUpdate.mockResolvedValue({})
+    setupGlobalFetch({orderId:"bank-by",formUrl:"https://sandbox.alfabank.by/pay/by"})
+    expect((await callCreate({jobId:"advanced-by",locale:"by",amount:1})).status).toBe(200)
+    expect(capturedFetchParams?.get("amount")).toBe("69900")
+    expect(capturedFetchParams?.get("currency")).toBe("933")
   })
 
   it("sends correct BYN amount for BASIC tier (locale=by)", async () => {
@@ -232,7 +250,7 @@ describe("POST /api/payment/create", () => {
 
     expect(mockUpdate).toHaveBeenCalledWith({
       where: { id: "job-persist" },
-      data: { alfaBankOrderId: "bank-persist-id" },
+      data: { alfaBankOrderId: "bank-persist-id", quotedMinor:14900 },
     })
   })
 
@@ -267,6 +285,23 @@ describe("POST /api/payment/create", () => {
     expect(res.status).toBe(200)
     expect(json.orderId).toBe("order-ok")
     expect(json.formUrl).toBe("https://sandbox.alfabank.by/pay/order-ok")
+  })
+
+  it("allows retry of the same BY job after a gateway access denial", async () => {
+    mockFindUnique.mockResolvedValue({
+      id: "qa-by", market: "by", tier: "BASIC", companyName: "QA", paidAt: null, alfaBankOrderId: null,
+    })
+    setupGlobalFetch({ errorCode: "5", errorMessage: "Доступ запрещён" })
+    const rejected = await callCreate({ jobId: "qa-by" })
+    expect(rejected.status).toBe(400)
+    expect(await rejected.json()).toMatchObject({ errorCode: 5 })
+    expect(mockUpdate).not.toHaveBeenCalled()
+
+    setupGlobalFetch({ errorCode: "0", orderId: "order-by", formUrl: "https://abby.rbsuat.com/payment/" })
+    const retry = await callCreate({ jobId: "qa-by" })
+    expect(retry.status).toBe(200)
+    expect(capturedFetchParams?.get("orderNumber")).toBe("qa-by")
+    expect(mockUpdate).toHaveBeenCalledTimes(1)
   })
 
   it("handles bank error response (errorCode != 0)", async () => {

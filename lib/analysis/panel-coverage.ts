@@ -10,9 +10,10 @@ function empty(state:PanelCoverageSummaryData["state"],reason:string,revision=0)
 export function panelCoverageSummary(snapshot:unknown,generatedQueries?:unknown):PanelCoverageSummaryData{
  let audit:ReturnType<typeof readPanelCoverage>
  try{audit=readPanelCoverage(snapshot)}catch{return empty("invalid","Сохранённый контракт покрытия не прошёл проверку")}
+ // Without an approved plan there is no prior contract that could be stale.
+ if(!audit.plans.length)return empty("unconfigured","Ожидаемые группы покрытия ещё не утверждены оператором",audit.revision)
  let scope:ReturnType<typeof coverageScope>
  try{scope=coverageScope(snapshot,generatedQueries)}catch{return empty("stale","Бизнес-карта, вопросы или их утверждение изменились; покрытие N/A",audit.revision)}
- if(!audit.plans.length)return empty("unconfigured","Ожидаемые группы покрытия ещё не утверждены оператором",audit.revision)
  if(audit.businessMapHash!==scope.businessMapHash||audit.cardsHash!==scope.cardsHash)return empty("stale","Сохранённое покрытие относится к другой карте или версии карточек",audit.revision)
  const plan=audit.plans.at(-1)!
  if(coveragePlanHash(scope,plan.groups)!==plan.hash)return empty("invalid","Hash утверждённых требований не соответствует сохранённому плану",audit.revision)

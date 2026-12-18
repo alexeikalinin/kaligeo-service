@@ -1,3 +1,4 @@
+import {escapeHtml} from "../../lib/report/download-utils"
 import {getMarketConfig,type Market} from "../../lib/market"
 import { Resend } from "resend"
 
@@ -7,6 +8,7 @@ function getResend() {
 }
 
 export interface DeliveryOptions {
+  deliveryKey?: string
   to: string
   market: Market
   companyName: string
@@ -18,26 +20,28 @@ export interface DeliveryOptions {
 }
 
 export interface FollowUpDeliveryOptions {
+  deliveryKey?: string
   to: string
   market: Market
   companyName: string
   overallScore: number
   baselineScore: number | null
+  measuredDelta?: number | null
   reportUrl: string
   pdfUrl?: string
 }
 
 export async function sendFollowUpEmail(opts: FollowUpDeliveryOptions): Promise<void> {
   const { to, companyName, overallScore, baselineScore, reportUrl, pdfUrl } = opts
-  const delta = baselineScore === null ? null : overallScore - baselineScore
-  const deltaStr = delta === null ? "N/A" : delta > 0 ? `+${delta}` : `${delta}`
+  const delta = baselineScore === null ? null : opts.measuredDelta === undefined ? overallScore - baselineScore : opts.measuredDelta
+  const deltaStr = delta === null ? "—" : (delta>0?"+":"")+String(delta).replace(".",",")
   const deltaColor = delta === null ? "#666" : delta > 0 ? "#16a34a" : delta < 0 ? "#dc2626" : "#666"
-  const scoreEmoji = overallScore >= 60 ? "🟢" : overallScore >= 30 ? "🟡" : "🔴"
 
-  await getResend().emails.send({
+
+  const sent=await getResend().emails.send({
     from: getMarketConfig(opts.market).fromEmail,
     to,
-    subject: `Ежемесячный AI-аудит готов — ${companyName} | Score: ${overallScore}/100 (${deltaStr})`,
+    subject: `Ежемесячный AI-аудит готов — ${companyName} · упоминания ${overallScore}%`,
     html: `
 <!DOCTYPE html>
 <html>
@@ -48,7 +52,7 @@ export async function sendFollowUpEmail(opts: FollowUpDeliveryOptions): Promise<
   </div>
 
   <div style="background: #f9fafb; border-radius: 12px; padding: 32px; margin: 24px 0; text-align: center;">
-    <p style="margin: 0 0 16px; color: #666; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em;">Динамика AI Score</p>
+    <p style="margin: 0 0 16px; color: #666; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em;">Доля ответов с упоминанием, %</p>
     <div style="display: flex; justify-content: center; align-items: center; gap: 24px;">
       <div>
         <p style="margin: 0 0 4px; color: #999; font-size: 12px;">БЫЛО</p>
@@ -57,13 +61,13 @@ export async function sendFollowUpEmail(opts: FollowUpDeliveryOptions): Promise<
       <div style="font-size: 28px; font-weight: 700; color: ${deltaColor};">${deltaStr}</div>
       <div>
         <p style="margin: 0 0 4px; color: #666; font-size: 12px;">СТАЛО</p>
-        <div style="font-size: 48px; font-weight: 700; color: #0f172a; line-height: 1;">${overallScore} ${scoreEmoji}</div>
+        <div style="font-size: 48px; font-weight: 700; color: #0f172a; line-height: 1;">${overallScore} </div>
       </div>
     </div>
-    <p style="margin: 16px 0 0; color: #666; font-size: 14px;">для компании <strong>${companyName}</strong></p>
+    <p style="margin: 16px 0 0; color: #666; font-size: 14px;">для компании <strong>${escapeHtml(companyName)}</strong></p>
   </div>
 
-  <p>${delta === null ? "Динамика N/A: нет независимого сопоставимого baseline с подтверждённой моделью и полной панелью. Текущий результат доступен отдельно." : `Изменение частоты упоминаний на той же панели: ${deltaStr} п.п. Это наблюдение, а не доказательство причины или устойчивого изменения.`}</p>
+  <p>${delta === null ? "Динамика N/A. Для сравнения нужны два независимых полных замера с одинаковыми вопросами и версиями моделей. Текущий результат доступен отдельно." : `Частота упоминаний на тех же вопросах изменилась на ${deltaStr} п.п. Это наблюдение, а не доказательство причины или устойчивого изменения.`}</p>
   <p>В отчёте доступны исходные вопросы, ответы и условия измерения. Сравнение отображается только при сопоставимых данных.</p>
 
   <div style="text-align: center; margin: 32px 0;">
@@ -84,25 +88,26 @@ export async function sendFollowUpEmail(opts: FollowUpDeliveryOptions): Promise<
   </p>
 </body>
 </html>`,
-  })
+  },opts.deliveryKey?{idempotencyKey:opts.deliveryKey}:undefined)
+  if(sent.error) throw Error("Почтовый сервис отклонил отправку повторного аудита")
 }
 
 export async function sendReportEmail(opts: DeliveryOptions): Promise<void> {
   const { to, companyName, overallScore, reportUrl, pdfUrl, hasActionPlan, quickWins } = opts
 
-  const scoreEmoji = overallScore >= 60 ? "🟢" : overallScore >= 30 ? "🟡" : "🔴"
+
   const subject = hasActionPlan
-    ? `Ваш аудит и план по улучшению видимости готов — ${companyName} | Score: ${overallScore}/100`
-    : `Ваш AI-аудит готов — ${companyName} | Score: ${overallScore}/100`
+    ? `Ваш аудит и план по улучшению видимости готовы — ${companyName} · упоминания ${overallScore}%`
+    : `Ваш AI-аудит готов — ${companyName} · упоминания ${overallScore}%`
 
   const quickWinsBlock = hasActionPlan && quickWins && quickWins.length > 0
-    ? `<p style="margin: 24px 0 8px; font-weight: 600; color: #0f172a;">Три первых шага на этой неделе:</p>
+    ? `<p style="margin: 24px 0 8px; font-weight: 600; color: #0f172a;">Адресные пункты для проверки:</p>
        <ol style="line-height: 1.9; color: #444; padding-left: 20px;">
          ${quickWins.slice(0, 3).map((w) => `<li>${w}</li>`).join("")}
        </ol>`
     : ""
 
-  await getResend().emails.send({
+  const sent=await getResend().emails.send({
     from: getMarketConfig(opts.market).fromEmail,
     to,
     subject,
@@ -116,18 +121,18 @@ export async function sendReportEmail(opts: DeliveryOptions): Promise<void> {
   </div>
 
   <div style="background: #f9fafb; border-radius: 12px; padding: 32px; margin: 24px 0; text-align: center;">
-    <p style="margin: 0 0 8px; color: #666; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em;">Общий AI Score</p>
-    <div style="font-size: 72px; font-weight: 700; color: #0f172a; line-height: 1;">${overallScore}</div>
-    <div style="font-size: 24px; color: #666;">/100 ${scoreEmoji}</div>
-    <p style="margin: 16px 0 0; color: #666; font-size: 14px;">для компании <strong>${companyName}</strong></p>
+    <p style="margin: 0 0 8px; color: #666; font-size: 14px; text-transform: uppercase; letter-spacing: 0.05em;">Доля ответов с упоминанием без подсказки бренда</p>
+    <div style="font-size: 72px; font-weight: 700; color: #0f172a; line-height: 1;">${overallScore}%</div>
+
+    <p style="margin: 16px 0 0; color: #666; font-size: 14px;">для компании <strong>${escapeHtml(companyName)}</strong></p>
   </div>
 
   <p>Ваш ${hasActionPlan ? "аудит и план по улучшению AI-видимости" : "аудит AI-видимости"} готов. В отчёте вы найдёте:</p>
   <ul style="line-height: 1.8; color: #444;">
-    <li>Детальные scores по каждой AI-платформе</li>
-    <li>Матрицу конкурентов — кого AI рекомендует вместо вас</li>
-    <li>Список слабых мест с конкретными рекомендациями</li>
-    ${hasActionPlan ? "<li>30/60/90-дневный план роста с конкретными шагами для команды</li>" : ""}
+    <li>Частоту упоминаний по каждой платформе</li>
+    <li>Примеры ответов и подтверждённые альтернативы, если они встретились</li>
+    <li>Приоритетный вопрос и способ проверки результата</li>
+    ${hasActionPlan ? "<li>План работы на 30, 60 и 90 дней</li>" : ""}
   </ul>
 
   ${quickWinsBlock}
@@ -156,5 +161,6 @@ export async function sendReportEmail(opts: DeliveryOptions): Promise<void> {
   </p>
 </body>
 </html>`,
-  })
+  },opts.deliveryKey?{idempotencyKey:opts.deliveryKey}:undefined)
+  if(sent.error) throw Error("Почтовый сервис отклонил письмо")
 }

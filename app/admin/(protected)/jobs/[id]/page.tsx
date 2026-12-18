@@ -1,7 +1,12 @@
 "use client"
 
+import {AspectSentimentPanel} from "@/components/admin/AspectSentimentPanel"
+import type {AspectSentimentMetrics} from "@/lib/analysis/aspect-sentiment-metrics"
 import { useEffect, useState } from "react"
+import { CompetitiveGapPanel } from "@/components/admin/CompetitiveGapPanel"
+import { FactualAuditPanel } from "@/components/admin/FactualAuditPanel"
 import { useParams, useRouter } from "next/navigation"
+import { jobLabel } from "@/lib/job-label"
 import Link from "next/link"
 
 function DeleteButton({ jobId }: { jobId: string }) {
@@ -68,6 +73,11 @@ type JobStatus =
   | "FAILED"
 
 interface JobData {
+  awaitingReport?:boolean
+  source?: string | null
+  aspectUi?:AspectSentimentMetrics
+  competitiveGapsUi?:boolean
+  factualUi?:{available:boolean;reason?:string;entities:{id:string;name:string}[];answers?:{id:string;platform:string;query:string;response:string}[]}
   status: JobStatus
   tier: string
   companyName: string
@@ -123,6 +133,7 @@ export default function JobDetailPage() {
     )
   }
 
+  const importedQa = data.source === "geo-basic-acceptance-2026-12-09"
   const currentStep = STATUS_ORDER.indexOf(data.status)
   const isActive = data.status !== "COMPLETED" && data.status !== "FAILED"
 
@@ -132,12 +143,14 @@ export default function JobDetailPage() {
         <Link href="/admin" className="text-sm text-[#6A6D75] hover:text-[#0F1115] transition-colors">
           ← Заявки
         </Link>
-        <DeleteButton jobId={id} />
+        <Link className="text-sm underline" href={`/admin/finance?job=${id}`}>Расходы и прибыль</Link><DeleteButton jobId={id} />
       </div>
 
       <div className="flex items-start justify-between mb-8">
         <div>
-          <h1 className="text-2xl font-bold">{data.companyName}</h1>
+          <h1 className="text-2xl font-bold">{data.companyName}</h1><p className="mt-1 text-sm font-semibold">{jobLabel(id,data.createdAt)}</p><p className="break-all font-mono text-xs">ID {id}</p>
+          {data.awaitingReport&&<Link className="inline-block mt-3 rounded-lg bg-[#C8F24A] p-3 font-bold" href={`/admin/question-review?job=${id}`}>Проверить отчёт перед отправкой →</Link>}
+          {data.status === "GENERATING_QUERIES" && <Link className="inline-block mt-3 rounded-lg bg-[#C8F24A] px-4 py-3 text-sm font-semibold text-black" href={`/admin/question-review?job=${id}`}>Проверить карту и вопросы →</Link>}
           <p className="text-[#6A6D75] text-sm mt-1">{data.websiteUrl}</p>
         </div>
         <div className="text-right text-xs text-[#6A6D75]">
@@ -147,7 +160,10 @@ export default function JobDetailPage() {
       </div>
 
       <div className="bg-[#F2F1EB] rounded-2xl p-6 mb-6 space-y-3">
-        {STEPS.map((step, i) => {
+        {importedQa ? <div>
+          <p className="text-sm font-medium">QA: импорт реального BASIC-аудита</p>
+          <p className="text-xs text-[#6A6D75] mt-2">Замеры 8–9 декабря 2026 года: 15 вопросов, 45 ответов. Отчёт собран из сохранённых ответов. Импорт не запускал worker, оплату или отправку писем.</p>
+        </div> : STEPS.map((step, i) => {
           const isDone = i < currentStep || data.status === "COMPLETED"
           const isCurrent = i === currentStep && isActive
           const isPending = i > currentStep
@@ -196,6 +212,10 @@ export default function JobDetailPage() {
           <RestartButton jobId={id} />
         </div>
       )}
+
+      {data.status === "COMPLETED" && data.aspectUi ? <AspectSentimentPanel data={data.aspectUi}/> : null}
+      {data.status === "COMPLETED" && data.competitiveGapsUi ? <div className="mt-8"><CompetitiveGapPanel jobId={id}/></div> : null}
+      {data.status === "COMPLETED" && data.factualUi?.available && data.factualUi.answers ? <div className="mt-8"><FactualAuditPanel key={id} jobId={id} entities={data.factualUi.entities} answers={data.factualUi.answers}/></div> : null}
 
       {data.status === "COMPLETED" && data.reportUrl && (
         <div className="flex gap-3">

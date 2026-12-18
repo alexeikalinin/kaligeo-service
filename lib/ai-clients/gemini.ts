@@ -1,3 +1,4 @@
+import { PLATFORM_NAMES } from "../report/platform-labels"
 import { responseMetadata } from "./response-metadata"
 import { MEASUREMENT_CONFIG } from "./measurement-config"
 import { captureAiUsage } from "../analysis/ai-meter"
@@ -21,7 +22,7 @@ async function measured(prompt: string, systemPrompt = AUDIT_SYSTEM_PROMPT, opti
     return {response,metadata:responseMetadata({dialect:"gemini",model:provenance.modelVersion,responseId:provenance.responseId,blockReason:result.response.promptFeedback?.blockReason,finishReason:result.response.candidates?.[0]?.finishReason,inputTokens:result.response.usageMetadata?.promptTokenCount,outputTokens:result.response.usageMetadata?.candidatesTokenCount})}
 }
 export const geminiClient: AIClient = {
-  name: "Gemini", isConfigured: () => !!process.env.GOOGLE_AI_API_KEY,
+  name: PLATFORM_NAMES.GEMINI, isConfigured: () => !!process.env.GOOGLE_AI_API_KEY,
   queryMeasured: measured,
   async query(prompt, systemPrompt, options) { return (await measured(prompt, systemPrompt, options)).response },
 }

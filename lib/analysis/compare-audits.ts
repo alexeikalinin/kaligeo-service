@@ -1,3 +1,4 @@
+import {mentionDelta} from "./mention-delta"
 import type { PlatformScore } from "./calculate-scores"
 import type { WeakPoint } from "./weak-points-checker"
 
@@ -10,12 +11,14 @@ export interface CompetitorDelta {
 
 export interface PlatformDelta {
   scoreDelta: number
-  citationRateDelta: number
+  /** @deprecated Historical alias has no verified citation provenance. */
+  citationRateDelta: number | null
+  mentionRateDelta: number | null
   mentionCountDelta: number
   prevScore: number
   currScore: number
-  prevCitationRate: number
-  currCitationRate: number
+  prevCitationRate: number | null
+  currCitationRate: number | null
 }
 
 export interface AuditComparison {
@@ -45,8 +48,9 @@ interface CompetitorEntry {
 }
 
 interface ReportSnapshot {
+  discovery?: {numerator:number;denominator:number}
   overallScore: number
-  visibilityScores: Record<string, PlatformScore>
+  visibilityScores: Record<string, Pick<PlatformScore, "platform" | "score" | "mentionCount" | "citationRate" | "mentionRate">>
   weakPoints: WeakPoint[]
   competitorMatrix: CompetitorEntry[]
 }
@@ -56,11 +60,16 @@ interface JobMeta {
   createdAt: string | Date
 }
 
+function mentionRateDelta(previous:unknown,current:unknown):number|null {
+  const valid=(value:unknown):value is number=>typeof value === "number" && Number.isFinite(value) && value >= 0 && value <= 100
+  return valid(previous) && valid(current) ? current - previous : null
+}
+
 export function compareAudits(
   baseline: ReportSnapshot & JobMeta,
   current: ReportSnapshot & JobMeta
 ): AuditComparison {
-  const scoreDelta = current.overallScore - baseline.overallScore
+  const scoreDelta = (current.discovery && baseline.discovery ? mentionDelta(baseline.discovery,current.discovery) : null) ?? (current.overallScore - baseline.overallScore)
 
   // Platform deltas
   const platformDeltas: Record<string, PlatformDelta> = {}
@@ -76,9 +85,10 @@ export function compareAudits(
       prevScore: prev.score,
       currScore: curr.score,
       scoreDelta: curr.score - prev.score,
-      prevCitationRate: prev.citationRate,
-      currCitationRate: curr.citationRate,
-      citationRateDelta: curr.citationRate - prev.citationRate,
+      prevCitationRate: null,
+      currCitationRate: null,
+      citationRateDelta: null,
+      mentionRateDelta: mentionRateDelta(prev.mentionRate,curr.mentionRate),
       mentionCountDelta: curr.mentionCount - prev.mentionCount,
     }
   }

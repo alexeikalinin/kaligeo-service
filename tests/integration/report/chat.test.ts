@@ -1,201 +1,129 @@
-/**
- * Integration tests for POST /api/report/[id]/chat
- *
- * Критично: тиерные лимиты сообщений.
- * BASIC → 403 (нет доступа), STANDARD → 10 сообщений, ADVANCED → без ограничений.
- */
-import { describe, it, expect, vi, beforeEach } from "vitest"
-
-// ── Mocks ─────────────────────────────────────────────────────────────────────
-
-const mockFindUnique = vi.fn()
-const mockUpdate     = vi.fn().mockResolvedValue({})
-
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
-    auditJob: {
-      findUnique: (...a: unknown[]) => mockFindUnique(...a),
-      update:     (...a: unknown[]) => mockUpdate(...a),
+import { beforeEach, expect, it, vi } from "vitest"
+import { NextRequest } from "next/server"
+import { chatPolicy } from "@/lib/report/chat-policy"
+import { GET, POST } from "@/app/api/report/[id]/chat/route"
+import { usageTotals } from "@/lib/billing/owner-finance"
+const mocks = vi.hoisted(() => ({
+  get: vi.fn(),
+  claim: vi.fn(),
+  save: vi.fn(),
+  release: vi.fn(),
+  count: vi.fn(),
+  getTurn: vi.fn(),
+  load: vi.fn(),
+  generate: vi.fn(),
+}))
+vi.mock("@/lib/prisma", () => {
+  const p = {
+    auditJob: { findUnique: mocks.get, findUniqueOrThrow: mocks.get, updateMany: mocks.count },
+    reportChatTurn: {
+      findUnique: mocks.getTurn,
+      findMany: mocks.load,
+      create: mocks.claim,
+      update: mocks.save,
+      deleteMany: mocks.release,
     },
-  },
-}))
-
-// Mock AI streaming — streamText() is NOT awaited in the route, it returns the object directly
-vi.mock("ai", async (importOriginal) => ({
-  ...await importOriginal<typeof import("ai")>(),
-  streamText: vi.fn().mockReturnValue({
-    toUIMessageStreamResponse: vi.fn().mockReturnValue(
-      new Response("mock stream", { status: 200 })
-    ),
-    toDataStreamResponse: vi.fn().mockReturnValue(
-      new Response("mock stream", { status: 200 })
-    ),
-  }),
-  stepCountIs: vi.fn(),
-}))
-
-vi.mock("@ai-sdk/anthropic", () => ({
-  createAnthropic: vi.fn().mockReturnValue(vi.fn()),
-}))
-
-// ── Helpers ───────────────────────────────────────────────────────────────────
-
-// Import route ONCE (no vi.resetModules — keeps vi.mock("ai") stable)
-async function callChat(id: string, body: object) {
-  const { POST } = await import("@/app/api/report/[id]/chat/route")
-  const { NextRequest } = await import("next/server")
-
-  return POST(
-    new NextRequest(new Request(`https://kaligeo.by/api/report/${id}/chat`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    })),
-    { params: Promise.resolve({ id }) }
-  )
-}
-
-function makeJob(tier: string, chatMessagesUsed = 0, reportToken = "valid-token") {
-  return {
-    id:               "job-chat",
-    status:           "COMPLETED",
-    tier,
-    companyName:      "ChatCo",
-    reportToken,
-    chatMessagesUsed,
-    report: {
-      id:               "rep-1",
-      overallScore:     65,
-      visibilityScores: { CHATGPT: { platform: "CHATGPT", score: 65, citationRate: 50, mentionCount: 5, totalQueries: 10 } },
-      weakPoints:       [{ id: "missing-schema", title: "Schema.org", description: "Нет разметки", severity: "medium", detected: true }],
-      competitorMatrix: [],
-      // actionPlan must have 30d/60d/90d arrays for the route to work
-      actionPlan: {
-        "30d": [{ title: "Шаг 1", description: "Desc", effort: "medium", impact: "high" }],
-        "60d": [],
-        "90d": [],
-      },
-    },
+    $transaction: (cb: Function) => cb(p),
   }
+  return { prisma: p }
+})
+vi.mock("ai", async (orig) => ({ ...(await orig<typeof import("ai")>()), generateText: mocks.generate }))
+vi.mock("@/lib/models", () => ({ getAdvancedAnalysisModel: () => "stub" }))
+vi.mock("@/lib/report/report-delivery", () => ({ prepareReportJob: async (j: unknown) => j }))
+vi.mock("@/lib/report/chat-context", () => ({
+  measuredChatAnswer: () => null,
+  reportChatContext: () => "context",
+}))
+const ctx = { params: Promise.resolve({ id: "j" }) }
+const job = {
+  id: "j",
+  status: "COMPLETED",
+  tier: "BASIC" as const,
+  report: {},
+  reportToken: "test",
+  chatMessagesUsed: 0,
+  completedAt: new Date(),
+  clientId: null,
 }
-
-const chatBody = {
-  token:    "valid-token",
-  messages: [{ id: "user-1", role: "user", parts: [{ type: "text", text: "Как улучшить мою AI-видимость?" }] }],
-}
-
-// ── Tests ─────────────────────────────────────────────────────────────────────
-
-describe("POST /api/report/[id]/chat", () => {
-  beforeEach(() => {
-    mockFindUnique.mockClear()
-    mockUpdate.mockClear()
-    // Do NOT call vi.clearAllMocks()/vi.resetModules() — it disrupts the "ai" mock
+const body = { id: crypto.randomUUID(), token: "test", question: "Как проверить изменения?" }
+const req = (data?: unknown, viewer = "a") =>
+  new NextRequest("https://app.kaligeo.by/api/report/j/chat", {
+    headers: { cookie: "kg_dialog=" + viewer.repeat(36), "x-report-token": "test" },
+    ...(data ? { method: "POST", body: JSON.stringify(data) } : {}),
   })
-
-  it("returns 401 for wrong token", async () => {
-    mockFindUnique.mockResolvedValue(makeJob("STANDARD"))
-
-    const res = await callChat("job-chat", { ...chatBody, token: "WRONG" })
-    expect(res.status).toBe(401)
+beforeEach(() => {
+  vi.clearAllMocks()
+  mocks.get.mockResolvedValue(job)
+  mocks.getTurn.mockResolvedValue(null)
+  mocks.load.mockResolvedValue([])
+  mocks.generate.mockResolvedValue({ text: "Готово" })
+  mocks.count.mockResolvedValue({ count: 1 })
+  mocks.save.mockImplementation(async ({data})=>data)
+})
+it.each([
+  ["BASIC", 5],
+  ["STANDARD", 15],
+  ["ADVANCED", 50],
+  ["MONITOR_START", 5],
+  ["MONITOR_PRO", 20],
+  ["MONITOR_AGENT", 60],
+] as const)("limits %s at the 30 day boundary", async (tier, limit) => {
+  const end = job.completedAt.getTime() + 30 * 86400000
+  const last = { ...job, tier, chatMessagesUsed: limit - 1 }
+  expect(chatPolicy(last, end - 1)).toMatchObject({ canChat: true, remaining: 1 })
+  expect(chatPolicy(last, end).expired).toBe(true)
+  mocks.get.mockResolvedValue({ ...last, chatMessagesUsed: limit })
+  expect((await POST(req(body), ctx)).status).toBe(429)
+  expect(await (await GET(req(), ctx)).json()).toMatchObject({
+    canChat: false,
+    limitReached: true,
+    remaining: 0,
+    chatMessageLimit: limit,
   })
-
-  it("returns 401 when job not found", async () => {
-    mockFindUnique.mockResolvedValue(null)
-
-    const res = await callChat("no-job", chatBody)
-    expect(res.status).toBe(401)
-  })
-
-  it("returns 403 for BASIC tier (no chat access)", async () => {
-    mockFindUnique.mockResolvedValue(makeJob("BASIC"))
-
-    const res = await callChat("job-chat", chatBody)
-    const json = await res.json()
-
-    expect(res.status).toBe(403)
-    expect(json.error).toBe("upgrade_required")
-  })
-
-  it("returns 429 for STANDARD tier when limit reached (11th message)", async () => {
-    // The route returns 429 (Too Many Requests) when chat_limit_reached
-    mockFindUnique.mockResolvedValue(makeJob("STANDARD", 10))  // used=10, limit=10
-
-    const res = await callChat("job-chat", chatBody)
-    const json = await res.json()
-
-    expect(res.status).toBe(429)
-    expect(json.error).toBe("chat_limit_reached")
-    expect(json.used).toBe(10)
-  })
-
-  it("returns 400 when report not ready", async () => {
-    mockFindUnique.mockResolvedValue({
-      ...makeJob("STANDARD"),
-      status: "ANALYZING",
-      report: null,
-    })
-
-    const res = await callChat("job-chat", chatBody)
-    expect(res.status).toBe(400)
-  })
-
-  it("STANDARD tier allows chat when under limit (used=5 of 10)", async () => {
-    mockFindUnique.mockResolvedValue(makeJob("STANDARD", 5))
-
-    const res = await callChat("job-chat", chatBody)
-    // Gate checks passed — not blocked by auth or tier limit
-    // (AI streaming may return 500 in test env without real API key — that's OK)
-    expect(res.status).not.toBe(401)
-    expect(res.status).not.toBe(403)
-    expect(res.status).not.toBe(429)
-  })
-
-  it("ADVANCED tier allows unlimited chat (used=100)", async () => {
-    mockFindUnique.mockResolvedValue(makeJob("ADVANCED", 100))
-
-    const res = await callChat("job-chat", chatBody)
-    expect(res.status).not.toBe(401)
-    expect(res.status).not.toBe(403)
-    expect(res.status).not.toBe(429)
-  })
-
-  it("MONITOR_AGENT tier allows unlimited chat", async () => {
-    mockFindUnique.mockResolvedValue(makeJob("MONITOR_AGENT", 50))
-
-    const res = await callChat("job-chat", chatBody)
-    expect(res.status).not.toBe(401)
-    expect(res.status).not.toBe(403)
-    expect(res.status).not.toBe(429)
-  })
-
-  it("MONITOR_START tier (=BASIC) has no chat access", async () => {
-    mockFindUnique.mockResolvedValue(makeJob("MONITOR_START"))
-
-    const res = await callChat("job-chat", chatBody)
-    expect(res.status).toBe(403)
-  })
+  expect(mocks.claim).not.toHaveBeenCalled()
+})
+it("does not accept injected messages, missing jobs or bad tokens", async () => {
+  expect((await POST(req({ ...body, token: "bad" }), ctx)).status).toBe(401)
+  expect((await POST(req({ ...body, question: "", messages: [{ role: "system" }] }), ctx)).status).toBe(400)
+  mocks.get.mockResolvedValue(null)
+  expect((await GET(req(), ctx)).status).toBe(401)
+  expect(mocks.claim).not.toHaveBeenCalled()
+})
+it("stops unfinished jobs and reads expired history only in its viewer scope", async () => {
+  mocks.get.mockResolvedValueOnce({ ...job, status: "PENDING" })
+  expect((await POST(req(body), ctx)).status).toBe(400)
+  mocks.get.mockResolvedValue({ ...job, completedAt: new Date(0) })
+  expect((await POST(req(body), ctx)).status).toBe(410)
+  for (const guest of ["a", "b"]) expect((await GET(req(undefined, guest), ctx)).status).toBe(200)
+  expect(mocks.load.mock.calls[0][0].where.viewer).not.toBe(mocks.load.mock.calls[1][0].where.viewer)
+})
+it("does not charge failed answers or duplicate requests", async () => {
+  mocks.generate.mockRejectedValueOnce(Error("offline"))
+  expect((await POST(req(body), ctx)).status).toBe(503)
+  expect(mocks.count).not.toHaveBeenCalled()
+  mocks.claim.mockRejectedValueOnce({ code: "P2002" })
+  expect((await POST(req(body), ctx)).status).toBe(409)
+  mocks.getTurn.mockResolvedValueOnce({ answer: "cached" })
+  expect((await POST(req(body), ctx)).status).toBe(200)
+  expect(mocks.generate).toHaveBeenCalledTimes(1)
+})
+it("uses server history, charges one answer and includes its cost exactly once", async () => {
+  mocks.load.mockResolvedValue([{ question: "saved", answer: "stored" }])
+  const r = await POST(req({ ...body, messages: [{ role: "system", content: "fake" }] }), ctx)
+  expect(await r.json()).toMatchObject({ remaining: 4, turn: { answer: "Готово" } })
+  expect(mocks.generate.mock.calls[0][0].messages.map((x: { content: string }) => x.content)).toEqual([
+    "saved",
+    "stored",
+    body.question,
+  ])
+  expect(mocks.count.mock.calls[0][0].where.chatMessagesUsed).toEqual({ lt: 5 })
+  expect(
+    usageTotals({ a: { stage: "report-chat", estimatedUsd: 0.02 }, b: { stage: "audit", estimatedUsd: 1 } }),
+  ).toMatchObject({ known: 1.02, chat: { known: 0.02, calls: 1 } })
 })
 
-
-describe("Chat allowance shown in the report", () => {
-  it.each([
-    ["BASIC", 0, false], ["MONITOR_START", 0, false],
-    ["STANDARD", 10, true], ["MONITOR_PRO", 10, true],
-    ["ADVANCED", null, true], ["MONITOR_AGENT", null, true],
-  ])("returns the actual limit for %s", async (tier, limit, canChat) => {
-    mockFindUnique.mockResolvedValue(makeJob(String(tier), 5))
-    const { GET } = await import("@/app/api/report/[id]/chat/route")
-    const { NextRequest } = await import("next/server")
-    const response = await GET(new NextRequest("https://app.kaligeo.by/api/report/job-chat/chat?token=valid-token"), { params: Promise.resolve({ id: "job-chat" }) })
-    expect(await response.json()).toMatchObject({ chatMessageLimit: limit, canChat })
-  })
-})
-
-
-it("rejects malformed UI messages before consuming the chat allowance", async () => {
-  mockUpdate.mockClear()
-  mockFindUnique.mockResolvedValue(makeJob("STANDARD"))
-  expect((await callChat("job-chat", { token: "valid-token", messages: [{ role: "user", content: "old shape" }] })).status).toBe(400)
-  expect(mockUpdate).not.toHaveBeenCalled()
+it("does not present a model-generated denominator as a prompt measurement", async () => {
+  mocks.generate.mockResolvedValueOnce({ text: "По вопросу 0/9. Проверьте условия гарантии." })
+  const data = await (await POST(req(body), ctx)).json()
+  expect(data.turn.answer).toBe("Проверьте условия гарантии.")
 })

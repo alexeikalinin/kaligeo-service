@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
 const m = vi.hoisted(() => ({ find: vi.fn(), create: vi.fn(), update: vi.fn(), job: vi.fn() }))
-vi.mock("@/lib/prisma", () => ({ prisma: { subscription: { findFirst: m.find, create: m.create, update: m.update }, auditJob: { update: m.job } } }))
+vi.mock("@/lib/prisma", () => ({ prisma: { $transaction: (fn:(tx:unknown)=>unknown)=>fn({$executeRaw:vi.fn(),subscription:{findFirst:m.find,create:m.create,update:m.update},auditJob:{findUniqueOrThrow:async()=>({...params,paidAt:new Date()}),update:m.job}}), subscription: { findFirst: m.find, create: m.create, update: m.update }, auditJob: { update: m.job } } }))
 import { activateSubscriptionForJob } from "@/lib/billing/subscription"
 const params = { jobId: "job-test", clientId: "client-test", tier: "MONITOR_PRO", market: "by", provider: "alfabank" as const }
 describe("Paid monitoring activation", () => {
@@ -8,7 +8,7 @@ describe("Paid monitoring activation", () => {
   it("does not reuse subscriptions from another market", async () => {
     await activateSubscriptionForJob({ ...params, bindingId: "test-binding" })
     expect(m.find).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ market: "by", clientId: "client-test", tier: "MONITOR_PRO" }) }))
-    expect(m.job).toHaveBeenCalledWith({ where: { id: "job-test" }, data: { subscriptionId: "sub-test", subscriptionTier: "MONITOR_PRO", subscriptionActiveUntil: expect.any(Date) } })
+    expect(m.job).toHaveBeenCalledWith({ where: { id: "job-test" }, data: { subscriptionId: "sub-test", subscriptionTier: "MONITOR_PRO", recurringFrequency:"monthly",subscriptionActiveUntil: expect.any(Date) } })
   })
   it("retains active status when an existing binding is available but a later lookup omits it", async () => {
     m.find.mockResolvedValue({ id: "sub-test", bindingId: "existing", nextChargeAt: new Date("2026-11-01") })

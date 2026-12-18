@@ -27,7 +27,8 @@ export async function reuseBaseline(targetId: string, sourceId: string) {
     await tx.auditJob.update({ where: { id: targetId }, data: {
       status: "COMPLETED", completedAt: source.completedAt, errorMessage: null,
       generatedQueries: queries, selectedPlatforms: source.selectedPlatforms, competitors: source.competitors,
-      pdfUrl: source.pdfUrl, executionDiagnostics: source.executionDiagnostics ?? undefined,
+      aiBudgetUsd: target.aiBudgetUsd ?? source.aiBudgetUsd,
+      pdfUrl: null, executionDiagnostics: source.executionDiagnostics ?? undefined,
       analysisSnapshot: JSON.parse(JSON.stringify({ ...(source.analysisSnapshot as object ?? {}), internalAiUsage: [], baselineSourceJobId: (source.analysisSnapshot as {baselineSourceJobId?:string}|null)?.baselineSourceJobId ?? sourceId, measurementKind: "reused-baseline" })),
     } })
     return { jobId: targetId, reusedFrom: sourceId, aiCalls: 0 }

@@ -40,10 +40,10 @@ import { aggregateBrandRoles } from "@/lib/analysis/mention-extraction"
 interface PlatformScore {
   platform: string
   score: number
-  citationRate: number
+  citationRate: number | null
   totalQueries: number
   mentionCount: number
-  positiveCount: number
+  positiveCount: number | null
 }
 
 interface CompetitorEntry {
@@ -91,6 +91,7 @@ interface ReportDashboardProps {
       mentionQuality?: number | null
     }[]
   }
+  brief?:import("@/lib/report/decision-brief").DecisionBrief
   basicAnalysis?: BasicAnalysis
   measurementMode?: boolean
   report: {
@@ -170,7 +171,7 @@ function getFirstAvailableTab(tier: string): TabKey {
 
 // ── Component ────────────────────────────────────────────────────────────────
 
-export function ReportDashboard({ basicAnalysis, measurementMode, job, report, nicheIntel, sources, verbatimQuotes, platformInsights, competitorGaps, nicheBenchmark, analysisNotes, contentRecommendations, comparison, sourcesReport, shareOfVoice, competitivePosition }: ReportDashboardProps) {
+export function ReportDashboard({ brief, basicAnalysis, measurementMode, job, report, nicheIntel, sources, verbatimQuotes, platformInsights, competitorGaps, nicheBenchmark, analysisNotes, contentRecommendations, comparison, sourcesReport, shareOfVoice, competitivePosition }: ReportDashboardProps) {
   const [selectedTab, setTab] = useState<TabKey>(() => getFirstAvailableTab(job.tier))
   const tabDef = TABS.find((t) => t.key === selectedTab)!
   const tab = isReportTabLocked(tabDef, job.tier) ? getFirstAvailableTab(job.tier) : selectedTab
@@ -290,7 +291,7 @@ export function ReportDashboard({ basicAnalysis, measurementMode, job, report, n
 
         {tab === "overview" && (
           <div className="space-y-10">
-            {basicAnalysis&&<BasicInsights analysis={basicAnalysis}/>}
+            {basicAnalysis&&<BasicInsights analysis={basicAnalysis} tier={job.tier}/>}
             {!measurementMode && <ExecutiveSummary
               companyName={job.companyName}
               overallScore={report.overallScore}
@@ -416,7 +417,12 @@ export function ReportDashboard({ basicAnalysis, measurementMode, job, report, n
               )
         )}
 
-        {tab === "competitors" && (
+        {measurementMode && ["competitors","sources","weakpoints","plan"].includes(tab) && (brief?.sections.some(s=>s.id===tab)
+          ? <a className="block rounded border p-4 underline" href={"#brief-"+tab}>{brief.sections.find(s=>s.id===tab)?.title} ↑</a>
+          : <a className="block rounded border p-4 underline" href={tab==="sources"?"#brief-result":"#brief-priority"}>{tab==="sources"?"Проверяйте ссылки в исходных ответах. Упоминание не подтверждает использование источника.":"Перейти к разбору вопроса и следующему действию"}</a>)}
+
+
+        {tab === "competitors" && !measurementMode && (
           !getTierConfig(job.tier as Tier).hasCompetitorMatrix
             ? <LockedTabPlaceholder requiredTier="STANDARD" tabKey="competitors" />
             : (
@@ -463,11 +469,11 @@ export function ReportDashboard({ basicAnalysis, measurementMode, job, report, n
                     )}
                   </div>
                 )}
-                <OpportunityMap
+                {!measurementMode && <OpportunityMap
                   results={job.queryResults}
                   companyName={job.companyName}
                   competitorNames={report.competitorMatrix.map((c) => c.name)}
-                />
+                />}
                 {sources && sources.length > 0 && (
                   <SourceAuthority
                     sources={sources}
@@ -479,7 +485,7 @@ export function ReportDashboard({ basicAnalysis, measurementMode, job, report, n
             )
         )}
 
-        {tab === "sources" && (
+        {tab === "sources" && !measurementMode && (
           isTabLocked("STANDARD", job.tier)
             ? <LockedTabPlaceholder requiredTier="STANDARD" tabKey="sources" />
             : (
@@ -527,7 +533,7 @@ export function ReportDashboard({ basicAnalysis, measurementMode, job, report, n
             )
         )}
 
-        {tab === "weakpoints" && (
+        {tab === "weakpoints" && !measurementMode && (
           <div>
             <h2 className="text-lg font-bold mb-6" style={{ color: "var(--ink)" }}>
               Слабые места
@@ -537,7 +543,7 @@ export function ReportDashboard({ basicAnalysis, measurementMode, job, report, n
           </div>
         )}
 
-        {tab === "plan" && (
+        {tab === "plan" && !measurementMode && (
           isTabLocked("STANDARD", job.tier)
             ? <LockedTabPlaceholder requiredTier="STANDARD" tabKey="plan" />
             : (

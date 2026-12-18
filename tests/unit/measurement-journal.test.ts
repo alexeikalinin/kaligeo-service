@@ -3,6 +3,7 @@ const state = vi.hoisted(() => ({ row: null as Record<string, unknown> | null, a
 vi.mock("@/lib/prisma", () => {
   const store = {
     measurementObservation: {
+      findUnique: vi.fn(async()=>state.row),
       upsert: vi.fn(async ({create}) => state.row ?? (state.row={...create,status:"PENDING",response:null,sourceEvidence:null})),
       updateMany: vi.fn(async ({where,data}) => {
         if (!state.row || (where.leaseToken && state.row.leaseToken!==where.leaseToken)) return {count:0}
@@ -20,6 +21,7 @@ vi.mock("@/lib/prisma", () => {
 })
 import { obtainObservation, observationId } from "@/lib/analysis/measurement-journal"
 import { buildSourceEvidence } from "@/lib/analysis/source-evidence"
+import { parseSearchResponse } from "@/lib/ai-clients/openai-search"
 beforeEach(()=>{state.row=null;state.attempts=[];vi.clearAllMocks()})
 const answer = {response:"Answer",evidence:buildSourceEvidence("Answer",[])}
 it("keeps retries in one trial but distinct trials have distinct identities",()=>{
@@ -94,4 +96,51 @@ it("replays a search observation with the same frozen search contract without an
  expect(work).toHaveBeenCalledTimes(1)
  expect((state.row?.contract as {surfaces:{search:boolean;requestedLocale:string}[]}).surfaces[0]).toMatchObject({search:true,requestedLocale:"ru-BY"})
  expect(state.row?.runKey).toBe("search:plan")
+})
+it("roundtrips typed search billing evidence in persisted JSON and cache replay without calling the provider",async()=>{
+ const measured=parseSearchResponse({service_tier:"default",prompt_cache_retention:"24h",usage:{input_tokens:12781,output_tokens:350,total_tokens:13131,input_tokens_details:{cached_tokens:0,cache_write_tokens:4375,cache_write_tokens_details:{ttl_30m_tokens:4375,ttl_12h_tokens:0}},output_tokens_details:{reasoning_tokens:51}},status:"completed",model:"fixture",output:[{type:"message",role:"assistant",status:"completed",content:[{type:"output_text",text:"Brand",annotations:[]}]}]})
+ const raw={response:measured.response,evidence:{...buildSourceEvidence(measured.response,measured.citations,true),responseMetadata:measured.metadata,searchExecution:measured.searchExecution}}
+ const work=vi.fn().mockResolvedValue(raw)
+ await obtainObservation("j","OPENAI_SEARCH_BY_RU","q",work,0,"search:billing")
+ const persisted=JSON.parse(JSON.stringify(state.row!.sourceEvidence))
+ expect(persisted.searchExecution.billingEvidence).toEqual(measured.searchExecution?.billingEvidence)
+ expect(persisted.searchExecution.billingEvidence).toMatchObject({status:"reported",ordinaryInputTokens:8406,cachedInputTokens:0,cacheWriteTokensDetails:{ttl30mTokens:4375,ttl12hTokens:0},serviceTier:"default",promptCacheRetention:"24h"})
+ state.row!.sourceEvidence=persisted
+ const replay=await obtainObservation("j","OPENAI_SEARCH_BY_RU","q",work,0,"search:billing")
+ expect(replay.evidence.searchExecution?.billingEvidence).toEqual(measured.searchExecution?.billingEvidence)
+ expect(work).toHaveBeenCalledTimes(1)
+ expect(state.attempts).toHaveLength(1)
+})
+
+it("does not trust an unchanged hash when cached contract content or run identity changed",async()=>{
+ const work=vi.fn().mockResolvedValue(answer)
+ await obtainObservation("j","CHATGPT","q",work)
+ const contract=state.row!.contract as {surfaces:{model:string}[]}
+ contract.surfaces[0].model="different-model"
+ await expect(obtainObservation("j","CHATGPT","q",work)).rejects.toThrow("contract mismatch")
+ expect(work).toHaveBeenCalledTimes(1)
+})
+it("does not replay a completed cache record with missing timestamp or malformed evidence",async()=>{
+ const work=vi.fn().mockResolvedValue(answer)
+ await obtainObservation("j","CHATGPT","q",work)
+ state.row!.observedAt=null
+ await expect(obtainObservation("j","CHATGPT","q",work)).rejects.toThrow("evidence contract unavailable")
+ expect(work).toHaveBeenCalledTimes(1)
+})
+
+// The real PostgreSQL concurrency case also covers this fallback.
+it("handles a concurrent insert conflict through the existing contract and lease policy",async()=>{
+ const {prisma}=await import("@/lib/prisma"),{createMeasurementPassport}=await import("@/lib/analysis/measurement-passport")
+ state.row={id:observationId("job","CHATGPT","race"),jobId:"job",platform:"CHATGPT",query:"race",trial:0,runKey:"audit",contract:createMeasurementPassport(["CHATGPT"],["race"]),status:"RUNNING",leaseExpiresAt:new Date(Date.now()+60000),response:null,sourceEvidence:null}
+ vi.mocked(prisma.measurementObservation.upsert).mockRejectedValueOnce(Object.assign(new Error("insert race"),{code:"P2002"}))
+ const work=vi.fn()
+ await expect(obtainObservation("job","CHATGPT","race",work)).rejects.toThrow("in progress")
+ expect(work).not.toHaveBeenCalled()
+})
+it("does not hide an unrelated unique failure when no winner exists",async()=>{
+ const {prisma}=await import("@/lib/prisma"),error=Object.assign(new Error("other unique failure"),{code:"P2002"})
+ vi.mocked(prisma.measurementObservation.upsert).mockRejectedValueOnce(error)
+ const work=vi.fn()
+ await expect(obtainObservation("job","CHATGPT","race",work)).rejects.toBe(error)
+ expect(work).not.toHaveBeenCalled()
 })

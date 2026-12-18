@@ -9,12 +9,6 @@ interface Props {
   weakPoints: { title: string; description: string }[] | null
 }
 
-function scoreColor(score: number) {
-  if (score >= 60) return "#22c55e"
-  if (score >= 30) return "#f59e0b"
-  return "#ef4444"
-}
-
 export default function CommandHero({
   score,
   delta,
@@ -31,12 +25,12 @@ export default function CommandHero({
 
   const topWeak = weakPoints?.[0]
   const narrative = topWeak
-    ? `Главный пробел: ${topWeak.title.toLowerCase()}.`
+    ? `Сохранённая гипотеза для проверки: ${topWeak.title.toLowerCase()}.`
     : isGood
-      ? "Бренд хорошо виден AI-ассистентам. Продолжайте стратегию."
+      ? "Повышенный индекс в сохранённой выборке. Проверьте условия замера."
       : score >= 30
-        ? "Базовое присутствие есть, но есть серьёзные пробелы."
-        : "Бренд почти не упоминается в AI. Смотрите план роста."
+        ? "Промежуточный индекс в сохранённой выборке."
+        : "Низкий индекс в сохранённой выборке. Проверьте исходные ответы."
 
   return (
     <div

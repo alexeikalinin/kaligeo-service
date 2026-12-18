@@ -1,3 +1,4 @@
+import { canonicalReportMetrics } from "../lib/report/geo-payload"
 import { sameMeasurementScope } from "../lib/analysis/measurement-series"
 import { measurementOrigin } from "../lib/analysis/measurement-compatibility"
 import { schedules } from "@trigger.dev/sdk/v3"
@@ -52,6 +53,7 @@ export const monitorDigest = schedules.task({
         status: "COMPLETED",
         emailOptOut: false,
       },
+      include: { queryResults: { select: { id:true,platform:true,query:true,response:true } } },
       orderBy: { completedAt: "desc" },
     })
 
@@ -89,30 +91,29 @@ export const monitorDigest = schedules.task({
             status: "COMPLETED",
             completedAt: { lte: thirtyDaysAgo },
           },
-          include: { report: { select: { overallScore: true, visibilityScores: true } } },
+          include: { report: { select: { overallScore: true, visibilityScores: true } },queryResults:{select:{id:true,platform:true,query:true,response:true}} },
           orderBy: { completedAt: "desc" },
         })
 
-        const currentScore = latestReport.overallScore
-        const comparable = !!prevJob && sameMeasurementScope(latestJob, prevJob)
-          && measurementOrigin(latestJob.id, latestJob.analysisSnapshot) !== measurementOrigin(prevJob.id, prevJob.analysisSnapshot)
-        const prevScore = comparable ? prevJob?.report?.overallScore ?? null : null
-        const scoreDelta = prevScore !== null ? currentScore - prevScore : null
+        const current=canonicalReportMetrics({...latestJob,report:latestReport})
+        const previous=prevJob?canonicalReportMetrics(prevJob):null
+        const currentScore = current.projection?.overallScore??null
+        const comparable = currentScore!==null && !!previous?.projection && !!prevJob && !!prevJob.completedAt && sameMeasurementScope(latestJob, prevJob)
+          // A copied report's completion date is not a new observation time.
+          // With only two loaded audits, even distinct direct origin IDs can
+          // conceal a multi-hop copy of the same original measurement.
+          && latestJob.id !== prevJob.id
+          && measurementOrigin(latestJob.id, latestJob.analysisSnapshot) === latestJob.id
+          && measurementOrigin(prevJob.id, prevJob.analysisSnapshot) === prevJob.id
+        const prevScore = comparable ? previous!.projection!.overallScore : null
+        const scoreDelta = prevScore !== null && currentScore!==null ? currentScore - prevScore : null
 
-        // Анализ платформ
-        type PS = { score: number; mentionCount: number; totalQueries: number }
-        const currentScores = latestReport.visibilityScores as Record<string, PS>
-        const prevScores = (comparable ? prevJob?.report?.visibilityScores : null) as Record<string, PS> | null
-
-        const platforms = Object.entries(currentScores).map(([platform, s]) => {
-          const prev = prevScores?.[platform]?.score ?? null
+        // Only the canonical complete discovery panel can supply current scores or dynamics.
+        const platforms = current.projection?Object.entries(current.projection.visibilityScores).map(([platform, s]) => {
+          const prev = comparable ? previous!.projection!.visibilityScores[platform]?.score??null : null
           const delta = prev !== null ? s.score - prev : null
           return { platform, score: s.score, delta }
-        }).sort((a, b) => {
-          // Топ по динамике (лучшие и худшие)
-          if (a.delta !== null && b.delta !== null) return Math.abs(b.delta) - Math.abs(a.delta)
-          return b.score - a.score
-        })
+        }).sort((a,b)=>Math.abs(b.delta??0)-Math.abs(a.delta??0)):[]
 
         const bestPlatforms = platforms.filter((p) => (p.delta ?? 0) > 0).slice(0, 2)
         const warnPlatforms = platforms.filter((p) => (p.delta ?? 0) < -5 || p.score < 25).slice(0, 2)
@@ -122,12 +123,14 @@ export const monitorDigest = schedules.task({
         const dashboardUrl = `${appUrl}/my/dashboard`
         const unsub = `${appUrl}/api/audit/unsubscribe?jobId=${latestJob.id}`
 
-        await getResend().emails.send({
+        const delivery=await getResend().emails.send({
           from: fromEmail,
           to: email,
           subject: `${latestJob.companyName}: AI-видимость за ${monthName} — дайджест`,
           html: buildDigestEmail({
             measuredAt:(latestJob.completedAt??latestJob.createdAt).toISOString(),
+            previousMeasuredAt:comparable?prevJob!.completedAt!.toISOString():null,
+            measurementNotes:current.notes,
             companyName: latestJob.companyName,
             monthName,
             currentScore,
@@ -142,6 +145,7 @@ export const monitorDigest = schedules.task({
           }),
         })
 
+        if(delivery.error)throw Error("Digest delivery rejected")
         sent++
       } catch (err) {
         console.error(`[monitor-digest] Failed for ${email}:`, err)
@@ -154,13 +158,15 @@ export const monitorDigest = schedules.task({
 })
 
 function buildDigestEmail({
-  companyName, measuredAt, monthName, currentScore, prevScore, scoreDelta,
+  companyName, measuredAt, previousMeasuredAt, measurementNotes, monthName, currentScore, prevScore, scoreDelta,
   bestPlatforms, warnPlatforms, geoTip, reportUrl, dashboardUrl, unsub,
 }: {
   companyName: string
   measuredAt: string
+  previousMeasuredAt:string|null
+  measurementNotes:string[]
   monthName: string
-  currentScore: number
+  currentScore: number|null
   prevScore: number | null
   scoreDelta: number | null
   bestPlatforms: { platform: string; score: number; delta: number | null }[]
@@ -170,7 +176,7 @@ function buildDigestEmail({
   dashboardUrl: string
   unsub: string
 }) {
-  const scoreColor = currentScore >= 60 ? "#22c55e" : currentScore >= 30 ? "#f59e0b" : "#ef4444"
+  const scoreColor = currentScore===null?"#6b7280":currentScore >= 60 ? "#22c55e" : currentScore >= 30 ? "#f59e0b" : "#ef4444"
   const deltaColor = (scoreDelta ?? 0) > 0 ? "#16a34a" : (scoreDelta ?? 0) < 0 ? "#dc2626" : "#6b7280"
   const deltaStr = scoreDelta !== null
     ? (scoreDelta > 0 ? `↑ +${scoreDelta}` : scoreDelta < 0 ? `↓ ${scoreDelta}` : "→ 0")
@@ -202,16 +208,20 @@ function buildDigestEmail({
     <!-- Score block -->
     <div style="background:#f9fafb;border-radius:12px;padding:20px;margin:0 0 24px;text-align:center">
       <div style="display:inline-flex;align-items:baseline;gap:8px">
-        <span style="font-size:64px;font-weight:700;color:${scoreColor};line-height:1">${currentScore}</span>
-        <span style="font-size:20px;color:#9ca3af">/100</span>
+        <span style="font-size:64px;font-weight:700;color:${scoreColor};line-height:1">${currentScore??"N/A"}</span>
+        ${currentScore!==null?'<span style="font-size:20px;color:#9ca3af">%</span>':""}
       </div>
       ${scoreDelta !== null ? `
       <div style="margin-top:8px">
         <span style="font-size:18px;font-weight:600;color:${deltaColor}">${deltaStr}</span>
-        <span style="font-size:13px;color:#9ca3af;margin-left:6px">за 30 дней</span>
+        <span style="font-size:13px;color:#9ca3af;margin-left:6px">между сопоставимыми аудитами</span>
       </div>` : ""}
       ${prevScore !== null ? `<p style="margin:6px 0 0;font-size:12px;color:#9ca3af">Был: ${prevScore} → Стал: ${currentScore}</p>` : ""}
     </div>
+
+    ${previousMeasuredAt?`<p style="font-size:12px;color:#6b7280">Предыдущий аудит: ${new Date(previousMeasuredAt).toLocaleDateString("ru-RU",{timeZone:"Europe/Minsk"})}.</p>`:""}
+    <p style="font-size:13px;color:#6b7280">Показатель — частота упоминаний в полной discovery-панели. Это не доля цитирований. N/A означает, что актуальный показатель не установлен.</p>
+    ${measurementNotes.map(note=>`<p style="font-size:11px;color:#6b7280">${note.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}</p>`).join("")}
 
     <!-- Best platforms -->
     ${bestPlatforms.length > 0 ? `

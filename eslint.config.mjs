@@ -12,6 +12,7 @@ const eslintConfig = defineConfig([
     ".trigger/**",
     "coverage/**",
     ".vercel/**",
+    ".geo-pilot-local/**",
     "out/**",
     "build/**",
     "next-env.d.ts",

@@ -1,99 +1,66 @@
 "use client"
-
 import { useState } from "react"
 import { useRouter } from "next/navigation"
-
-interface Props {
+import { tariffMinor } from "@/lib/billing/prices"
+import { money } from "@/lib/billing/owner-finance"
+export function ConfirmPaymentButton({
+  jobId,
+  currentTier,
+  market,
+  quotedMinor,
+}: {
   jobId: string
   currentTier: string
-}
-
-export function ConfirmPaymentButton({ jobId, currentTier }: Props) {
+  market: string
+  quotedMinor: number | null
+}) {
   const router = useRouter()
-  const [open, setOpen] = useState(false)
-  const [tier, setTier] = useState(currentTier)
-  const [notes, setNotes] = useState("")
-  const [loading, setLoading] = useState(false)
-  const [done, setDone] = useState(false)
-
-  async function confirm() {
-    setLoading(true)
-    try {
-      const res = await fetch(`/api/admin/jobs/${jobId}/confirm`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ tier, adminNotes: notes }),
-      })
-      if (res.ok) {
-        setDone(true)
-        setOpen(false)
-        router.refresh()
-      }
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  if (done) {
-    return <span className="text-xs text-emerald-700">✓ Запущен</span>
-  }
-
+  const [busy, setBusy] = useState(false),
+    [error, setError] = useState("")
+  const amount = quotedMinor ?? tariffMinor(currentTier, market)
+  if (currentTier.startsWith("MONITOR_")) return <span>Подписку подтверждает банк</span>
+  if (!amount) return <span>Проверьте тариф</span>
   return (
-    <>
-      <button
-        onClick={() => setOpen(true)}
-        className="text-xs px-3 py-1 rounded bg-[#C8F24A] text-black font-semibold hover:bg-[#C8F24A] transition-colors"
+    <details>
+      <summary className="cursor-pointer underline">Подтвердить {money(amount, market)}</summary>
+      <form
+        className="space-y-2 py-2"
+        onSubmit={async (e) => {
+          e.preventDefault()
+          const minor = Math.round(Number(new FormData(e.currentTarget).get("paid")) * 100)
+          if (minor !== amount) return setError("Сумма отличается от заказа")
+          setBusy(true)
+          setError("")
+          try {
+            const res = await fetch(`/api/admin/jobs/${jobId}/confirm`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ minor }),
+            })
+            if (!res.ok) throw Error((await res.json()).error || "Проверьте статус оплаты")
+            router.refresh()
+          } catch (err) {
+            setError(err instanceof Error ? err.message : "Проверьте статус заказа")
+            setBusy(false)
+          }
+        }}
       >
-        Подтвердить оплату
-      </button>
-
-      {open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70">
-          <div className="bg-white border border-[#E5E5E1] rounded-xl p-6 w-96 shadow-2xl">
-            <h3 className="text-base font-bold mb-4">Подтверждение оплаты</h3>
-
-            <div className="mb-4">
-              <label className="text-xs text-[#6A6D75] block mb-1">Тариф</label>
-              <select
-                value={tier}
-                onChange={(e) => setTier(e.target.value)}
-                className="w-full bg-[#F2F1EB] border border-[#E5E5E1] rounded px-3 py-2 text-sm text-[#0F1115]"
-              >
-                <option value="BASIC">Basic — $50</option>
-                <option value="STANDARD">Standard — $150</option>
-                <option value="ADVANCED">Advanced — $300</option>
-              </select>
-            </div>
-
-            <div className="mb-5">
-              <label className="text-xs text-[#6A6D75] block mb-1">Заметки (необязательно)</label>
-              <input
-                type="text"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-                placeholder="Оплата через Stripe #xxxx"
-                className="w-full bg-[#F2F1EB] border border-[#E5E5E1] rounded px-3 py-2 text-sm text-[#0F1115] placeholder-[#6A6D75]"
-              />
-            </div>
-
-            <div className="flex gap-3">
-              <button
-                onClick={confirm}
-                disabled={loading}
-                className="flex-1 py-2 rounded bg-[#C8F24A] text-[#0F1115] text-sm font-semibold hover:bg-[#B9E437] transition-colors disabled:opacity-50"
-              >
-                {loading ? "Запускаем..." : "✓ Оплачено — Запустить аудит"}
-              </button>
-              <button
-                onClick={() => setOpen(false)}
-                className="px-4 py-2 rounded bg-[#F2F1EB] text-[#0F1115] text-sm hover:bg-[#F2F1EB] transition-colors"
-              >
-                Отмена
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-    </>
+        <label>
+          Поступило по выписке, {market === "by" ? "BYN" : "RUB"}{" "}
+          <input
+            className="w-24 rounded border p-2"
+            type="number"
+            step="0.01"
+            min="0.01"
+            required
+            name="paid"
+          />
+        </label>
+        <button disabled={busy} className="rounded-lg bg-[#C8F24A] font-semibold p-2 disabled:opacity-50">
+          {busy ? "Запуск…" : "Подтвердить и запустить"}
+        </button>
+        {error && <p role="alert">{error}</p>}
+      </form>
+    </details>
   )
 }

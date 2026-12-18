@@ -26,3 +26,23 @@ it("ignores independent trials until their aggregation policy is implemented",()
  const m=calculateCitationMetrics(panel,[{...row("q1",[]),trial:1},row("q2",[])],"https://brand.test").platforms[0]
  expect(m.unknown).toBe(1);expect(m.ownedCitationRate).toBeNull()
 })
+it("does not let a normal status override explicit refusal, filtering or truncation",()=>{
+ for(const contradiction of [{refusal:true},{filterReason:"safety"},{truncated:true}]){
+  const first=row("q1",["https://brand.test"])
+  Object.assign(first.sourceEvidence.responseMetadata,contradiction)
+  expect(first.sourceEvidence.responseMetadata.completionStatus).toBe("normal")
+  const metric=calculateCitationMetrics(panel,[first,row("q2",[])],"https://brand.test").platforms[0]
+  expect(metric).toMatchObject({eligible:1,excluded:1,unknown:0,ownedAnswers:0,ownedCitationRate:null,citationShare:null})
+ }
+})
+it("keeps missing or unknown completion evidence unavailable instead of treating it as a complete uncited answer",()=>{
+ for(const completion of [undefined,"unknown","unrecognized-terminal-status"]){
+  const first=row("q1",["https://brand.test"])
+  Object.assign(first.sourceEvidence.responseMetadata,{completionStatus:completion,truncated:false})
+  const metric=calculateCitationMetrics(panel,[first,row("q2",[])],"https://brand.test").platforms[0]
+  expect(metric).toMatchObject({eligible:1,unknown:1,excluded:0,ownedAnswers:0,ownedCitationRate:null})
+ }
+ const first=row("q1",[])
+ Object.assign(first.sourceEvidence.responseMetadata,{truncated:null})
+ expect(calculateCitationMetrics(panel,[first,row("q2",[])],"https://brand.test").platforms[0]).toMatchObject({eligible:1,unknown:1,excluded:0})
+})

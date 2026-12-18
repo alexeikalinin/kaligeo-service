@@ -12,6 +12,7 @@ export function validateBudget(value:unknown):number|null{
 }
 /** Reservation is an estimate, not an invoice or a provider-side spending cap. */
 export async function meteredAiCall<T>(provider:string,model:string,reserveUsd:number,work:()=>Promise<T>):Promise<T>{
+ if(!Number.isFinite(reserveUsd)||reserveUsd<=0||reserveUsd>1000)throw Error("Invalid positive cost reservation")
  const scope=currentInternalUsage();if(!scope)return work()
  const id=randomUUID(),at=new Date().toISOString(),usage:MeterUsage={}
  const entry={id,at,...scope,provider,model,state:"reserved",reservedUsd:reserveUsd,estimatedUsd:null,priceVersion:"2026-10-28"}
@@ -21,8 +22,11 @@ export async function meteredAiCall<T>(provider:string,model:string,reserveUsd:n
  try{const result=await meter.run(usage,work);state="completed";return result}
  finally{
   const priceModel=model==="CHATGPT"?"gpt-4o":model==="GEMINI"?"gemini-2.5-flash":model
-  const estimatedUsd=usage.estimatedUsd??internalCost(priceModel,usage.inputTokens,usage.outputTokens,usage.cachedInputTokens)
-  const finished={...entry,...usage,estimatedUsd,state,completedAt:new Date().toISOString()}
+  // Explicit null means unknown (for example unpriced tool/cache usage), not permission to
+  // substitute a token-only estimate. Invalid estimates must not release the reservation.
+  const candidate=usage.estimatedUsd===undefined?internalCost(priceModel,usage.inputTokens,usage.outputTokens,usage.cachedInputTokens):usage.estimatedUsd
+  const estimatedUsd=typeof candidate==="number"&&Number.isFinite(candidate)&&candidate>=0?candidate:null
+  const finished={...entry,...usage,estimatedUsd,estimateStatus:estimatedUsd===null?"unknown":"estimated",state,completedAt:new Date().toISOString()}
   // Never repeat a successful paid request because accounting persistence failed.
   try{await prisma.$executeRaw`UPDATE "AuditJob" SET "aiUsage"=COALESCE("aiUsage",'{}'::jsonb)||jsonb_build_object(${id}::text,${JSON.stringify(finished)}::jsonb) WHERE id=${scope.jobId}`}
   catch{console.error("[ai-meter] settlement failed",JSON.stringify(finished))}

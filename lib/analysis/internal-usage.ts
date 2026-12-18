@@ -12,7 +12,7 @@ export function withInternalUsage<T>(jobId: string, stage: string, work: () => P
 
 /** Standard text rates, USD per 1M tokens, checked 2026-10-27. */
 export function internalCost(model: string, input: number | undefined, output: number | undefined, cached = 0): number | null {
-  if (input === undefined || output === undefined) return null
+  if (input === undefined || output === undefined || ![input,output,cached].every(value=>Number.isSafeInteger(value)&&value>=0) || cached>input) return null
   const prices = model === "gemini-3.1-flash-lite" ? [0.25, 1.5, 0.025]
     : model === "gemini-3.5-flash-lite" ? [0.3, 2.5, 0.03]
     : model === "gemini-2.5-flash-lite" ? [0.1, 0.4, 0.01]
@@ -43,7 +43,7 @@ export const internalUsageMiddleware: LanguageModelMiddleware = {
       priceVersion: "2026-10-27", durationMs: Date.now() - started,
     }
     console.log("[internal-ai-usage]", JSON.stringify(entry))
-    if (scope) {
+    if (scope && scope.stage!=="report-chat") {
       // Logging must not turn a successful paid generation into a retry.
       try {
         await prisma.$executeRaw`

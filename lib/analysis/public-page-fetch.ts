@@ -27,25 +27,38 @@ export async function fetchPublicPage(raw:string,maxBytes=1_000_000,scope?:{allo
   if(hostname==="localhost"||hostname.endsWith(".localhost")||hostname.endsWith(".local"))throw new Error("Unsafe host")
   const remaining=deadline-Date.now()
   if(remaining<=0)throw new Error("Fetch timeout")
-  const addresses=await Promise.race([lookup(hostname,{all:true}),new Promise<never>((_,reject)=>{const t=setTimeout(()=>reject(new Error("DNS timeout")),remaining);t.unref()})])
+  let dnsTimer:ReturnType<typeof setTimeout>|undefined
+  let addresses:{address:string;family:number}[]
+  try{addresses=await Promise.race([lookup(hostname,{all:true}),new Promise<never>((_,reject)=>{dnsTimer=setTimeout(()=>reject(new Error("DNS timeout")),remaining)})])}
+  finally{clearTimeout(dnsTimer)}
   if(!addresses.length||addresses.some(a=>!isPublicAddress(a.address)))throw new Error("Unsafe address")
   const address=addresses[0]
   const page=await new Promise<PublicPage>((resolve,reject)=>{
+   let settled=false
+   const fail=(error:Error)=>{if(!settled){settled=true;clearTimeout(timer);reject(error)}}
+   const complete=(page:PublicPage)=>{if(!settled){settled=true;clearTimeout(timer);resolve(page)}}
    const req=(current.protocol==="https:"?httpsRequest:httpRequest)(current,{
     method:"GET",agent:false,family:address.family,
     lookup:(_host,options,callback)=>options.all?callback(null,[address]):callback(null,address.address,address.family),
     headers:{"User-Agent":"KaliGEO-TechnicalAudit/1.0","Accept":"text/html,text/plain,application/xml;q=0.9","Accept-Encoding":"identity"},
    },res=>{
+    res.on("error",fail)
     const headers:Record<string,string>={}
     for(const [key,value] of Object.entries(res.headers))if(value!==undefined)headers[key]=Array.isArray(value)?value.join(", "):value
-    if(res.statusCode&&res.statusCode>=300&&res.statusCode<400){res.resume();resolve({url:current.href,status:res.statusCode,headers,body:"",redirects:[]});return}
+    if(res.statusCode&&res.statusCode>=300&&res.statusCode<400){
+     // Only redirect headers are needed. Draining an arbitrary redirect body after
+     // clearing the deadline could leave an unlimited stream/socket alive.
+     complete({url:current.href,status:res.statusCode,headers,body:"",redirects:[]})
+     res.destroy();req.destroy();return
+    }
     let size=0;const chunks:Buffer[]=[]
-    res.on("data",(chunk:Buffer)=>{size+=chunk.length;if(size>maxBytes){res.destroy();req.destroy(new Error("Page too large"))}else chunks.push(chunk)})
-    res.on("error",reject)
-    res.on("end",()=>resolve({url:current.href,status:res.statusCode??0,headers,body:Buffer.concat(chunks).toString("utf8"),redirects:[]}))
+    res.on("data",(chunk:Buffer)=>{size+=chunk.length;if(size>maxBytes){fail(new Error("Page too large"));res.destroy();req.destroy()}else chunks.push(chunk)})
+    res.on("aborted",()=>fail(new Error("Response aborted before complete body")))
+    res.on("close",()=>{if(!res.readableEnded)fail(new Error("Response closed before complete body"))})
+    res.on("end",()=>complete({url:current.href,status:res.statusCode??0,headers,body:Buffer.concat(chunks).toString("utf8"),redirects:[]}))
    })
-   const timer=setTimeout(()=>req.destroy(new Error("Fetch timeout")),Math.max(1,deadline-Date.now()))
-   req.on("close",()=>clearTimeout(timer));req.on("error",reject);req.end()
+   const timer=setTimeout(()=>{fail(new Error("Fetch timeout"));req.destroy()},Math.max(1,deadline-Date.now()))
+   req.on("close",()=>fail(new Error("Request closed before complete response")));req.on("error",fail);req.end()
   })
   if(page.status>=300&&page.status<400){
    if(!page.headers.location)throw new Error("Redirect without location")

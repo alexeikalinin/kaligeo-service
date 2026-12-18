@@ -1,8 +1,11 @@
+import {measuredDeck} from "./measured-deck"
+import { HISTORICAL_REPORT_TITLE, HISTORICAL_REPORT_DESCRIPTION } from "./report-state"
 import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
 import type {BasicAnalysis} from "./basic-analysis"
 import {generateBasicPptx} from "./basic-pptx"
 import {getMarketConfig,type Market} from "../market"
 import pptxgen from "pptxgenjs"
+import {MEASUREMENT_NOTE_LAYOUT,paginateMeasurementNotes} from "./measurement-note-pages"
 
 // KaliGEO brandbook colours
 const C = {
@@ -45,6 +48,9 @@ type CompetitorEntry = {
 }
 
 export interface PptxReportData {
+  brief?:import("./decision-brief").DecisionBrief
+  semanticUnavailable?:boolean
+  historical?:boolean
   measurementNotes?:string[]
   basicAnalysis?:BasicAnalysis
   market: Market
@@ -80,8 +86,9 @@ const SERIF = "Georgia"
 const SANS = "Calibri"
 
 export async function generatePptx(data: PptxReportData): Promise<Buffer> {
+  if(data.brief?.metric)return measuredDeck(data,data.brief)
   const serviceDomain=new URL(getMarketConfig(data.market).landingUrl).hostname
-  if(data.basicAnalysis)return generateBasicPptx(data.basicAnalysis,data.websiteUrl,data.completedAt,serviceDomain)
+  if(data.basicAnalysis)return generateBasicPptx(data.basicAnalysis,data.websiteUrl,data.completedAt,serviceDomain,data.brief)
   const prs = new pptxgen()
 
   prs.layout = "LAYOUT_WIDE" // 13.33" x 7.5"
@@ -129,7 +136,7 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
   }
 
   function footer(slide: pptxgen.Slide) {
-    slide.addText(`KaliGEO · ${serviceDomain} · ${dateStr}`, {
+    slide.addText(`KaliGEO · ${serviceDomain} · ${dateStr}${data.historical?" · АРХИВ":""}`, {
       x: 0.5, y: 7.1, w: 12.33, h: 0.25,
       fontFace: MONO, fontSize: 7, color: C.ink3, align: "center",
     })
@@ -147,7 +154,8 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
     line: { color: C.lime, width: 0 },
   })
 
-  eyebrow(s1, "— KALIGEO · AI SEARCH VISIBILITY AUDIT", 0.4, 0.5)
+  eyebrow(s1, data.historical?HISTORICAL_REPORT_TITLE:"— KALIGEO · AI SEARCH VISIBILITY AUDIT", 0.4, 0.5)
+  if(data.historical)s1.addText(HISTORICAL_REPORT_DESCRIPTION,{x:.4,y:2.9,w:7.4,h:1,fontFace:SANS,fontSize:11,color:C.ink3})
 
   heading(s1, data.companyName, 0.4, 1.1, 7, 36)
 
@@ -175,12 +183,12 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
     color: scoreColor(data.overallScore), align: "center",
   })
 
-  s1.addText("/100", {
+  s1.addText(data.brief?"% ответов":"/100", {
     x: 9, y: 2.8, w: 3.8, h: 0.4,
     fontFace: MONO, fontSize: 14, color: C.ink3, align: "center",
   })
 
-  s1.addText(scoreLabel(data.overallScore).toUpperCase(), {
+  s1.addText(data.brief?"БЕЗ ПОДСКАЗКИ БРЕНДА":data.historical?"СОХРАНЁННЫЙ АРХИВНЫЙ ИНДЕКС":scoreLabel(data.overallScore).toUpperCase(), {
     x: 9, y: 3.25, w: 3.8, h: 0.4,
     fontFace: MONO, fontSize: 9, color: scoreColor(data.overallScore),
     align: "center", charSpacing: 1.5,
@@ -190,7 +198,7 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
   const stats = [
     { label: "Платформ", value: String(platforms.length) },
     { label: "Упоминаний", value: `${totalMentions}/${totalQueries}` },
-    { label: "Слабых мест", value: String(data.weakPoints.length) },
+    data.brief ? {label:"Тариф",value:data.brief.label.split(" · ")[0]} : { label: "Слабых мест", value: data.semanticUnavailable?"N/A":String(data.weakPoints.length) },
   ]
   stats.forEach((stat, i) => {
     const x = 0.4 + i * 3.1
@@ -254,6 +262,23 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
 
   // ── Slide 3: Weak Points ──────────────────────────────────────────────────
 
+  if(data.brief){
+    for(const section of data.brief.sections){
+      const parts=paginateMeasurementNotes(section.lines,{columns:85,linesPerPage:15})
+      parts.pages.forEach((part,i)=>{
+        const page=prs.addSlide()
+        addBg(page)
+        eyebrow(page,data.brief!.label,.5,.3)
+        heading(page,section.title+(parts.pages.length>1?` · ${i+1}/${parts.pages.length}`:""),.5,.65)
+        divider(page,1.5)
+        part.lines.forEach((line,n)=>{
+          if(line.text)page.addText(line.text,{x:.55,y:1.75+n*.33,w:12.15,h:.32,fontFace:"Courier New",fontSize:15,color:C.ink,margin:0,wrap:false})
+        })
+        page.addNotes(part.sourceText)
+        footer(page)
+      })
+    }
+  }else{
   const s3 = prs.addSlide()
   addBg(s3)
 
@@ -262,6 +287,7 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
   divider(s3, 1.5)
 
   const topWeak = data.weakPoints.slice(0, 5)
+  if(!topWeak.length)s3.addText("N/A — проверенные семантические выводы о слабых местах отсутствуют.",{x:.5,y:2,w:12.33,h:.8,fontFace:SANS,fontSize:14,color:C.ink3})
   topWeak.forEach((wp, i) => {
     const y = 1.65 + i * 1.05
     const sevColor = wp.severity === "high" ? C.danger : wp.severity === "medium" ? C.warn : C.ink3
@@ -333,7 +359,7 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
       }
     )
   } else {
-    s4.addText("Конкуренты не обнаружены в AI-ответах.", {
+    s4.addText(data.semanticUnavailable?"N/A — проверенная конкурентная матрица отсутствует.":"Конкуренты не обнаружены в сохранённой матрице этого отчёта.", {
       x: 0.5, y: 2.5, w: 12.33, h: 0.5,
       fontFace: SANS, fontSize: 14, color: C.ink3, align: "center",
     })
@@ -366,6 +392,8 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
   const colW = 3.9
   const startY = data.actionPlan.strategy ? 2.25 : 1.7
 
+  const hasActionPlan=cols.some(col=>col.items.length>0)
+  if(!hasActionPlan)s5.addText("N/A — общий план роста не подтверждён. Адресные действия при наличии доказательств приведены в пояснениях.",{x:.5,y:2.4,w:12.33,h:1,fontFace:SANS,fontSize:14,color:C.ink3})
   cols.forEach((col) => {
     // Column header
     s5.addShape(prs.ShapeType.rect, {
@@ -417,7 +445,11 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
     fontFace: SERIF, fontSize: 36, color: C.ink, align: "center",
   })
 
-  const steps = [
+  const steps = data.semanticUnavailable?[
+    "Проверьте исходные ответы и ограничения в паспорте измерения",
+    "Рассмотрите адресные рекомендации с подтверждающими доказательствами, если они доступны",
+    "Сравнивайте повторные замеры только при совместимых панелях и режимах",
+  ]:[
     "Внедрите рекомендации Action Plan — начните с 30-дневного блока",
     "Запустите повторный аудит через месяц — отслеживайте динамику",
     "Подключите мониторинг-тариф для автоматических алёртов при падении",
@@ -441,13 +473,20 @@ export async function generatePptx(data: PptxReportData): Promise<Buffer> {
 
   footer(s6)
 
+  }
   // ── Export ────────────────────────────────────────────────────────────────
 
-  for (let i=0;i<(data.measurementNotes?.length??0);i+=5) {
+  const notePages=paginateMeasurementNotes(data.measurementNotes??[])
+  for (const [index,content] of notePages.pages.entries()) {
     const page=prs.addSlide()
     page.background={color:C.bone}
-    page.addText("Паспорт измерения",{x:.6,y:.5,w:12,h:.5,fontSize:24,color:C.ink})
-    page.addText(data.measurementNotes!.slice(i,i+5).join("\n\n"),{x:.6,y:1.3,w:12,h:5.5,fontSize:14,color:C.ink,breakLine:false,fit:"shrink"})
+    page.addText(`Паспорт измерения · ${index+1}/${notePages.pages.length}`,{x:.6,y:.5,w:12,h:.5,fontSize:24,color:C.ink})
+    content.lines.forEach((line,lineIndex)=>{
+      if(line.text)page.addText(line.text,{x:.6,y:1.3+lineIndex*MEASUREMENT_NOTE_LAYOUT.lineHeight,w:12,h:MEASUREMENT_NOTE_LAYOUT.lineHeight,fontFace:MEASUREMENT_NOTE_LAYOUT.fontFace,fontSize:MEASUREMENT_NOTE_LAYOUT.fontSize,color:C.ink,margin:0,breakLine:false,valign:"top",wrap:false,fit:"none"})
+    })
+    // Keep an exact, copyable source (including whole URLs) alongside visual soft wraps.
+    if(index===0)page.addNotes(notePages.sourceText)
+    footer(page)
   }
   const buffer = await prs.write({ outputType: "nodebuffer" }) as Buffer
   return buffer

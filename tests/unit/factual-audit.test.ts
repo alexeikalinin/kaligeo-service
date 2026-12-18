@@ -85,3 +85,38 @@ it("requires current exact answer provenance before publishing reviewed accuracy
  expect(factualMetricsForSnapshot(snapshot,[{...factAnswer,links:[]}])).toBeNull()
  expect(factsNotes(snapshot).join(" ")).toContain("не переданы")
 })
+
+it("invalidates factual accuracy and source support after captured evidence or exact source bindings change",()=>{
+ let audit=registeredClaim();const claimId=audit.claims[0].id
+ audit=applyFactOperation(audit,{operation:"review-claim",revision:audit.revision,claimId,verdict:"correct",...reviewInput},factContext)
+ audit=applyFactOperation(audit,{operation:"review-source-support",revision:audit.revision,claimId,sourceId:audit.sources[0].id,sourceQuote:"Адрес: Минск.",verdict:"supported",...reviewInput},factContext)
+ const snapshot=(factualAudit:typeof audit)=>({factualAudit,businessMap:factMap,businessMapReview:{state:"approved",hash:mapHash(factMap)}})
+ expect(factualMetricsForSnapshot(snapshot(audit),[factAnswer])).toMatchObject({factualAccuracy:100,sourceSupport:{supportRate:100}})
+ const mutations=[
+  (a:typeof audit)=>{a.sources[0].text+=" Changed after review"},
+  (a:typeof audit)=>{a.sources[0].text="Different source";a.sources[0].textHash=responseHash(a.sources[0].text)},
+  (a:typeof audit)=>{a.sources[0].url="https://brand.test/unrelated";a.sources[0].finalUrl="https://brand.test/unrelated"},
+  (a:typeof audit)=>{a.facts[0].sourceQuote="Invented quotation"},
+  (a:typeof audit)=>{a.sourceReviews[0].sourceQuote="Invented support quotation"},
+  (a:typeof audit)=>{a.sourceReviews[0].linkOrigin="provider_citation"},
+  (a:typeof audit)=>{a.sourceReviews[0].linkUrl="https://brand.test/unrelated"},
+  (a:typeof audit)=>{a.sources.push(structuredClone(a.sources[0]))},
+  (a:typeof audit)=>{a.facts.push(structuredClone(a.facts[0]))},
+ ]
+ for(const mutate of mutations){
+  const changed=structuredClone(audit);mutate(changed)
+  expect(factualMetricsForSnapshot(snapshot(changed),[factAnswer])).toBeNull()
+  expect(factsNotes(snapshot(changed),[factAnswer]).join(" ")).toContain("N/A")
+  expect(()=>applyFactOperation(changed,{operation:"review-claim",revision:changed.revision,claimId,verdict:"correct",...reviewInput},factContext)).toThrow()
+ }
+ // Public checks are pure: the original evidence and manual review history survive.
+ expect(audit.reviews).toHaveLength(1);expect(audit.sourceReviews).toHaveLength(1)
+ expect(factualMetricsForSnapshot(snapshot(audit),[factAnswer])?.factualAccuracy).toBe(100)
+})
+it("rejects claim end offsets beyond the saved answer instead of accepting JavaScript slice clamping",()=>{
+ const audit=approvedRegistry()
+ expect(()=>applyFactOperation(audit,{operation:"register-claim",revision:audit.revision,factId:"address",factVersion:1,answerKind:"query-result",answerId:factAnswer.id,start:0,end:factAnswer.response.length+100,quote:factAnswer.response},factContext)).toThrow("span")
+ const stale=registeredClaim();stale.claims[0].end=stale.claims[0].end+100
+ const snapshot={factualAudit:stale,businessMap:factMap,businessMapReview:{state:"approved",hash:mapHash(factMap)}}
+ expect(factualMetricsForSnapshot(snapshot,[factAnswer])).toBeNull()
+})

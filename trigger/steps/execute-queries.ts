@@ -1,3 +1,4 @@
+import { persistMeasuredAnswer } from "../../lib/analysis/answer-provenance"
 import { measureResponse } from "../../lib/analysis/measure-response"
 import { journalEnabled } from "../../lib/analysis/measurement-journal"
 import type { Platform, Prisma } from "@prisma/client"
@@ -5,7 +6,9 @@ import { answerId } from "../../lib/analysis/audit-integrity"
 import { AI_CLIENTS } from "../../lib/ai-clients"
 import { extractMentions } from "../../lib/analysis/extract-mentions"
 import { classifyMentionContext } from "../../lib/analysis/mention-extraction"
-import { prisma } from "../../lib/prisma"
+import { classifyProbeError,type FailureReason } from "../../lib/ai-clients/provider-error"
+
+export interface QueryExecutionFailure {query:string;error:string;reason:FailureReason|"unconfigured";httpStatus?:number;skipped?:boolean}
 
 export interface QueryExecutionResult {
   platform: string
@@ -26,7 +29,7 @@ export async function executeQueriesOnPlatform(
   websiteUrl: string,
   competitors: string[],
   execution: { trial?: number; project?: boolean } = {}
-): Promise<{ results: QueryExecutionResult[]; failures: { query: string; error: string }[] }> {
+): Promise<{ results: QueryExecutionResult[]; failures: QueryExecutionFailure[] }> {
   const trial = execution.trial ?? 0
   if (!Number.isInteger(trial) || trial < 0) throw new Error("Invalid trial")
   if (trial > 0 && (!journalEnabled() || execution.project !== false)) throw new Error("Repeated trials require journal and a separate projection")
@@ -35,7 +38,8 @@ export async function executeQueriesOnPlatform(
 
 
   const results: QueryExecutionResult[] = []
-  const failures: { query: string; error: string }[] = []
+  const failures: QueryExecutionFailure[] = []
+  if(aiClient.isConfigured&&!aiClient.isConfigured())return {results,failures:queries.map(query=>({query,error:"Не настроено подключение к платформе.",reason:"unconfigured",skipped:true}))}
 
   let consecutiveFailures = 0
   for (const [queryIndex, query] of queries.entries()) {
@@ -65,10 +69,7 @@ export async function executeQueriesOnPlatform(
       }
 
       // Persist immediately so we don't lose data on crashes
-      if (execution.project !== false) await prisma.queryResult.upsert({
-        where: { id: answerId(jobId, platform, query) },
-        update: {},
-        create: {
+      if (execution.project !== false) await persistMeasuredAnswer({
           id: answerId(jobId, platform, query),
           jobId,
           platform: platform as Platform,
@@ -82,8 +83,7 @@ export async function executeQueriesOnPlatform(
           positionScore: mentions.positionScore,
           sourceCategories: mentions.sourceCategories as Prisma.InputJsonValue,
           mentionContext: mentionContext ?? undefined,
-        },
-      })
+      },answer.measurement)
 
       results.push(result)
       consecutiveFailures = 0
@@ -91,12 +91,13 @@ export async function executeQueriesOnPlatform(
       // Small delay to avoid rate limits
       await sleep(300)
     } catch (error) {
-      failures.push({ query, error: error instanceof Error ? `${error.name}: ${error.message}` : "Provider request failed" })
-      console.error(`Error querying ${platform} for "${query}":`, error)
+      const failure=classifyProbeError(error)
+      failures.push({ query, error:failure.message,reason:failure.reason,...(failure.httpStatus?{httpStatus:failure.httpStatus}:{}) })
+      console.error(`[platform-query] ${platform}: ${failure.reason}`)
       consecutiveFailures++
       // A broken connection or key should not cost one failed call per question.
-      if (consecutiveFailures >= 3) {
-        failures.push(...queries.slice(queryIndex + 1).map(query => ({ query, error: "Skipped after repeated provider failures" })))
+      if (["payment","quota","authentication","access"].includes(failure.reason)||consecutiveFailures >= 3) {
+        failures.push(...queries.slice(queryIndex + 1).map(query => ({ query,error:"Пропущен после отказа платформы; остальные платформы проверяются отдельно.",reason:failure.reason,...(failure.httpStatus?{httpStatus:failure.httpStatus}:{}),skipped:true })))
         break
       }
     }

@@ -121,6 +121,23 @@ export async function POST(req: NextRequest) {
       ).catch(console.error)
     }
 
+    // Trigger background freemium scan → sends results email in ~15 min
+    if (website) {
+      try {
+        const url = new URL(website)
+        await tasks.trigger<typeof contactScan>("contact-scan", {
+          websiteUrl: url.toString(),
+          email,
+          name,
+          niche,
+          market,
+        })
+      } catch (e) {
+        console.error("[contact] contact-scan trigger failed:", e)
+        return NextResponse.json({success:true,scanQueued:false}, {status:202,headers})
+      }
+    }
+
     // 3. Подтверждение клиенту
     const { error: clientErr } = await resend.emails.send({
       from: emailSenderHeader(marketConfig.fromEmail),
@@ -131,15 +148,15 @@ export async function POST(req: NextRequest) {
           <div style="text-align:center;padding:24px 0 16px">
             <span style="font-family:monospace;font-weight:700;font-size:13px;letter-spacing:0.1em;text-transform:uppercase">KaliGEO</span>
           </div>
-          <h2 style="color:#0f1115;margin:0 0 12px">Заявка принята — скан запущен!</h2>
+          <h2 style="color:#0f1115;margin:0 0 12px">Заявка принята</h2>
           <p style="color:#374151;line-height:1.7">Здравствуйте${name ? `, <b>${name}</b>` : ""}!</p>
           <p style="color:#374151;line-height:1.7">
-            Мы уже запустили бесплатное AI-сканирование${website ? ` сайта <b>${website}</b>` : ""} —
-            проверяем как ChatGPT, Gemini, Perplexity и другие AI-системы упоминают ваш бизнес.
+            Мы приняли заявку на бесплатное AI-сканирование${website ? ` сайта <b>${website}</b>` : ""} —
+            проверяем упоминания бизнеса на панели доступных API-режимов; ответы пользовательских приложений могут отличаться.
           </p>
           <div style="background:#f9fafb;border-radius:12px;padding:20px;margin:24px 0;text-align:center">
-            <p style="margin:0 0 6px;font-size:13px;color:#6b7280">Результаты будут готовы через</p>
-            <p style="margin:0;font-size:28px;font-weight:700;color:#0f1115">3–5 минут</p>
+            <p style="margin:0 0 6px;font-size:13px;color:#6b7280">Куда придут результаты</p>
+            <p style="margin:0;font-size:28px;font-weight:700;color:#0f1115">На вашу почту</p>
             <p style="margin:8px 0 0;font-size:13px;color:#6b7280">Мы пришлём отдельное письмо с вашим AI-индексом и разбивкой по платформам</p>
           </div>
           <p style="color:#374151;line-height:1.7">Пока ждёте — посмотрите как выглядит полный отчёт:</p>
@@ -157,22 +174,6 @@ export async function POST(req: NextRequest) {
       `,
     })
     if (clientErr) console.error("[contact] client email error:", clientErr.message)
-
-    // Trigger background freemium scan → sends results email in ~15 min
-    if (website) {
-      try {
-        const url = new URL(website)
-        await tasks.trigger<typeof contactScan>("contact-scan", {
-          websiteUrl: url.toString(),
-          email,
-          name,
-          niche,
-          market,
-        })
-      } catch (e) {
-        console.error("[contact] contact-scan trigger failed:", e)
-      }
-    }
 
     return NextResponse.json({ success: true, message: "Заявка принята" }, { headers })
 

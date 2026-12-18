@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from "vitest"
 import { geoReportJob } from "@/tests/fixtures/geo-report"
 import { summarizeModelIdentity } from "@/lib/analysis/model-identity"
 import { followupBaselineScore } from "@/lib/report/followup-score"
-const m=vi.hoisted(()=>({send:vi.fn()}))
+const m=vi.hoisted(()=>({send:vi.fn().mockResolvedValue({error:null})}))
 vi.mock("resend",()=>({Resend:class{emails={send:m.send}}}))
 import {sendFollowUpEmail} from "@/trigger/steps/deliver"
 function job(id:string){
@@ -29,4 +29,8 @@ it("does not invent a zero baseline or numeric growth in an email without a comp
  expect(email.html).toContain("Динамика N/A")
  expect(email.subject).not.toContain("+50")
  expect(email.html).not.toContain("Ваша AI-видимость выросла")
+})
+it("does not mark a refused monthly email as delivered",async()=>{
+ m.send.mockResolvedValueOnce({error:{message:"refused"}})
+ await expect(sendFollowUpEmail({market:"by",deliveryKey:"audit-report/test",to:"qa@example.test",companyName:"Shop",overallScore:10,baselineScore:0,reportUrl:"https://example.test/report"})).rejects.toThrow("отклонил")
 })

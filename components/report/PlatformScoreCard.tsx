@@ -6,10 +6,10 @@ import { useState } from "react"
 interface PlatformScore {
   platform: string
   score: number
-  citationRate: number
+  citationRate: number | null
   totalQueries: number
   mentionCount: number
-  positiveCount: number
+  positiveCount: number | null
 }
 
 interface WeakPoint {
@@ -71,7 +71,7 @@ export function PlatformScoreCard({ score, benchmarkScore, trend, weakPoints, hi
   const isDark = score.score === 0
   const [expanded, setExpanded] = useState(isDark)
 
-  const citationPct =
+  const mentionPct =
     score.totalQueries > 0
       ? Math.round((score.mentionCount / score.totalQueries) * 100)
       : 0
@@ -190,10 +190,12 @@ export function PlatformScoreCard({ score, benchmarkScore, trend, weakPoints, hi
             </p>
           ) : (
             <p className="text-xs" style={{ color: mutedColor }}>
-              {score.mentionCount}/{score.totalQueries} упоминаний ({citationPct}%)
+              {score.mentionCount}/{score.totalQueries} упоминаний ({mentionPct}%)
             </p>
           )}
-          {score.positiveCount > 0 && (
+          {score.positiveCount == null ? (
+            <p className="text-xs" style={{ color: mutedColor }}>Тональность: N/A — не измерена</p>
+          ) : (
             <p className="text-xs" style={{ color: mutedColor }}>
               Позитивных: {score.positiveCount}
             </p>

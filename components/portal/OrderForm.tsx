@@ -26,7 +26,12 @@ export default function OrderForm({ tier, market, initialCompany, initialWebsite
         const response = await fetch("/api/audit/submit", {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ tier, clientEmail: data.get("email"), companyName: data.get("company"),
-            websiteUrl: data.get("website"), niche: data.get("niche"), source: "app-order" }),
+            websiteUrl: data.get("website"), niche: data.get("niche"), source: "app-order",
+            commercialPriorities: [0,1,2].flatMap(i=>{
+              const topic=String(data.get("topic"+i)??"").trim()
+              const margin=data.get("margin"+i)
+              return topic?[{topic,importance:Number(data.get("importance"+i)),...(margin?{margin:Number(margin)}:{})}]:[]
+            }) }),
         })
         const result = await response.json()
         if (!response.ok || !result.jobId) throw new Error("Не удалось создать заказ. Проверьте поля и попробуйте ещё раз.")
@@ -63,6 +68,15 @@ export default function OrderForm({ tier, market, initialCompany, initialWebsite
               className="block w-full border rounded-lg px-3 py-2 mt-1" style={{ borderColor: "var(--rule)", background: "var(--bone)" }} />
           </label>
         ))}
+        {(tier==="ADVANCED"||tier==="MONITOR_AGENT")&&<details className="text-sm space-y-3">
+          <summary className="cursor-pointer font-semibold">Приоритеты бизнеса · необязательно</summary>
+          <p>Укажите до трёх товаров или услуг. Оцените важность и относительную маржинальность от 1 до 5. Точные суммы не нужны. Оценки будут видны в отчёте.</p>
+          {[0,1,2].map(i=><div key={i} className="grid gap-2 sm:grid-cols-3">
+            <label>Направление {i+1}<input name={"topic"+i} maxLength={70} className="block border p-2 w-full" /></label>
+            <label>Важность<select name={"importance"+i} defaultValue="3" className="block border p-2 w-full">{[1,2,3,4,5].map(v=><option key={v}>{v}</option>)}</select></label>
+            <label>Маржинальность<select name={"margin"+i} className="block border p-2 w-full"><option value="">Не указана</option>{[1,2,3,4,5].map(v=><option key={v}>{v}</option>)}</select></label>
+          </div>)}
+        </details>}
         <label className="flex gap-2 text-sm">
           <input type="checkbox" required />
           <span>Принимаю <Link href="/legal/offer" target="_blank">оферту</Link> и <Link href="/legal/privacy" target="_blank">условия обработки персональных данных</Link>.</span>

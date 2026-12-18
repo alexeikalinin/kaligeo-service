@@ -1,0 +1,136 @@
+import { literalMention } from "../analysis/entity-visibility"
+import { isBrandQuestion } from "../analysis/query-methodology"
+import type { QuestionCard } from "../questions/question-cards"
+type Period = {
+  analysisSnapshot: unknown
+  generatedQueries?: unknown
+  selectedPlatforms?: string[]
+  queryResults?: { query: string; platform: string; response: string }[]
+}
+function panel(j: Period) {
+  const s = j.analysisSnapshot as {
+    scoreVersion?: string
+    entityMeasurementVersion?: string
+    questionCards?: QuestionCard[]
+    methodologyVersion?: string
+  } | null
+  const queries = j.generatedQueries
+  if (
+    !s?.entityMeasurementVersion ||
+    s.scoreVersion !== "entity-frequency-v1" ||
+    !Array.isArray(s.questionCards) ||
+    !Array.isArray(queries) ||
+    !j.selectedPlatforms?.length
+  )
+    return null
+  const cards = s.questionCards.filter((c) => c.decision === "accept" && queries.includes(c.query))
+  if (
+    !queries.length ||
+    queries.some((q) => cards.filter((c) => c.query === q).length !== 1) ||
+    new Set(queries).size !== queries.length
+  )
+    return null
+  const cells = new Map<string, { query: string; hit: boolean; platform: string }>()
+  const platforms = [...new Set(j.selectedPlatforms)].sort()
+  const questions = cards.filter((c) => c.mentionRule.metric !== "recognition" && !isBrandQuestion(c.query))
+  for (const c of questions)
+    for (const platform of platforms) {
+      const rows = j.queryResults?.filter((r) => r.platform === platform && r.query === c.query)
+      if (rows?.length !== 1 || !rows[0].response.trim()) continue
+      const key = JSON.stringify([
+        s.methodologyVersion,
+        s.entityMeasurementVersion,
+        c.query,
+        c.mentionRule.metric,
+        [...c.mentionRule.names].sort(),
+        platform,
+      ])
+      cells.set(key, {
+        query: c.query,
+        platform,
+        hit: c.mentionRule.names.some((n) => literalMention(rows[0].response, n) >= 0),
+      })
+    }
+  return { cells, expected: questions.length * platforms.length }
+}
+export function monthlyProgress(j: Period, older?: Period) {
+  const now = panel(j),
+    past = older && panel(older)
+  if (!now?.cells.size) return null
+  const groups = new Map<string, { query: string; hits: number; n: number; lost: number; absent: string[] }>()
+  let hits = 0,
+    gains = 0,
+    losses = 0,
+    pairs = 0
+  for (const [key, c] of now.cells) {
+    const previous = past?.cells.get(key)
+    const group = groups.get(c.query) ?? { query: c.query, hits: 0, n: 0, lost: 0, absent: [] }
+    group.n++
+    if (c.hit) {
+      hits++
+      group.hits++
+    } else group.absent.push(c.platform)
+    if (previous) {
+      pairs++
+      if (previous.hit && !c.hit) {
+        losses++
+        group.lost++
+      }
+      if (!previous.hit && c.hit) gains++
+    }
+    groups.set(c.query, group)
+  }
+  const comparable = !!past && pairs === now.expected && pairs === past.expected
+  const focus = [...groups.values()].sort(
+    (a, b) =>
+      (comparable ? b.lost - a.lost : 0) || a.hits / a.n - b.hits / b.n || a.query.localeCompare(b.query),
+  )[0]
+  const q = focus.query.toLowerCase()
+  const experiment = /цен|стоит|бюджет|недорог|стоимост/.test(q)
+    ? "Покажите актуальную цену, состав предложения и пример итогового расчёта с датой."
+    : /где|рядом|город|достав|минск|адрес/.test(q)
+      ? "Проверьте адрес, часы и условия обслуживания на странице и в Яндекс Бизнесе. Исправьте расхождения и добавьте маршрут или зону доставки."
+      : /сравн|лучш|выбра|рекоменд|альтернатив/.test(q)
+        ? "Сравните доступные варианты по трём критериям выбора. Добавьте пример с исходными условиями и объясните, кому вариант не подойдёт."
+        : /ремонт|сервис|гарант/.test(q)
+          ? "Разберите реальное обращение с симптомом, порядком работ, сроком и условиями гарантии. Укажите специалиста, проверившего описание."
+          : "Опубликуйте прямой ответ и один проверяемый пример из практики с датой, автором и условиями применимости."
+  const evidence =
+    "«" +
+    focus.query +
+    "» — " +
+    focus.hits +
+    " из " +
+    focus.n +
+    " ответов содержат упоминание." +
+    (focus.absent.length ? " Пропуск есть у " + focus.absent.slice(0, 3).join(", ") + "." : "")
+  const task =
+    now.cells.size < now.expected
+      ? "Получено " +
+        now.cells.size +
+        " из " +
+        now.expected +
+        " ответов. Сначала повторите пропущенные запросы и проверьте доступ платформ."
+      : focus.hits === focus.n
+        ? "Проверьте точность предложений и ссылок в ответах. Зафиксируйте ошибки и исправьте первоисточник, если сведения устарели."
+        : "Проверьте в Вебмастере, какую страницу видят по этому запросу. Если на ней нет ответа, доработайте её. " +
+          experiment
+  const check =
+    "После обновления проверьте индексацию URL. В следующем замере повторите этот вопрос на тех же платформах и сравните долю упоминаний с " +
+    focus.hits +
+    "/" +
+    focus.n +
+    "."
+  return {
+    hits,
+    total: now.cells.size,
+    expected: now.expected,
+    score: Math.round((100 * hits) / now.cells.size),
+    comparable,
+    gains: comparable ? gains : null,
+    losses: comparable ? losses : null,
+    evidence,
+    task,
+    check,
+  }
+}

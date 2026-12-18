@@ -23,41 +23,75 @@ export async function activateSubscriptionForJob(params: {
 
   if (!SUBSCRIPTION_TIERS.has(tier)) return
 
-  // One subscription per client+tier — reuse an existing non-canceled row if present
-  // (e.g. retrying activation after a transient binding lookup failure).
-  const existing = await prisma.subscription.findFirst({
-    where: { clientId, tier, market, status: { not: "CANCELED" } },
-    orderBy: { createdAt: "desc" },
-  })
+  await prisma.$transaction(async (tx) => {
+    // Serialize first payment callbacks for the same client, tier and market.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${JSON.stringify([clientId, tier, market])},0))`
+    const job = await tx.auditJob.findUniqueOrThrow({
+      where: { id: jobId },
+      select: {
+        clientId: true,
+        market: true,
+        tier: true,
+        subscriptionId: true,
+        paidAt: true,
+        subscriptionActiveUntil: true,
+        recurringFrequency: true,
+      },
+    })
+    if (!job.paidAt || job.clientId !== clientId || job.tier !== tier || job.market !== market)
+      throw Error("Заказ не соответствует оплаченной подписке")
+    if (job.subscriptionId) {
+      const current = await tx.subscription.findUniqueOrThrow({ where: { id: job.subscriptionId } })
+      if (current.status !== "PENDING_FIRST_PAYMENT") return
+    }
+    // One subscription per client+tier — reuse an existing non-canceled row if present
+    // (e.g. retrying activation after a transient binding lookup failure).
+    const existing = await tx.subscription.findFirst({
+      where: { clientId, tier, market, status: { not: "CANCELED" } },
+      orderBy: { createdAt: "desc" },
+    })
 
-  const hasPaymentMethod = !!(bindingId || paymentMethodId || existing?.bindingId || existing?.paymentMethodId)
-  const nextChargeAt = new Date(Date.now() + ONE_MONTH_MS)
+    if (existing?.lastChargeError?.startsWith("RECONCILE:"))
+      throw Error("Сначала сверьте списание по подписке")
+    const hasPaymentMethod = !!(
+      bindingId ||
+      paymentMethodId ||
+      existing?.bindingId ||
+      existing?.paymentMethodId
+    )
+    const nextChargeAt = new Date((job.paidAt?.getTime() ?? Date.now()) + ONE_MONTH_MS)
 
-  const subscription = existing
-    ? await prisma.subscription.update({
-        where: { id: existing.id },
-        data: {
-          status: hasPaymentMethod ? "ACTIVE" : "PENDING_FIRST_PAYMENT",
-          bindingId: bindingId ?? existing.bindingId,
-          paymentMethodId: paymentMethodId ?? existing.paymentMethodId,
-          nextChargeAt: hasPaymentMethod ? (existing.nextChargeAt ?? nextChargeAt) : existing.nextChargeAt,
-        },
-      })
-    : await prisma.subscription.create({
-        data: {
-          clientId,
-          tier,
-          market,
-          provider,
-          status: hasPaymentMethod ? "ACTIVE" : "PENDING_FIRST_PAYMENT",
-          bindingId,
-          paymentMethodId,
-          nextChargeAt: hasPaymentMethod ? nextChargeAt : null,
-        },
-      })
+    const subscription = existing
+      ? await tx.subscription.update({
+          where: { id: existing.id },
+          data: {
+            status: hasPaymentMethod ? "ACTIVE" : "PENDING_FIRST_PAYMENT",
+            bindingId: bindingId ?? existing.bindingId,
+            paymentMethodId: paymentMethodId ?? existing.paymentMethodId,
+            nextChargeAt: hasPaymentMethod ? (existing.nextChargeAt ?? nextChargeAt) : existing.nextChargeAt,
+          },
+        })
+      : await tx.subscription.create({
+          data: {
+            clientId,
+            tier,
+            market,
+            provider,
+            status: hasPaymentMethod ? "ACTIVE" : "PENDING_FIRST_PAYMENT",
+            bindingId,
+            paymentMethodId,
+            nextChargeAt: hasPaymentMethod ? nextChargeAt : null,
+          },
+        })
 
-  await prisma.auditJob.update({
-    where: { id: jobId },
-    data: { subscriptionId: subscription.id, subscriptionTier: tier, subscriptionActiveUntil: nextChargeAt },
+    await tx.auditJob.update({
+      where: { id: jobId },
+      data: {
+        subscriptionId: subscription.id,
+        subscriptionTier: tier,
+        subscriptionActiveUntil: job.subscriptionActiveUntil ?? subscription.nextChargeAt ?? nextChargeAt,
+        ...(!job.subscriptionId && !job.recurringFrequency ? { recurringFrequency: "monthly" } : {}),
+      },
+    })
   })
 }

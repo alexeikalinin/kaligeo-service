@@ -6,6 +6,7 @@ const base = {
   externalWebAccess: true, searchContextSize: "medium", reasoningEffort: "low",
   session: "stateless", store: false, consumerEquivalence: "unverified",
   responseDialectVersion: "openai-responses-search-v1", reserveUsd: 0.10,
+  serviceTier: "default", promptCacheOptions: { mode: "implicit", ttl: "30m" },
 } as const
 export const OPENAI_SEARCH_MEASUREMENT_CONFIG = {
   OPENAI_SEARCH_BY_RU: { ...base, requestedLocale: "ru-BY", userLocation: { type: "approximate", country: "BY", city: "Minsk", timezone: "Europe/Minsk" }, systemPromptSuffix: "Answer in Russian." },

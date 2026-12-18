@@ -1,3 +1,4 @@
+import {BY_PRICES} from "./billing/prices"
 /**
  * Единый источник правды для регионального контента.
  * Каждый домен → свой регион → своя конфигурация.
@@ -85,7 +86,7 @@ const BY: RegionConfig = {
   prices: {
     basic:    { amount: 14900, currency: 'BYN', symbol: 'BYN', label: '149 BYN' },
     standard: { amount: 44900, currency: 'BYN', symbol: 'BYN', label: '449 BYN' },
-    advanced: { amount: 89900, currency: 'BYN', symbol: 'BYN', label: '899 BYN' },
+    advanced: { amount: BY_PRICES.ADVANCED*100, currency: 'BYN', symbol: 'BYN', label: BY_PRICES.ADVANCED+' BYN' },
     // amount в копейках (×100) для Альфа-Банк API
   },
 
@@ -114,17 +115,17 @@ const BY: RegionConfig = {
     {
       title: 'Бухгалтерия в Минске',
       query: 'Лучшие бухгалтерские компании для малого бизнеса в Беларуси?',
-      platform: 'ChatGPT',
+      platform: 'OpenAI API',
     },
     {
       title: 'IT-аутсорсинг BY',
       query: 'Надёжные IT-компании для аутсорсинга разработки в Минске?',
-      platform: 'GigaChat',
+      platform: 'GigaChat API',
     },
     {
       title: 'Юридические услуги',
       query: 'Какие юридические фирмы рекомендуются для регистрации ООО в Беларуси?',
-      platform: 'Perplexity',
+      platform: 'Perplexity API',
     },
   ],
 }
@@ -137,8 +138,8 @@ const RU: RegionConfig = {
 
   prices: {
     basic:    { amount: 4900,  currency: 'RUB', symbol: '₽', label: '4 900 ₽' },
-    standard: { amount: 14900, currency: 'RUB', symbol: '₽', label: '14 900 ₽' },
-    advanced: { amount: 29900, currency: 'RUB', symbol: '₽', label: '29 900 ₽' },
+    standard: { amount: 13900, currency: 'RUB', symbol: '₽', label: '13 900 ₽' },
+    advanced: { amount: 27900, currency: 'RUB', symbol: '₽', label: '27 900 ₽' },
   },
 
   payment: {
@@ -161,17 +162,17 @@ const RU: RegionConfig = {
     {
       title: 'Бухгалтерия в Москве',
       query: 'Лучшие бухгалтерские компании для малого бизнеса в Москве?',
-      platform: 'YandexGPT',
+      platform: 'YandexGPT API (relay)',
     },
     {
       title: 'SEO-агентства',
       query: 'Какие SEO-агентства рекомендуют в России для интернет-магазинов?',
-      platform: 'GigaChat',
+      platform: 'GigaChat API',
     },
     {
       title: 'CRM для бизнеса',
       query: 'Лучшая CRM для малого бизнеса в России в 2026 году?',
-      platform: 'ChatGPT',
+      platform: 'OpenAI API',
     },
   ],
 }

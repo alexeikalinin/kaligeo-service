@@ -2,13 +2,37 @@ import { captureAiUsage } from "../analysis/ai-meter"
 import { responseMetadata } from "./response-metadata"
 import { OPENAI_SEARCH_MEASUREMENT_CONFIG, type OpenAISearchPlatform } from "./search-config"
 import { measurementSystemPrompt } from "./measurement-config"
-import type { AIClient, MeasuredResponse, SearchExecutionEvidence } from "./types"
+import type { AIClient, MeasuredResponse, SearchExecutionEvidence, SearchBillingEvidence } from "./types"
 const obj = (value: unknown): Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {}
 const str = (value: unknown): string | null => typeof value === "string" && value.trim() ? value : null
 const arr = (value: unknown): unknown[] => Array.isArray(value) ? value : []
 function url(value: unknown): string | null {
   if (typeof value !== "string") return null
   try { return ["http:", "https:"].includes(new URL(value).protocol) ? value : null } catch { return null }
+}
+function billingEvidence(data:Record<string,unknown>):SearchBillingEvidence{
+  const usage=obj(data.usage),inputDetails=obj(usage.input_tokens_details),writeDetails=obj(inputDetails.cache_write_tokens_details),outputDetails=obj(usage.output_tokens_details)
+  const reasons:string[]=[]
+  const count=(value:unknown,key:string,required=true):number|null=>{
+    if(typeof value==="number"&&Number.isSafeInteger(value)&&value>=0)return value
+    if(required||value!==undefined&&value!==null)reasons.push(`${value===undefined||value===null?"missing":"invalid"}-${key}`)
+    return null
+  }
+  const token=(value:unknown,key:string):string|null=>{
+    if(typeof value==="string"&&/^[a-zA-Z0-9_-]{1,100}$/.test(value))return value
+    reasons.push(`${value===undefined||value===null?"missing":"invalid"}-${key}`);return null
+  }
+  const serviceTier=token(data.service_tier,"service-tier"),promptCacheRetention=token(data.prompt_cache_retention,"prompt-cache-retention")
+  const inputTokens=count(usage.input_tokens,"input-tokens"),outputTokens=count(usage.output_tokens,"output-tokens"),totalTokens=count(usage.total_tokens,"total-tokens",false)
+  const cachedInputTokens=count(inputDetails.cached_tokens,"cached-input-tokens"),cacheWriteInputTokens=count(inputDetails.cache_write_tokens,"cache-write-input-tokens")
+  const ttl30mTokens=count(writeDetails.ttl_30m_tokens,"ttl30m-tokens"),ttl12hTokens=count(writeDetails.ttl_12h_tokens,"ttl12h-tokens")
+  const reasoningOutputTokens=count(outputDetails.reasoning_tokens,"reasoning-output-tokens",false)
+  if(inputTokens!==null&&cachedInputTokens!==null&&cacheWriteInputTokens!==null&&(cachedInputTokens>inputTokens||cacheWriteInputTokens>inputTokens-cachedInputTokens))reasons.push("inconsistent-input-breakdown")
+  if(cacheWriteInputTokens!==null&&ttl30mTokens!==null&&ttl12hTokens!==null&&(ttl30mTokens>cacheWriteInputTokens||ttl12hTokens!==cacheWriteInputTokens-ttl30mTokens))reasons.push("inconsistent-cache-write-breakdown")
+  if(totalTokens!==null&&inputTokens!==null&&outputTokens!==null&&(inputTokens>totalTokens||outputTokens!==totalTokens-inputTokens))reasons.push("inconsistent-total-tokens")
+  if(outputTokens!==null&&reasoningOutputTokens!==null&&reasoningOutputTokens>outputTokens)reasons.push("inconsistent-reasoning-tokens")
+  const ordinaryInputTokens=reasons.length===0&&inputTokens!==null&&cachedInputTokens!==null&&cacheWriteInputTokens!==null?inputTokens-cachedInputTokens-cacheWriteInputTokens:null
+  return{version:"openai-billing-evidence-v1",status:reasons.length?"unknown":"reported",serviceTier,promptCacheRetention,inputTokens,outputTokens,totalTokens,cachedInputTokens,cacheWriteInputTokens,cacheWriteTokensDetails:{ttl30mTokens,ttl12hTokens},ordinaryInputTokens,reasoningOutputTokens,reasons}
 }
 /** Only URL annotations are native citations. Consulted search sources remain separate. */
 export function parseSearchResponse(payload: unknown, requestId: string | null = null): MeasuredResponse {
@@ -50,7 +74,7 @@ export function parseSearchResponse(payload: unknown, requestId: string | null =
     inputTokens: usage.input_tokens, outputTokens: usage.output_tokens })
   const annotationsAvailable = annotationsComplete && messages.some(m => arr(m.content).some(p => obj(p).type === "output_text"))
   return { response: texts.join("\n"), citations: annotationsAvailable ? [...new Set(citations.map(c => c.url))] : undefined, metadata,
-    searchExecution: { version: "search-execution-v1", status: searchStatus, providerResponseStatus: responseStatus, calls, citations,
+    searchExecution: { version: "search-execution-v1", status: searchStatus, providerResponseStatus: responseStatus, billingEvidence:billingEvidence(data), calls, citations,
       annotationStatus: annotationsAvailable ? "available" : "missing", actualLocation: null, actualLocale: null } }
 }
 export function createSearchClient(platform: OpenAISearchPlatform): AIClient {
@@ -63,7 +87,8 @@ export function createSearchClient(platform: OpenAISearchPlatform): AIClient {
       body: JSON.stringify({ model: config.model, instructions: systemPrompt, input: prompt,
         tools: [{ type: config.tool, external_web_access: config.externalWebAccess, search_context_size: config.searchContextSize, user_location: config.userLocation }],
         tool_choice: config.toolChoice, include: ["web_search_call.action.sources"], max_tool_calls: config.maxToolCalls,
-        max_output_tokens: config.maxOutputTokens, reasoning: { effort: config.reasoningEffort }, store: config.store }),
+        max_output_tokens: config.maxOutputTokens, reasoning: { effort: config.reasoningEffort }, store: config.store,
+        service_tier: config.serviceTier, prompt_cache_options: config.promptCacheOptions }),
     })
     if (!result.ok) throw new Error(`OpenAI search HTTP ${result.status}`)
     const response = parseSearchResponse(await result.json(), result.headers.get("x-request-id"))

@@ -2,9 +2,24 @@ import Link from "next/link"
 import { Metadata } from "next"
 import DomainCheckWidget from "@/components/portal/DomainCheckWidget"
 
+const url = "https://app.kaligeo.by/tools/domain-check"
+const title = "Бесплатная проверка сайта для ИИ-поиска — KaliGEO"
+const description = "Проверьте доступ Googlebot к главной странице, наличие llms.txt, JSON-LD, title и H1 в исходном HTML. Бесплатно и без регистрации."
+
 export const metadata: Metadata = {
-  title: "Техническая экспресс-проверка сайта — KaliGEO",
-  description: "Базовая проверка robots.txt, JSON-LD и заголовков в исходном HTML. Результаты не определяют AI-видимость сайта.",
+  title, description,
+  alternates: { canonical: url },
+  openGraph: { title, description, url, type: "website", siteName: "KaliGEO" },
+}
+
+const tool = {
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  name: "Техническая проверка сайта для ИИ-поиска",
+  url, description, inLanguage: "ru", operatingSystem: "Web",
+  applicationCategory: "DeveloperApplication",
+  offers: { "@type": "Offer", price: "0", priceCurrency: "BYN" },
+  provider: { "@type": "Organization", name: "KaliGEO", url: "https://kaligeo.by/" },
 }
 
 export default function DomainCheckPage() {
@@ -28,7 +43,7 @@ export default function DomainCheckPage() {
         }}
       >
         <Link
-          href="/"
+          href="https://kaligeo.by/"
           style={{
             fontFamily: "var(--font-mono)",
             fontWeight: 700,
@@ -91,15 +106,31 @@ export default function DomainCheckPage() {
               lineHeight: 1.15,
             }}
           >
-            Техническая проверка сайта
+            Проверка технической готовности сайта к ИИ-поиску
           </h1>
           <p style={{ fontSize: "16px", color: "var(--ink-3)", margin: 0, lineHeight: 1.6 }}>
-            Проверяем 4 сигнала, которые AI-ассистенты используют при индексации.
-            Результат за 10 секунд — без регистрации.
+            Введите домен, чтобы проверить главную страницу без регистрации. Покажем, что доступно поисковому роботу и что стоит проверить вручную.
           </p>
         </div>
 
+        <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(tool) }} />
         <DomainCheckWidget />
+        <section style={{ width: "100%", marginTop: 44, lineHeight: 1.65, fontSize: 16 }}>
+          <h2 className="text-2xl mb-4">Что проверяет KaliGEO</h2>
+          <ul className="space-y-3">
+            <li><strong>robots.txt.</strong> Есть ли запрет на обход главной страницы для Googlebot. Для других роботов правила могут отличаться.</li>
+            <li><strong>llms.txt.</strong> Доступен ли непустой файл с дополнительной информацией о сайте. Он необязателен.</li>
+            <li><strong>JSON-LD.</strong> Есть ли в исходном HTML разметка с корректным синтаксисом и типом объекта. Содержание разметки нужно сверить со страницей вручную.</li>
+            <li><strong>Title и H1.</strong> Видны ли заголовки в исходном HTML до выполнения JavaScript.</li>
+          </ul>
+          <h2 className="text-2xl mt-10 mb-4">Частые вопросы</h2>
+          <h3 className="font-semibold">Если все проверки пройдены, появится ли сайт в ответах ИИ?</h3>
+          <p>Гарантии нет. Проверка не показывает, попала ли страница в индекс и цитируют ли её ИИ-ассистенты. Статус индексации конкретного URL можно посмотреть в Google Search Console.</p>
+          <h3 className="font-semibold mt-5">Что делать, если проверка не нашла заголовки?</h3>
+          <p>Откройте исходный код главной страницы и найдите title и H1. Если они появляются только после загрузки JavaScript, проверьте отрисованную страницу в Search Console.</p>
+          <h3 className="font-semibold mt-5">Как проверить упоминания бренда?</h3>
+          <p>Для этого нужны отдельные запросы к моделям. В <Link className="underline" href="/report/demo">примере отчёта</Link> показано, как сравнивать ответы и источники.</p>
+        </section>
       </main>
     </div>
   )

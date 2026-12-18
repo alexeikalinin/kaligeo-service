@@ -22,6 +22,7 @@ interface Props {
 }
 
 const SENTIMENT_CONFIG: Record<string, { label: string; color: string }> = {
+  unknown: {label:"Тональность: N/A",color:"var(--ink-3)"},
   positive: { label: "Позитив", color: "var(--accent)" },
   neutral: { label: "Нейтрально", color: "var(--ink-3)" },
   negative: { label: "Негатив", color: "#ef4444" },
@@ -48,7 +49,7 @@ function classifyIntent(query: string): Intent {
 }
 
 function QueryRow({ r, expanded, onToggle }: { r: QueryResult; expanded: boolean; onToggle: () => void }) {
-  const sentiment = SENTIMENT_CONFIG[r.sentiment] ?? SENTIMENT_CONFIG.absent
+  const sentiment = SENTIMENT_CONFIG[r.sentiment] ?? SENTIMENT_CONFIG.unknown
   const intent = classifyIntent(r.query)
   const intentCfg = INTENT_CONFIG[intent]
   const mentionCtx = r.mentionContext ? MENTION_CONTEXT_LABELS[r.mentionContext] : null

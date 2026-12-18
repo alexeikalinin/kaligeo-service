@@ -11,7 +11,10 @@ export function comparableSeries(reference:SeriesJob,jobs:SeriesJob[]){
    if(visited.has(current.id))return null
    visited.add(current.id)
    const id=measurementOrigin(current.id,current.analysisSnapshot)
-   if(id===current.id||!known.has(id))return id
+   if(id===current.id)return id
+   // A missing intermediate may itself copy another observation already in
+   // this series. Its unseen ancestry cannot establish independence.
+   if(!known.has(id))return null
    current=known.get(id)!
   }
  }

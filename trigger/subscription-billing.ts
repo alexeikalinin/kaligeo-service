@@ -1,12 +1,15 @@
+import {monitorPrice} from "../lib/billing/monitor-price"
 /**
  * Daily cron that charges due MONITOR_* subscriptions and, on success, spins up the next
  * audit for them. Complements trigger/follow-up-scheduler.ts, which handles the free
  * 30-day re-audit reminder for one-off (non-subscription) clients — that loop explicitly
  * excludes subscriptionId-linked jobs so the two never double-fire on the same audit.
  */
-import { schedules, tasks } from "@trigger.dev/sdk/v3"
+import { createHash } from "node:crypto"
+import { idempotencyKeys, schedules, tasks } from "@trigger.dev/sdk/v3"
 import { prisma } from "../lib/prisma"
-import { auditPipeline } from "./audit-pipeline"
+import { getAvailableFrequencies, type Tier } from "../lib/gates"
+import type { auditPipeline } from "./audit-pipeline"
 import { chargeBinding, merchantForMarket } from "../lib/billing/alfabank"
 import { chargeSavedMethod } from "../lib/billing/yookassa"
 import {
@@ -20,17 +23,44 @@ const ONE_DAY_MS = 24 * 60 * 60 * 1000
 const MAX_RETRIES = 3
 const PAST_DUE_GRACE_MS = 7 * ONE_DAY_MS
 
-const TIER_PRICE_BYN_KOPECKS: Record<string, number> = {
-  MONITOR_START: 9900,
-  MONITOR_PRO: 39900,
-  MONITOR_AGENT: 69900,
+export async function dispatchRenewal(jobId: string) {
+  await tasks.trigger<typeof auditPipeline>(
+    "audit-pipeline",
+    { jobId },
+    { idempotencyKey: await idempotencyKeys.create("renewal-" + jobId, { scope: "global" }) },
+  )
+  await prisma.auditJob.updateMany({
+    where: { id: jobId, source: "renewal-pending" },
+    data: { source: "renewal" },
+  })
 }
 
-const TIER_PRICE_RUB_KOPECKS: Record<string, number> = {
-  MONITOR_START: 299000,
-  MONITOR_PRO: 999000,
-  MONITOR_AGENT: 1999000,
-}
+export const recoverRenewals = schedules.task({
+  id: "recover-paid-renewals",
+  cron: "*/10 * * * *",
+  run: async () => {
+    const jobs = await prisma.auditJob.findMany({
+      where: {
+        source: "renewal-pending",
+        status: "PENDING",
+        subscriptionId: { not: null },
+        paidAt: { not: null },
+        createdAt: { lt: new Date(Date.now() - 300000) },
+      },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+      take: 50,
+    })
+    for (const job of jobs) {
+      try {
+        await dispatchRenewal(job.id)
+      } catch {
+        console.error("[renewal] dispatch pending", job.id)
+      }
+    }
+    return { checked: jobs.length }
+  },
+})
 
 export const subscriptionBilling = schedules.task({
   id: "subscription-billing",
@@ -55,18 +85,34 @@ export const subscriptionBilling = schedules.task({
     let failed = 0
 
     for (const sub of due) {
-      const priceTable = sub.market === "ru" ? TIER_PRICE_RUB_KOPECKS : TIER_PRICE_BYN_KOPECKS
-      const amount = priceTable[sub.tier]
+      const amount = monitorPrice(sub.tier,sub.market)?.amount
       if (!amount) {
         console.error(`[subscription-billing] Unknown tier price for ${sub.tier}, skipping ${sub.id}`)
         continue
       }
 
-      const periodKey = now.toISOString().slice(0, 7) // YYYY-MM — one charge attempt per calendar month
-      const orderNumber = `sub-${sub.id}-${periodKey}`
+      if (!sub.nextChargeAt || !["by", "ru"].includes(sub.market)) continue
+      if (
+        !(
+          (sub.provider === "alfabank" && sub.bindingId) ||
+          (sub.provider === "yookassa" && sub.paymentMethodId && sub.market === "ru")
+        )
+      )
+        continue
+      const key = createHash("sha256")
+        .update(sub.id + ":" + sub.nextChargeAt.toISOString())
+        .digest("hex")
+        .slice(0, 24)
+      const orderNumber = "sub-" + key
+      // Fail closed after a timeout or crash. Only a reconciled decline permits a new bank attempt.
+      const claim = await prisma.subscription.updateMany({
+        where: { id: sub.id, status: "ACTIVE", nextChargeAt: sub.nextChargeAt, updatedAt: sub.updatedAt },
+        data: { nextChargeAt: null, lastChargeError: "RECONCILE:" + orderNumber },
+      })
+      if (claim.count !== 1) continue
       const description = `KaliGEO — подписка ${sub.tier}, ${sub.client.companyName}`
 
-      let result: { ok: boolean; error?: string }
+      let result: { ok: boolean; error?: string; uncertain?: boolean }
 
       try {
         if (sub.provider === "yookassa" && sub.paymentMethodId) {
@@ -91,51 +137,94 @@ export const subscriptionBilling = schedules.task({
           console.error(`[subscription-billing] Subscription ${sub.id} has no usable payment method`)
           continue
         }
-      } catch (err) {
-        result = { ok: false, error: err instanceof Error ? err.message : "Charge threw" }
+      } catch {
+        result = { ok: false, uncertain: true }
       }
 
+      if (result.uncertain) {
+        failed++
+        console.error("[subscription-billing] Reconcile bank order", orderNumber)
+        continue
+      }
       if (result.ok) {
         charged++
 
         const lastJob = await prisma.auditJob.findFirst({
-          where: { subscriptionId: sub.id },
+          where: {
+            subscriptionId: sub.id,
+            status: "COMPLETED",
+            tier: sub.tier as Tier,
+            clientId: sub.clientId,
+            clientEmail: sub.client.email,
+            market: sub.market,
+          },
           orderBy: { createdAt: "desc" },
         })
 
-        const newJob = await prisma.auditJob.create({
-          data: {
-            clientEmail: sub.client.email,
-            websiteUrl: lastJob?.websiteUrl ?? sub.client.websiteUrl ?? "",
-            companyName: sub.client.companyName,
-            niche: lastJob?.niche ?? "",
-            competitors: lastJob?.competitors ?? [],
-            tier: sub.tier as never,
-            market: sub.market,
-            clientId: sub.clientId,
-            subscriptionId: sub.id,
-            subscriptionTier: sub.tier,
-            subscriptionActiveUntil: new Date(now.getTime() + ONE_MONTH_MS),
-            baselineJobId: lastJob?.id,
-            adminNotes: `Автосписание по подписке ${sub.id}`,
-            paidAt: now,
-            status: "PENDING",
-          },
+        const websiteUrl = lastJob?.websiteUrl ?? sub.client.websiteUrl ?? ""
+        // Renew the user's existing schedule only inside this subscription's
+        // current scope and tariff. A cancelled (null) schedule stays disabled.
+        const sameScheduleScope =
+          !!lastJob &&
+          lastJob.subscriptionId === sub.id &&
+          lastJob.clientId === sub.clientId &&
+          lastJob.clientEmail === sub.client.email &&
+          lastJob.market === sub.market &&
+          !!websiteUrl.trim() &&
+          lastJob.websiteUrl === websiteUrl
+        const recurringFrequency = sameScheduleScope
+          ? (getAvailableFrequencies(sub.tier as Tier).find(
+              (frequency) => frequency === lastJob.recurringFrequency,
+            ) ?? null)
+          : null
+
+        const newJob = await prisma.$transaction(async (tx) => {
+          const created = await tx.auditJob.create({
+            data: {
+              id: "c" + key,
+              source: "renewal-pending",
+              selectedPlatforms: lastJob?.selectedPlatforms ?? [],
+              clientEmail: sub.client.email,
+              websiteUrl,
+              companyName: sub.client.companyName,
+              niche: lastJob?.niche ?? "",
+              competitors: lastJob?.competitors ?? [],
+              tier: sub.tier as never,
+              market: sub.market,
+              clientId: sub.clientId,
+              subscriptionId: sub.id,
+              subscriptionTier: sub.tier,
+              subscriptionActiveUntil: new Date(now.getTime() + ONE_MONTH_MS),
+              recurringFrequency,
+              aiBudgetUsd: sameScheduleScope ? lastJob.aiBudgetUsd : null,
+              baselineJobId: lastJob?.id,
+              adminNotes: `Автосписание по подписке ${sub.id}`,
+              paidAt: now,
+              quotedMinor: amount,
+              status: "PENDING",
+            },
+          })
+
+          await tx.subscription.update({
+            where: { id: sub.id },
+            data: {
+              nextChargeAt: new Date(now.getTime() + ONE_MONTH_MS),
+              lastChargeAt: now,
+              lastChargeError: null,
+              failedChargeCount: 0,
+            },
+          })
+
+          return created
         })
+        try {
+          await dispatchRenewal(newJob.id)
+        } catch {
+          console.error("[renewal] dispatch pending", newJob.id)
+        }
 
-        await tasks.trigger<typeof auditPipeline>("audit-pipeline", { jobId: newJob.id })
-
-        await prisma.subscription.update({
-          where: { id: sub.id },
-          data: {
-            nextChargeAt: new Date(now.getTime() + ONE_MONTH_MS),
-            lastChargeAt: now,
-            lastChargeError: null,
-            failedChargeCount: 0,
-          },
-        })
-
-        notifySubscriptionCharged({market:sub.market as "by"|"ru",
+        notifySubscriptionCharged({
+          market: sub.market as "by" | "ru",
           companyName: sub.client.companyName,
           tier: sub.tier,
           jobId: newJob.id,
@@ -147,19 +236,20 @@ export const subscriptionBilling = schedules.task({
         const failedChargeCount = sub.failedChargeCount + 1
 
         if (failedChargeCount >= MAX_RETRIES) {
-          await prisma.subscription.update({
-            where: { id: sub.id },
+          await prisma.subscription.updateMany({
+            where: { id: sub.id, status: "ACTIVE", lastChargeError: "RECONCILE:" + orderNumber },
             data: { status: "PAST_DUE", failedChargeCount, lastChargeError: result.error },
           })
-          notifySubscriptionPastDue({market:sub.market as "by"|"ru",
+          notifySubscriptionPastDue({
+            market: sub.market as "by" | "ru",
             companyName: sub.client.companyName,
             email: sub.client.email,
             tier: sub.tier,
             error: result.error ?? "unknown",
           }).catch(console.error)
         } else {
-          await prisma.subscription.update({
-            where: { id: sub.id },
+          await prisma.subscription.updateMany({
+            where: { id: sub.id, status: "ACTIVE", lastChargeError: "RECONCILE:" + orderNumber },
             data: {
               nextChargeAt: new Date(now.getTime() + ONE_DAY_MS),
               failedChargeCount,
@@ -180,8 +270,8 @@ export const subscriptionBilling = schedules.task({
     })
 
     for (const sub of stale) {
-      await prisma.subscription.update({
-        where: { id: sub.id },
+      await prisma.subscription.updateMany({
+        where: { id: sub.id, status: "PAST_DUE", updatedAt: sub.updatedAt },
         data: { status: "CANCELED", canceledAt: now },
       })
       notifySubscriptionCanceled({

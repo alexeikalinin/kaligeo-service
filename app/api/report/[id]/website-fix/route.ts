@@ -1,3 +1,4 @@
+import { matchesAdminSession } from "@/lib/admin-auth"
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { prisma } from "@/lib/prisma"
@@ -13,7 +14,7 @@ export async function POST(
 ) {
   const cookieStore = await cookies()
   const isAuthed =
-    !!process.env.ADMIN_SESSION_TOKEN && cookieStore.get("admin_session")?.value === process.env.ADMIN_SESSION_TOKEN
+    !!process.env.ADMIN_SESSION_TOKEN && matchesAdminSession(cookieStore.get("admin_session")?.value)
 
   const { id } = await params
 

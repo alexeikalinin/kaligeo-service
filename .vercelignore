@@ -11,3 +11,9 @@ tests/
 /coverage/
 
 previews/
+
+.geo-pilot-local/
+output/
+research_notes/
+reports/
+scripts/.qa-*

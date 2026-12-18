@@ -69,7 +69,7 @@ describe("lib/billing/yookassa", () => {
   })
 
   it("chargeSavedMethod reports ok=true on succeeded/paid payment", async () => {
-    mockFetchOnce({ id: "pay-2", status: "succeeded", paid: true })
+    mockFetchOnce({ id: "pay-2", status: "succeeded", paid: true, amount:{value:"9990.00",currency:"RUB"} })
     const { chargeSavedMethod } = await import("@/lib/billing/yookassa")
 
     const result = await chargeSavedMethod({
@@ -104,4 +104,9 @@ describe("lib/billing/yookassa", () => {
     const result = await getPayment("pay-404")
     expect(result).toBeNull()
   })
+})
+it("holds an apparently successful charge with the wrong amount for reconciliation",async()=>{
+ mockFetchOnce({id:"wrong",paid:true,status:"succeeded",amount:{value:"1.00",currency:"RUB"}})
+ const {chargeSavedMethod}=await import("@/lib/billing/yookassa")
+ expect(await chargeSavedMethod({amount:999000,paymentMethodId:"fake",description:"test",idempotenceKey:"test"})).toMatchObject({ok:false,uncertain:true})
 })

@@ -1,3 +1,4 @@
+import { matchesAdminSession } from "@/lib/admin-auth"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import AdminShell from "./admin-shell"
@@ -5,7 +6,7 @@ import AdminShell from "./admin-shell"
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies()
   const isAuthed =
-    cookieStore.get("admin_session")?.value === process.env.ADMIN_SESSION_TOKEN
+    matchesAdminSession(cookieStore.get("admin_session")?.value)
 
   if (!isAuthed) {
     redirect("/admin/login")

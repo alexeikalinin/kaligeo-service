@@ -11,7 +11,7 @@ export function MarketTabs({ current, basePath = "/admin" }: { current: "all" | 
     <div className="flex items-center gap-1 bg-white border border-[#E5E5E1] rounded-lg p-1">
       {TABS.map((tab) => {
         const active = tab.value === current
-        const href = tab.value === "all" ? basePath : `${basePath}?market=${tab.value}`
+        const href = tab.value === "all" ? (basePath === "/admin" ? "/admin?market=all" : basePath) : `${basePath}?market=${tab.value}`
         return (
           <Link
             key={tab.value}

@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useTransition } from "react"
 import { useRouter } from "next/navigation"
+import { jobCode, minskDate } from "@/lib/job-label"
 import Link from "next/link"
 
 const STATUS_CONFIG: Record<string, { label: string; cls: string }> = {
@@ -42,6 +43,7 @@ type SortField = "company" | "date" | "score" | "tier" | null
 type SortDir = "asc" | "desc"
 
 type Job = {
+  reviewStep?: number | null
   id: string
   companyName: string
   clientEmail: string
@@ -79,11 +81,11 @@ export function JobsTable({ jobs }: { jobs: Job[] }) {
   }
 
   const filtered = useMemo(() => {
-    const q = search.toLowerCase()
+    const q = search.trim().toLowerCase()
     const statuses = statusFilter ? statusFilter.split(",") : null
 
     let rows = jobs.filter((job) => {
-      if (q && !job.companyName.toLowerCase().includes(q) && !job.clientEmail.toLowerCase().includes(q)) return false
+      if (q && !job.id.toLowerCase().includes(q) && !jobCode(job.id).toLowerCase().includes(q) && !job.companyName.toLowerCase().includes(q) && !job.clientEmail.toLowerCase().includes(q)) return false
       if (statuses && !statuses.includes(job.status)) return false
       if (tierFilter && job.tier !== tierFilter) return false
       return true
@@ -106,7 +108,7 @@ export function JobsTable({ jobs }: { jobs: Job[] }) {
     return rows
   }, [jobs, search, statusFilter, tierFilter, sortField, sortDir])
 
-  const allFilteredIds = filtered.map((j) => j.id)
+  const allFilteredIds = filtered.filter(j=>!j.paidAt && ["FAILED","PENDING_PAYMENT"].includes(j.status)).map((j) => j.id)
   const allSelected = allFilteredIds.length > 0 && allFilteredIds.every((id) => selected.has(id))
   const someSelected = selected.size > 0
 
@@ -131,6 +133,7 @@ export function JobsTable({ jobs }: { jobs: Job[] }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ ids: Array.from(selected) }),
       })
+      if (res.status === 409) { alert((await res.json()).error); return }
       if (!res.ok) throw new Error("Failed")
       setSelected(new Set())
       startTransition(() => router.refresh())
@@ -159,7 +162,7 @@ export function JobsTable({ jobs }: { jobs: Job[] }) {
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <input
           type="text"
-          placeholder="Поиск по компании или email..."
+          placeholder="Номер заявки, компания или email"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           className="flex-1 bg-[#F2F1EB] border border-[#E5E5E1] rounded-lg px-3 py-2 text-sm text-[#0F1115] placeholder-[#6A6D75] focus:outline-none focus:border-[#E5E5E1]"
@@ -234,7 +237,7 @@ export function JobsTable({ jobs }: { jobs: Job[] }) {
             {filtered.map((job) => {
               const cfg = STATUS_CONFIG[job.status] ?? STATUS_CONFIG.PENDING
               const score = job.report?.overallScore ?? null
-              const date = new Date(job.createdAt).toLocaleDateString("ru-RU")
+              const date = minskDate(job.createdAt)
               const isSelected = selected.has(job.id)
               return (
                 <tr
@@ -245,11 +248,12 @@ export function JobsTable({ jobs }: { jobs: Job[] }) {
                     <input
                       type="checkbox"
                       checked={isSelected}
+                      disabled={!!job.paidAt || !["FAILED","PENDING_PAYMENT"].includes(job.status)}
                       onChange={() => toggleOne(job.id)}
                       className="w-4 h-4 rounded border-[#E5E5E1] bg-[#F2F1EB] accent-[#E5E5E1] cursor-pointer"
                     />
                   </td>
-                  <td className="py-4 pr-6 text-[#0F1115] font-medium">{job.companyName}</td>
+                  <td className="py-4 pr-6 text-[#0F1115] font-medium"><Link className="block text-xs font-mono underline" href={`/admin/jobs/${job.id}`}>{jobCode(job.id)}</Link>{job.companyName}</td>
                   <td className="py-4 pr-6 text-[#6A6D75] text-sm">{job.clientEmail}</td>
                   <td className="py-4 pr-6 text-sm">
                     <span className={`px-2 py-0.5 rounded text-xs font-mono ${job.market === "by" ? "bg-red-50 text-red-700" : "bg-blue-50 text-blue-700"}`}>
@@ -258,11 +262,11 @@ export function JobsTable({ jobs }: { jobs: Job[] }) {
                   </td>
                   <td className="py-4 pr-6 text-[#6A6D75] text-sm">{job.tier}</td>
                   <td className="py-4 pr-6">
-                    <span className={`text-sm px-3 py-1 rounded-full ${cfg.cls}`}>{cfg.label}</span>
+                    <span className={`text-sm px-3 py-1 rounded-full ${cfg.cls}`}>{job.reviewStep ? (job.reviewStep===1?"Ждёт карты":job.reviewStep===3?"Ждёт проверки отчёта":"Ждёт вопросов") : cfg.label}</span>
                   </td>
                   <td className="py-4 pr-6 text-sm">
                     {job.paidAt
-                      ? <span className="text-emerald-700">✓ {new Date(job.paidAt).toLocaleDateString("ru-RU")}</span>
+                      ? <span className="text-emerald-700">✓ {minskDate(job.paidAt)}</span>
                       : <span className="text-[#4C6218]">—</span>
                     }
                   </td>
@@ -271,7 +275,7 @@ export function JobsTable({ jobs }: { jobs: Job[] }) {
                   </td>
                   <td className="py-4 pr-6 text-[#6A6D75] text-sm">{date}</td>
                   <td className="py-4">
-                    <Link href={`/admin/jobs/${job.id}`} className="text-sm text-[#6A6D75] hover:text-[#0F1115] underline">Задание</Link>{job.status === "COMPLETED" && job.report && <Link href={`/admin/jobs/${job.id}/report`} className="mt-2 block whitespace-nowrap rounded-lg bg-[#C8F24A] px-3 py-2 text-center text-sm font-medium text-[#0F1115]">Открыть отчёт</Link>}
+                    {job.reviewStep && <Link className="block rounded bg-[#C8F24A] px-3 py-2 mb-2 font-semibold" href={`/admin/question-review?job=${job.id}`}>На утверждение →</Link>}<Link href={`/admin/jobs/${job.id}`} className="text-sm text-[#6A6D75] hover:text-[#0F1115] underline">Задание</Link>{job.status === "COMPLETED" && job.report && <Link href={`/admin/jobs/${job.id}/report`} className="mt-2 block whitespace-nowrap rounded-lg bg-[#C8F24A] px-3 py-2 text-center text-sm font-medium text-[#0F1115]">Открыть отчёт</Link>}
                   </td>
                 </tr>
               )

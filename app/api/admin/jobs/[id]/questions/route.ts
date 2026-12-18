@@ -1,3 +1,5 @@
+import {approvedMonitoringPanel} from "@/lib/analysis/monitoring-panel"
+import {attestCoverage,coverageProposal} from "@/lib/coverage/approval"
 import { withInternalUsage } from "@/lib/analysis/internal-usage"
 import { validateBudget } from "@/lib/analysis/ai-meter"
 import { rewriteQuestions } from "@/lib/agents/question-rewrite-agent"
@@ -64,16 +66,23 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
       const hash = questionHash(queries)
       // Approval requires a previously saved version, so edits never silently approve themselves.
       if (body.action === "approve" && hash !== old.hash) throw Error("Сначала сохраните правки, затем утвердите новую версию")
+      if(body.action==="approve"&&body.attestCoverage!==true&&coverageProposal(snapshot,queries))throw Error("Проверьте и подтвердите покрытие потребностей перед запуском")
+      const coverage=body.action==="approve"&&body.attestCoverage===true?attestCoverage(snapshot,queries,body.coverageHash,body.attestCoverage):null
+      if(body.action==="approve" && getTierConfig(job.tier as Tier).isSubscription){
+        if(!validateBudget(body.budgetUsd))throw Error("Укажите общий бюджет полного и промежуточного замеров")
+        const candidate={...snapshot,...(coverage?{panelCoverage:coverage}:{}),questionReview:{hash,state:"approved"}}
+        if(!approvedMonitoringPanel(candidate,queries))throw Error("Промежуточный замер недоступен. Проверьте охват всех потребностей и регионов. Для короткой выборки нужно не более пяти групп.")
+      }
       const history = Array.isArray(snapshot.questionFeedback) ? snapshot.questionFeedback : []
       const changed = await tx.auditJob.updateMany({ where:{id,updatedAt:job.updatedAt},data:{
         ...(body.action==="approve"?{aiBudgetUsd:validateBudget(body.budgetUsd)}:{}),
         generatedQueries:queries,
-        analysisSnapshot:JSON.parse(JSON.stringify({...snapshot,...(body.action==="save"?{questionCards:null,questionCardsVersion:null}:{}),questionReview:{hash,state:body.action==="approve"?"approved":"pending",notes:String(body.notes??"").slice(0,10000),...(body.action==="approve"?{approvedAt:new Date().toISOString()}:{})},questionFeedback:[...history,{at:new Date().toISOString(),action:body.action,before:job.generatedQueries,after:queries,notes:String(body.notes??"").slice(0,10000)}]})),
+        analysisSnapshot:JSON.parse(JSON.stringify({...snapshot,...(coverage?{panelCoverage:coverage}:{}),...(body.action==="save"?{questionCards:null,questionCardsVersion:null}:{}),questionReview:{hash,state:body.action==="approve"?"approved":"pending",notes:String(body.notes??"").slice(0,10000),...(body.action==="approve"?{approvedAt:new Date().toISOString()}:{})},questionFeedback:[...history,{at:new Date().toISOString(),action:body.action,before:job.generatedQueries,after:queries,notes:String(body.notes??"").slice(0,10000)}]})),
       }})
       if(changed.count!==1)throw Error("Список изменён другим пользователем")
       return {hash,approved:body.action==="approve",validation:job.source === "qa-acceptance"}
     })
-    if(result.approved) await tasks.trigger("audit-pipeline",{jobId:id,...(result.validation?{validation:true,excludedPlatforms:["GIGACHAT"]}:{})},{idempotencyKey:`approved-questions-${id}-${result.hash}-${"dispatchVersion" in result?result.dispatchVersion:"approved"}`})
+    if(result.approved) await tasks.trigger("audit-pipeline",{jobId:id,...(result.validation?{validation:true,excludedPlatforms:[]}:{})},{idempotencyKey:`approved-questions-${id}-${result.hash}-${"dispatchVersion" in result?result.dispatchVersion:"approved"}`})
     return NextResponse.json(result)
   } catch(e) {return NextResponse.json({error:e instanceof Error?e.message:"Не удалось сохранить"},{status:409})}
 }

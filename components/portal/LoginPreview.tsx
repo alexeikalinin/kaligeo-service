@@ -1,12 +1,13 @@
 "use client"
 
 import { useEffect, useState } from "react"
+import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
 
 const DEMO_PLATFORMS = [
-  { name: "ChatGPT", score: 72, color: "#10a37f" },
-  { name: "Claude", score: 58, color: "#d97706" },
-  { name: "Gemini", score: 43, color: "#3b82f6" },
-  { name: "Яндекс", score: 22, color: "#ff0000" },
+  { name: PLATFORM_NAMES.CHATGPT, score: 72, color: "#10a37f" },
+  { name: PLATFORM_NAMES.CLAUDE, score: 58, color: "#d97706" },
+  { name: PLATFORM_NAMES.GEMINI, score: 43, color: "#3b82f6" },
+  { name: PLATFORM_NAMES.YANDEXGPT, score: 22, color: "#ff0000" },
 ]
 
 const OVERALL = 67
@@ -84,7 +85,7 @@ export default function LoginPreview() {
           </div>
         </div>
         <p style={{ fontSize: "13px", color: "var(--ink-2)", margin: "8px 0 0" }}>
-          Общий AI Score
+          Демонстрационный индекс
         </p>
       </div>
 
@@ -97,7 +98,7 @@ export default function LoginPreview() {
                 fontFamily: "var(--font-mono)",
                 fontSize: "11px",
                 color: "var(--ink-3)",
-                width: "64px",
+                width: "116px",
                 flexShrink: 0,
               }}
             >
@@ -150,8 +151,8 @@ export default function LoginPreview() {
           lineHeight: 1.6,
         }}
       >
-        Бренд виден в <strong>{OVERALL}%</strong> AI-запросов.
-        ChatGPT — сильная платформа. Главный пробел: Яндекс.
+        Пример интерфейса: все числа условные и не являются результатом аудита.
+        В вашем отчёте будут сохранённые ответы выбранных API-режимов и ограничения замера.
       </div>
     </div>
   )

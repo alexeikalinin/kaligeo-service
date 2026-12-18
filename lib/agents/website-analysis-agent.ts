@@ -102,13 +102,14 @@ async function fetchPageText(url: string, pages: SiteEvidence["pages"], links?: 
   }
 }
 
-async function gatherPageContent(baseUrl: string, pages: SiteEvidence["pages"]): Promise<string> {
+export async function gatherPageContent(baseUrl: string, pages: SiteEvidence["pages"]): Promise<string> {
   const url = new URL(baseUrl)
   const origin = url.origin
 
   const links=new Set<string>()
   const home=await fetchPageText(baseUrl,pages,links)
-  const urls=[...new Set([...links, ...["/about","/services","/products"].map(p=>origin+p)])].filter(u=>u!==baseUrl&&u!==origin+"/").slice(0,12)
+  const priority=(u:string)=>/remont|repair|servis|service|dostav|delivery|price|uslugi|tarif|garant/i.test(new URL(u).pathname)?0:1
+  const urls=[...new Set([...links, ...["/about","/services","/products"].map(p=>origin+p)])].filter(u=>u!==baseUrl&&u!==origin+"/").sort((a,b)=>priority(a)-priority(b)).slice(0,12)
   const texts=await Promise.all(urls.map(u=>fetchPageText(u,pages).catch(()=>"")))
   return [home,...texts].filter(Boolean).join("\n\n---\n\n").slice(0,50000)
 }

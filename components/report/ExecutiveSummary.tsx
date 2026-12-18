@@ -2,7 +2,7 @@ import { PLATFORM_NAMES as PLATFORM_LABELS } from "@/lib/report/platform-labels"
 interface PlatformScore {
   platform: string
   score: number
-  citationRate: number
+  citationRate: number | null
   mentionCount: number
   totalQueries: number
 }

@@ -1,3 +1,4 @@
+import { escapeHtml } from "../lib/report/download-utils"
 import { task, wait } from "@trigger.dev/sdk/v3"
 import { Resend } from "resend"
 import { prisma } from "../lib/prisma"
@@ -52,8 +53,8 @@ export const freemiumSequence = task({
     await getResend().emails.send({
       from,
       to: email,
-      subject: `${scoreEmoji} KaliGEO: ${companyName} — score ${previewScore}/100 · ${previewScore < 30 ? "AI вас почти не видит" : "есть потенциал роста"}`,
-      html: emailTemplate1({ companyName, previewScore, previewUrl, auditUrl: auditLink(appUrl, scanId, 1), unsub, platformScores }),
+      subject: `${scoreEmoji} KaliGEO: ${companyName} — score ${previewScore}/100 · экспресс-выборка API`,
+      html: emailTemplate1({ companyName:escapeHtml(companyName), previewScore, previewUrl, auditUrl: auditLink(appUrl, scanId, 1), unsub, platformScores }),
     })
 
     // Email 2 — +24ч: образовательный
@@ -63,7 +64,7 @@ export const freemiumSequence = task({
       from,
       to: email,
       subject: `${companyName}: три направления проверки AI-видимости`,
-      html: emailTemplate2({ companyName, niche, auditUrl: auditLink(appUrl, scanId, 2), unsub }),
+      html: emailTemplate2({ companyName:escapeHtml(companyName), niche:escapeHtml(niche), auditUrl: auditLink(appUrl, scanId, 2), unsub }),
     })
 
     // Email 3 — +72ч: конкуренты
@@ -74,10 +75,8 @@ export const freemiumSequence = task({
     await getResend().emails.send({
       from,
       to: email,
-      subject: competitors3.length > 0
-        ? `${competitors3[0]} уже в топе AI-ответов. Как обогнать?`
-        : `Конкурент в вашей нише уже в топе AI-ответов`,
-      html: emailTemplate3({ companyName, niche, previewScore, auditUrl: auditLink(appUrl, scanId, 3), unsub, suggestedCompetitors: competitors3 }),
+      subject: `${companyName}: как проверить предполагаемые альтернативы`,
+      html: emailTemplate3({ companyName:escapeHtml(companyName), niche, previewScore, auditUrl: auditLink(appUrl, scanId, 3), unsub, suggestedCompetitors: competitors3.map(escapeHtml) }),
     })
 
     // Email 4 — +48ч (6й день): urgency
@@ -87,7 +86,7 @@ export const freemiumSequence = task({
       from,
       to: email,
       subject: `${companyName}: следующий шаг после быстрой проверки`,
-      html: emailTemplate4({ companyName, previewScore, auditUrl: auditLink(appUrl, scanId, 4), unsub }),
+      html: emailTemplate4({ companyName:escapeHtml(companyName), previewScore, auditUrl: auditLink(appUrl, scanId, 4), unsub }),
     })
 
     // Email 5 — +8 дней (14й день): re-engagement
@@ -97,7 +96,7 @@ export const freemiumSequence = task({
       from,
       to: email,
       subject: `${companyName}: как меняется AI-видимость в вашей нише`,
-      html: emailTemplate5({ companyName, niche, landingUrl, auditUrl: auditLink(appUrl, scanId, 5), unsub }),
+      html: emailTemplate5({ companyName:escapeHtml(companyName), niche:escapeHtml(niche), landingUrl, auditUrl: auditLink(appUrl, scanId, 5), unsub }),
     })
   },
 })
@@ -132,10 +131,10 @@ function emailTemplate1({
 }) {
   const color = previewScore >= 60 ? "#22c55e" : previewScore >= 30 ? "#f59e0b" : "#ef4444"
   const verdict =
-    previewScore < 20  ? "Критически низкая — AI игнорирует ваш бренд"
-    : previewScore < 30 ? "Низкая — конкуренты значительно опережают вас"
-    : previewScore < 60 ? "Средняя — есть серьёзный потенциал для роста"
-    : "Хорошая — но конкуренты могут опережать"
+    previewScore < 20  ? "Низкий индекс в экспресс-выборке"
+    : previewScore < 30 ? "Низкий индекс в экспресс-выборке"
+    : previewScore < 60 ? "Промежуточный индекс в экспресс-выборке"
+    : "Повышенный индекс в экспресс-выборке"
 
   const platformRows = Object.entries(platformScores).map(([name, s]) => {
     const pct = s.totalQueries > 0 ? Math.round((s.mentionCount / s.totalQueries) * 100) : 0
@@ -243,18 +242,18 @@ function emailTemplate3({
   const competitorList = suggestedCompetitors.slice(0, 3)
   const compSection = competitorList.length > 0
     ? `<div style="background:#fef2f2;border-radius:10px;padding:16px;margin:16px 0">
-        <p style="margin:0 0 10px;font-size:13px;font-weight:600;color:#dc2626">Вероятные конкуренты в AI-ответах:</p>
+        <p style="margin:0 0 10px;font-size:13px;font-weight:600;color:#dc2626">Предположенные альтернативы для проверки — не измеренный рейтинг:</p>
         ${competitorList.map((c) => `<div style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid rgba(220,38,38,.1)">
           <span style="font-size:13px;color:#374151;font-weight:500">${c}</span>
           <span style="margin-left:auto;font-size:11px;color:#dc2626;font-weight:600">конкурент</span>
         </div>`).join("")}
       </div>`
     : `<div style="background:#f9fafb;border-radius:8px;padding:16px;margin:16px 0">
-        <p style="margin:0;font-size:13px;color:#6b7280">В нише <em>"${niche.substring(0, 60)}"</em> есть компании с AI-score 65+. Полный аудит покажет кто именно.</p>
+        <p style="margin:0;font-size:13px;color:#6b7280">Для ниши «${niche.substring(0,60)}» бенчмарк не подтверждён. Для сравнения нужен утверждённый состав участников и сопоставимая панель.</p>
       </div>`
 
   return emailWrapper(`
-  <h2 style="font-size:20px;font-weight:700;margin:0 0 12px;color:#111827">Пока ${companyName} молчит, конкуренты растут</h2>
+  <h2 style="font-size:20px;font-weight:700;margin:0 0 12px;color:#111827">${companyName}: как проверить результаты выборки</h2>
 
   <div style="display:flex;justify-content:space-between;gap:12px;margin:16px 0">
     <div style="text-align:center;flex:1;background:#fef2f2;border:1px solid #fecaca;padding:16px;border-radius:10px">
@@ -262,21 +261,20 @@ function emailTemplate3({
       <div style="font-size:11px;color:#9ca3af;margin-top:4px">Ваш score</div>
     </div>
     <div style="text-align:center;flex:1;background:#f0fdf4;border:1px solid #86efac;padding:16px;border-radius:10px">
-      <div style="font-size:36px;font-weight:700;color:#22c55e;line-height:1">65+</div>
-      <div style="font-size:11px;color:#9ca3af;margin-top:4px">Топ ниши</div>
+      <div style="font-size:36px;font-weight:700;color:#22c55e;line-height:1">N/A</div>
+      <div style="font-size:11px;color:#9ca3af;margin-top:4px">Нишевой бенчмарк не измерен</div>
     </div>
   </div>
 
   ${compSection}
 
   <p style="font-size:14px;color:#374151;line-height:1.7;margin:16px 0">
-    Разрыв увеличивается каждый месяц. AI-алгоритмы обновляются — и каждое обновление закрепляет текущих лидеров.
-    Чем дольше ждать — тем дороже догонять.
+    По одному замеру нельзя установить динамику или преимущество конкурентов. Повторите сопоставимую панель с теми же условиями.
   </p>
 
   <div style="text-align:center;margin:24px 0;">
     <a href="${auditUrl}" style="display:inline-block;background:#0f172a;color:white;padding:13px 28px;border-radius:8px;text-decoration:none;font-weight:600;font-size:15px;">
-      Обогнать конкурентов →
+      Проверить полную панель →
     </a>
   </div>`, unsub)
 }
@@ -299,7 +297,7 @@ function emailTemplate4({
   </div>
 
   <p style="font-size:14px;color:#374151;line-height:1.6;">
-    Если хотите получить полный отчёт с анализом конкурентов, конкретными рекомендациями и 30/60/90-дневным планом — выберите подходящий тариф.
+    Полный аудит показывает результаты утверждённой панели и адресные проверки при наличии доказательств. При недостатке данных вывод обозначается N/A.
   </p>
 
   <div style="text-align:center;margin:24px 0;">
@@ -343,8 +341,7 @@ function emailTemplate5({
   </div>
 
   <p style="font-size:14px;color:#374151;line-height:1.7;margin:0 0 20px">
-    Если хотите увидеть полную картину: кто из конкурентов обгоняет вас, на каких платформах,
-    и получить конкретный план — полный аудит даст ответы на все эти вопросы.
+    Для более глубокой проверки согласуйте полный набор вопросов и условия измерения. Результат относится к этой панели, а не ко всему рынку.
   </p>
 
   <div style="text-align:center;margin:0">

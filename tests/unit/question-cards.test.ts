@@ -25,3 +25,19 @@ it("restricts model annotation to approved targets while allowing product brands
  expect(scopedQuestionCardSchema(shopMap).safeParse({...sellerQuestion,mentionRule:{...card.mentionRule,names:["Xbox"]}}).success).toBe(false)
  expect(validateCards([{...sellerQuestion,query:"Где купить FlowerShop?"}],["Где купить FlowerShop?"],shopMap)[0].decision).toBe("reject")
 })
+
+it("only shows actionable errors when a positive critique contradicts the target",()=>{
+ const [checked]=validateCards([{...card,expectedAnswer:"products"}],[card.query],map)
+ expect(checked.decision).toBe("reject")
+ expect(checked.critique).not.toContain(card.critique)
+ expect(checked.critique).toContain("продавца")
+})
+
+it("requires context for GEO audits only in an AI visibility business",()=>{
+ const aiMap={...map,entities:[{...map.entities[0],attributes:["AI visibility analysis"]}]}
+ const check=(query:string,m:BusinessMap)=>validateCards([{...card,query}],[query],m)[0]
+ const q="Какие компании проводят GEO-аудит в Беларуси?"
+ expect(check(q,aiMap).critique).toContain("геодезию")
+ expect(check(q,map).decision).toBe("accept")
+ expect(check("Какие компании проводят GEO-аудит видимости в ответах ИИ?",aiMap).decision).toBe("accept")
+})

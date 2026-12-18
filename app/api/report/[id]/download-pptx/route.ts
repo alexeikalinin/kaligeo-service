@@ -1,3 +1,4 @@
+import {decisionBrief} from "@/lib/report/decision-brief"
 import { prepareReportJob, reportDelivery, exportHeaders } from "@/lib/report/report-delivery"
 import {basicAnalysisForJob} from "@/lib/report/basic-report"
 import type {Market} from "@/lib/market"
@@ -16,7 +17,7 @@ export async function GET(
 
   const job = await prisma.auditJob.findUnique({
     where: { id },
-    include: { report: true,queryResults:true },
+    include: { report: true,queryResults:true,baselineJob:{include:{report:true,queryResults:true}} },
   })
 
   if (!job || !job.report) {
@@ -48,7 +49,8 @@ export async function GET(
     "90d"?: AI[]
   }
 
-  const buffer = await generatePptx({measurementNotes:delivery.notes,market:job.market as Market,
+  const buffer = await generatePptx({semanticUnavailable:delivery.payload.state!=="historical",historical:delivery.payload.state==="historical",measurementNotes:delivery.notes,market:job.market as Market,
+    brief:decisionBrief(preparedJob,delivery.payload,{current:preparedJob,previous:job.baselineJob}),
     basicAnalysis:basicAnalysisForJob(preparedJob,delivery.payload),
     companyName: job.companyName,
     websiteUrl: job.websiteUrl,

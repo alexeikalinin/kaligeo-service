@@ -1,11 +1,10 @@
 import {getMarketConfig,type Market} from "../../lib/market"
-import { put } from "@vercel/blob"
 import { prisma } from "../../lib/prisma"
 
-export async function renderAndUploadPdf(jobId: string): Promise<string> {
+export async function verifyReportPdf(jobId: string): Promise<Buffer> {
   const job = await prisma.auditJob.findUniqueOrThrow({
     where: { id: jobId },
-    include: { report: true, queryResults: true },
+    select: {market:true,report:{select:{id:true}}},
   })
 
   if (!job.report) throw new Error("Report data not found")
@@ -23,13 +22,8 @@ export async function renderAndUploadPdf(jobId: string): Promise<string> {
     throw new Error(`PDF generation failed: ${response.status}`)
   }
 
-  const pdfBuffer = await response.arrayBuffer()
-
-  const { url } = await put(`reports/${jobId}.pdf`, pdfBuffer, {
-    access: "public",
-    addRandomSuffix: true,
-    contentType: "application/pdf",
-  })
-
-  return url
+  // Delivery uses the token-protected download handler. Never publish a separate public copy.
+  const bytes = Buffer.from(await response.arrayBuffer())
+  if(bytes.subarray(0,5).toString()!=="%PDF-")throw Error("Invalid PDF response")
+  return bytes
 }

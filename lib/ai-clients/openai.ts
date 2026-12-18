@@ -1,3 +1,4 @@
+import { PLATFORM_NAMES } from "../report/platform-labels"
 import { responseMetadata } from "./response-metadata"
 import { MEASUREMENT_CONFIG } from "./measurement-config"
 import { captureAiUsage } from "../analysis/ai-meter"
@@ -19,7 +20,7 @@ async function measured(prompt: string, systemPrompt = AUDIT_SYSTEM_PROMPT, opti
     return {response:response.choices[0]?.message?.content ?? response.choices[0]?.message?.refusal ?? "",metadata:responseMetadata({dialect:"openai",model:response.model,id:response._request_id,responseId:response.id,finishReason:response.choices[0]?.finish_reason,refusal:response.choices[0]?.message?.refusal===undefined?undefined:!!response.choices[0]?.message?.refusal,inputTokens:response.usage?.prompt_tokens,outputTokens:response.usage?.completion_tokens})}
 }
 export const openaiClient: AIClient = {
-  name: "ChatGPT", isConfigured: () => !!process.env.OPENAI_API_KEY,
+  name: PLATFORM_NAMES.CHATGPT, isConfigured: () => !!process.env.OPENAI_API_KEY,
   queryMeasured: measured,
   async query(prompt, systemPrompt, options) { return (await measured(prompt, systemPrompt, options)).response },
 }

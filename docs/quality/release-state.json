@@ -1,10 +1,58 @@
 {
-  "label": "GEO update: 23/40 — 57%",
-  "completedCriteria": 23,
+  "label": "GEO update: 33/40 — 83%",
+  "completedCriteria": 33,
   "totalCriteria": 40,
-  "displayPercent": 57,
-  "releaseTag": "geo-update-23-of-40-57pct-2026-11-21",
+  "displayPercent": 83,
+  "releaseTag": "geo-update-33-of-40-83pct-owner-2026-12-18-probes",
   "rollbackTag": "backup/geo-before-update-2026-11-21",
   "rollbackCommit": "94c0eeb9fa1428ebe834602b29506da75afd102d",
-  "roadmap": "docs/quality/measurement-and-audit-roadmap-2026-11-19.md"
+  "roadmap": "docs/quality/measurement-and-audit-roadmap-2026-11-19.md",
+  "readinessScope": "Fixed roadmap acceptance criteria. Production component versions recorded separately.",
+  "lastPublishedLabel": "GEO update: 33/40 — 83%",
+  "componentDeployments": {
+    "relay": {
+      "label": "GEO update: 31/40 — 78%",
+      "releaseTag": "geo-update-31-of-40-78pct-relay-2026-12-09",
+      "commit": "43568278b7269074cf026d8843be55fbde5294e7",
+      "sourceSha256": "8dba1ee68ee53ecdac5869a954f4a29f151fbc449db401433cfe63c4cdedd883",
+      "deployedAt": "2026-12-09T08:36:43.760278+00:00"
+    },
+    "web": {
+      "label": "GEO update: 33/40 — 83%",
+      "releaseTag": "geo-update-33-of-40-83pct-owner-2026-12-18-probes",
+      "commit": "bc332d719fc82214935e7446aa0380adaec76828",
+      "deploymentId": "dpl_DizdMsMWAdj8JGPnabBUBfnoCMcY",
+      "previousDeployment": "dpl_4Fe8WBnqPSHHVm4CtJZ4d1GuQV3k",
+      "beforeRelease": "dpl_4zdrnzJtbtiXVQA9341K8UJtRqkf",
+      "deploymentChanged": true,
+      "deployedVersionReverified": true
+    },
+    "worker": {
+      "label": "GEO update: 33/40 — 83%",
+      "releaseTag": "geo-update-33-of-40-83pct-owner-2026-12-18",
+      "commit": "49ed836f4bf75d0521a3188ae5dda9daa58ba037",
+      "version": "20261218.5",
+      "previousVersion": "20261218.4",
+      "deploymentId": "85yrlt51",
+      "deploymentChanged": true,
+      "deployedVersionReverified": true
+    },
+    "gigachatRelay": {
+      "label": "GEO update: 33/40 — 83%",
+      "releaseTag": "geo-update-33-of-40-83pct-gigachat-2026-12-18",
+      "commit": "ce174204254542b647b8e9ba10bda7362612b12f",
+      "sourceSha256": "eac241f73466fb6be57a9e6b07bae1a0eb487c5782491fcbeaf6a111202ee883",
+      "activeSince": "2026-12-18T18:32:30+03:00",
+      "unit": "kaligeo-gigachat.service"
+    },
+    "landing": {
+      "label": "GEO update: 33/40 — 83%",
+      "releaseTag": "geo-update-33-of-40-83pct-owner-2026-12-18",
+      "commit": "49ed836f4bf75d0521a3188ae5dda9daa58ba037",
+      "service": "217638",
+      "path": "www/kaligeo.by/index.html",
+      "sha256": "7b057ae4c4db040d5b89a0caf47bcafe51685201c562130f22ef1e6e4c54892b",
+      "previousSha256": "3b8b91bd49063bd18630be963a317375f79197c207661d4da4f76a55ef020da6"
+    }
+  }
 }

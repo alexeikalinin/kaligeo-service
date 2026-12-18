@@ -1,6 +1,7 @@
 export type BillingProvider = "alfabank" | "yookassa"
 
 export interface ChargeResult {
+  uncertain?: boolean // Never retry automatically when settlement is unknown.
   ok: boolean
   error?: string
   /** Provider-side identifier for the charge (Alfa orderId / YooKassa payment id) */

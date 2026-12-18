@@ -1835,7 +1835,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
 (function(){
   /* ---------- Currency helpers ---------- */
   window.setCurrency = function(c){
-    const prices = {usd:[50,150,300],byn:[149,449,899],rub:[4900,14900,29900]};
+    const prices = {usd:[50,150,300],byn:[149,449,699],rub:[4900,14900,29900]};
     document.getElementById('btn-usd').classList.toggle('active', c==='usd');
     document.getElementById('btn-byn').classList.toggle('active', c==='byn');
     document.getElementById('btn-rub').classList.toggle('active', c==='rub');
@@ -1860,7 +1860,7 @@ height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>
   const PAY_PLANS = {
     'Базовый':  { amount: 149, amountKopecks: 14900 },
     'Стандарт': { amount: 449, amountKopecks: 44900 },
-    'Продвинутый': { amount: 899, amountKopecks: 89900 }
+    'Продвинутый': { amount: 699, amountKopecks: 69900 }
   };
   let _activePlan = null;
 
@@ -2191,7 +2191,7 @@ const PRICES = {
   byn: [
     '149<span class="cur cur-suf">BYN</span>',
     '449<span class="cur cur-suf">BYN</span>',
-    '899<span class="cur cur-suf">BYN</span><span class="amt-plus">+</span>'
+    '699<span class="cur cur-suf">BYN</span>'
   ],
   rub: [
     '4&nbsp;900<span class="cur cur-suf">₽</span>',
@@ -2201,7 +2201,7 @@ const PRICES = {
 };
 const PLAN_LABELS = {
   usd: ['Базовый ($50)', 'Стандарт ($150)', 'Продвинутый ($300+)'],
-  byn: ['Базовый (149 BYN)','Стандарт (449 BYN)','Продвинутый (899 BYN+)'],
+  byn: ['Базовый (149 BYN)','Стандарт (449 BYN)','Продвинутый (699 BYN)'],
   rub: ['Базовый (4 900 ₽)', 'Стандарт (14 900 ₽)', 'Продвинутый (29 900 ₽+)']
 };
 

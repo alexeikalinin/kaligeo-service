@@ -1,10 +1,13 @@
+import {BY_PRICES} from "@/lib/billing/prices"
 import { Metadata } from "next"
 import Link from "next/link"
 import { headers } from "next/headers"
 import { TIER_CONFIG } from "@/lib/gates"
 import { marketFromHost } from "@/lib/market"
+import { getRegion } from "@/lib/regions"
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://app.kaligeo.by/pricing" },
   title: "Тарифы — KaliGEO",
   description: "Узнайте, насколько ваш бренд виден AI-ассистентам. Разовый аудит или постоянный мониторинг.",
 }
@@ -13,10 +16,11 @@ const ONE_TIME_TIERS = ["BASIC", "STANDARD", "ADVANCED"] as const
 const SUBSCRIPTION_TIERS = ["MONITOR_START", "MONITOR_PRO", "MONITOR_AGENT"] as const
 
 // Features shown on pricing cards (in order)
-const ONE_TIME_FEATURES: { key: keyof typeof TIER_CONFIG.BASIC; label: string }[] = [
+const ONE_TIME_FEATURES: { key: keyof typeof TIER_CONFIG.BASIC|"fullAnswerJournal"|"addressedActions"; label: string }[] = [
   { key: "queryCount",        label: "Запросов к AI" },
   { key: "hasPdf",            label: "PDF-отчёт" },
-  { key: "hasActionPlan",     label: "План роста 30/60/90" },
+  { key: "fullAnswerJournal", label: "Полный журнал вопросов и ответов" },
+  { key: "addressedActions",   label: "Адресные действия при наличии доказательств" },
   { key: "hasCompetitorMatrix", label: "Матрица конкурентов" },
   { key: "hasRagSources",     label: "Источники (RAG)" },
   { key: "hasPostAuditChat",  label: "Чат с AI по отчёту" },
@@ -29,16 +33,9 @@ const SUB_FEATURES: { key: keyof typeof TIER_CONFIG.MONITOR_START; label: string
   { key: "hasComparison",        label: "Сравнение с прошлым" },
   { key: "hasMonitoringAlerts",  label: "Email-алерты при падении" },
   { key: "hasPdf",               label: "PDF-отчёт" },
-  { key: "hasActionPlan",        label: "План роста 30/60/90" },
+  { key: "hasActionPlan",        label: "Адресные рекомендации по evidence" },
   { key: "hasAnalysisAgent",     label: "AI-агент анализа" },
 ]
-
-function featureValue(val: unknown): string {
-  if (typeof val === "boolean") return val ? "✓" : "—"
-  if (typeof val === "number") return String(val)
-  if (val === Infinity) return "∞"
-  return String(val)
-}
 
 function isTicked(val: unknown): boolean {
   if (typeof val === "boolean") return val
@@ -52,6 +49,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
   const host = (await headers()).get("host")
   const market = marketFromHost(host)
   const isByn = market === "by"
+  const prices=getRegion(market).prices
 
   return (
     <div style={{ background: "var(--bone)", minHeight: "100vh" }}>
@@ -104,7 +102,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             Платите один раз.<br />Отчёт ваш навсегда.
           </h1>
           <p style={{ fontSize: "16px", color: "var(--ink-3)", maxWidth: "480px", margin: "0 auto" }}>
-            У конкурентов — {isByn ? "970 BYN/мес" : "29 990 ₽/мес"} за подписку. У нас — разовый аудит с полным отчётом.
+            Выберите объём разового аудита или подписку на повторные измерения.
           </p>
         </div>
 
@@ -123,7 +121,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             Разовый аудит
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {ONE_TIME_TIERS.map((tier, idx) => {
+            {ONE_TIME_TIERS.map((tier) => {
               const cfg = TIER_CONFIG[tier]
               const isPopular = tier === "STANDARD"
               const isPremium = tier === "ADVANCED"
@@ -184,31 +182,17 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                         lineHeight: 1,
                       }}
                     >
-                      {isByn ? cfg.priceLabelByn : cfg.priceLabel}
+                      {prices[tier.toLowerCase() as keyof typeof prices].label}
                     </p>
                     <p style={{ fontSize: "12px", color: isPremium ? "var(--bone-2)" : "var(--ink-3)" }}>
                       единовременно
                     </p>
-                    {isPremium && (
-                      <p
-                        style={{
-                          fontSize: "11px",
-                          color: "var(--accent)",
-                          marginTop: "4px",
-                          fontFamily: "var(--font-mono)",
-                          textDecoration: "line-through",
-                          textDecorationColor: "rgba(200,242,74,0.5)",
-                        }}
-                      >
-                        {isByn ? "970 BYN/мес у конкурентов" : "29 990 ₽/мес у конкурентов"}
-                      </p>
-                    )}
                   </div>
 
                   <ul style={{ flex: 1, listStyle: "none", padding: 0, margin: "0 0 24px", display: "flex", flexDirection: "column", gap: "10px" }}>
                     {ONE_TIME_FEATURES.map(({ key, label }) => {
                       const val = cfg[key as keyof typeof cfg]
-                      const active = isTicked(val)
+                      const active = key==="fullAnswerJournal"||key==="addressedActions"||isTicked(val)
                       return (
                         <li
                           key={key}
@@ -234,7 +218,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                           >
                             {active ? "✓" : "—"}
                           </span>
-                          {key === "queryCount" ? `${cfg.queryCount} запросов к AI` : label}
+                          {key==="hasPostAuditChat"?`Чат по отчёту · ${cfg.chatMessageLimit} вопросов на 30 дней`:key === "queryCount" ? `Вопросов: ${cfg.queryCount} · API-платформ: ${cfg.platforms.length}` : key==="hasCompetitorMatrix"&&tier==="BASIC"?"До трёх альтернатив из исходных ответов":label}
                         </li>
                       )
                     })}
@@ -272,7 +256,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
             <span style={{ fontSize: "20px", flexShrink: 0 }}>💡</span>
             <p style={{ fontSize: "13px", color: "var(--ink-2)", lineHeight: 1.6, margin: 0 }}>
               <strong style={{ color: "var(--ink)" }}>VisioBrand Про стоит {isByn ? "970 BYN/мес" : "29 990 ₽/мес"}</strong> — это {isByn ? "11 640 BYN" : "359 880 ₽"} в год за подписку.
-              Наш Агентский аудит — разово {isByn ? "899 BYN" : "27 900 ₽"}, отчёт остаётся у вас навсегда.
+              Наш Агентский аудит — разово {isByn ? BY_PRICES.ADVANCED+" BYN" : "27 900 ₽"}, отчёт остаётся у вас навсегда.
               Нужен мониторинг? Есть подписочные тарифы ниже.
             </p>
           </div>
@@ -338,6 +322,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                   </div>
 
                   <ul style={{ flex: 1, listStyle: "none", padding: 0, margin: "0 0 24px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                    <li>Чат по каждому отчёту · {cfg.chatMessageLimit} вопросов на 30 дней</li>
                     {SUB_FEATURES.map(({ key, label }) => {
                       const val = cfg[key as keyof typeof cfg]
                       const active = isTicked(val)

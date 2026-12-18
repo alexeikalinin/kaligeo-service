@@ -4,7 +4,10 @@ import { z } from "zod"
 import { runWebsiteAnalysisAgent } from "@/lib/agents/website-analysis-agent"
 import { CHAT_MODEL } from "@/lib/models"
 
-const SYSTEM_PROMPT = `Ты — ИИ-ассистент сервиса KaliGEO. Твоя задача — помочь клиенту запустить AI-аудит видимости его бренда в поисковых ИИ-системах (ChatGPT, Claude, Gemini, Perplexity, DeepSeek, YandexGPT, GigaChat).
+const SYSTEM_PROMPT = `Ты — ИИ-ассистент сервиса KaliGEO. Твоя задача — помочь клиенту запустить AI-аудит видимости его бренда на утверждённой панели вопросов в доступных API-режимах.
+Называй OpenAI API, Claude API, Gemini API, Perplexity API, DeepSeek API, YandexGPT API (relay), GigaChat API, Grok API и YandexGPT Lite API (relay) только при наличии в выбранном наборе.
+Не называй YandexGPT Lite API «Алисой» или Поиском с Алисой. API не представляет автоматически ChatGPT Search, AI Overviews или другие пользовательские приложения.
+Упоминания, рекомендации и citations — разные показатели. Нулевой результат в выборке не доказывает отсутствие бренда во всех AI-системах или потерю клиентов. Не обещай рост, сроки эффекта или установленную причину без evidence.
 
 Веди непринуждённый диалог. Задавай вопросы по одному, не все сразу.
 

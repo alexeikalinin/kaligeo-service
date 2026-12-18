@@ -1,3 +1,5 @@
+import {settledMonitorOrder} from "@/lib/billing/monitor-price"
+import { byTestStatus, isByTestId } from "@/lib/billing/by-test"
 /**
  * GET /api/payment/status?jobId=<id>
  *
@@ -34,7 +36,7 @@ export async function GET(req: NextRequest) {
 
   const job = await prisma.auditJob.findUnique({
     where: { id: jobId },
-    select: { id: true, tier: true, companyName: true, paidAt: true, alfaBankOrderId: true, market: true, clientId: true },
+    select: { id: true, createdAt: true, tier: true, companyName: true, paidAt: true, alfaBankOrderId: true, quotedMinor:true, market: true, clientId: true },
   })
 
   if (!job) {
@@ -63,7 +65,11 @@ export async function GET(req: NextRequest) {
   let paymentMethodId: string | undefined
 
   try {
-    if (provider === "yookassa") {
+    if (isByTestId(job.id)) {
+      const result = await byTestStatus(job)
+      paid = result.paid
+      orderStatus = result.orderStatus
+    } else if (provider === "yookassa") {
       const payment = await getYooKassaPayment(job.alfaBankOrderId)
       paid = !!payment && (payment.paid || payment.status === "succeeded")
       if (payment?.payment_method?.saved) paymentMethodId = payment.payment_method.id
@@ -71,7 +77,7 @@ export async function GET(req: NextRequest) {
     } else {
       const merchant = merchantForMarket(market)
       const result = await getOrderStatus(merchant, job.alfaBankOrderId)
-      paid = result.paid
+      paid = job.tier.startsWith("MONITOR_") ? settledMonitorOrder({...job,market},result) : result.paid
       orderStatus = result.orderStatus
       errorCode = result.errorCode
       errorMessage = result.errorMessage
@@ -90,7 +96,7 @@ export async function GET(req: NextRequest) {
 
     if (updated.count > 0) {
       await tasks.trigger<typeof auditPipeline>("audit-pipeline", { jobId: job.id })
-      notifyAuditStarted({market:job.market as "by"|"ru",
+      notifyAuditStarted({createdAt:job.createdAt,market:job.market as "by"|"ru",
         companyName: job.companyName,
         tier: job.tier,
         jobId: job.id,

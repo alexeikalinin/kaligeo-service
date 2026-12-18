@@ -32,18 +32,18 @@ export function readMeasurementPassport(snapshot: unknown): MeasurementPassport 
   return value?.version === "measurement-passport-v1" && typeof value.hash === "string" && Array.isArray(value.surfaces) ? value : null
 }
 /** Shared text for UI and every export. Never infer historical models from today's config. */
-export function measurementNotes(snapshot: unknown, overrides?:{facts?:string[];questionCoverage?:string[]}): string[] {
+export function measurementNotes(snapshot: unknown, overrides?:{facts?:string[];questionCoverage?:string[];recommendation?:string[];citations?:string[];entitySoV?:string[]}): string[] {
   const p = readMeasurementPassport(snapshot)
   const auxiliary=[...(overrides?.questionCoverage??panelCoverageNotes(snapshot)),...(overrides?.facts??factsNotes(snapshot)),...renderedAuditNotes(snapshot)]
-  if (!p) return [...auxiliary,...technicalAuditNotes(snapshot),"Паспорт исторического измерения не сохранён: модель, режим поиска и фактическая география не подтверждены.", ...citationMetricNotes(snapshot)]
+  if (!p) return [...auxiliary,...technicalAuditNotes(snapshot),"Паспорт исторического измерения не сохранён: модель, режим поиска и фактическая география не подтверждены.", ...(overrides?.citations??citationMetricNotes(snapshot))]
   return [
     ...auxiliary,
     ...technicalAuditNotes(snapshot),
     ...searchPilotNotes(snapshot),
-    ...entitySoVNotes(snapshot),
-    ...recommendationNotes(snapshot),
+    ...(overrides?.entitySoV??entitySoVNotes(snapshot)),
+    ...(overrides?.recommendation??recommendationNotes(snapshot)),
     ...repeatNotes(snapshot),
-    ...citationMetricNotes(snapshot),
+    ...(overrides?.citations??citationMetricNotes(snapshot)),
     ...modelIdentityNotes(snapshot),
     `Паспорт: ${p.version}; конфигурация ${p.configVersion}; ${p.hash}.`,
     ...p.surfaces.map(s => `${s.platform}: ${s.provider}, запрошенная модель ${s.model??"не управляется/не раскрывается API"}; ${s.search ? "API с поиском" : "API без поиска"}; native citations: ${s.nativeCitations ? "поддерживаются" : "не поддерживаются"}; лимит ${s.maxOutputTokens===null?"не управляется API":s.maxOutputTokens??"не сохранён"} токенов; temperature ${s.temperature===undefined?"не сохранена":s.temperature===null?"не задана (default провайдера неизвестен)":s.temperature}.`),

@@ -12,7 +12,11 @@ export async function auditTechnicalSite(websiteUrl:string,maxPages=8):Promise<T
  const add=(raw:string,base:string)=>{
   try{const u=new URL(raw.replace(/&amp;/g,"&"),base);u.hash="";if(u.origin===origin&&!u.search&&!/\.(?:pdf|zip|png|jpe?g|svg|css|js)$/i.test(u.pathname))candidates.add(u.href)}catch{/* invalid link */}
  }
- if(home){for(const m of home.body.matchAll(/<a\b[^>]*>/gi)){const href=htmlAttributes(m[0]).href;if(href)add(href,home.url)}}
+ if(home){
+  // Markup-looking strings inside scripts/comments are not navigable page links.
+  const markup=home.body.replace(/<!--[\s\S]*?-->|<(script|style|textarea|title)\b[^>]*>[\s\S]*?<\/\1\s*>/gi,"")
+  for(const m of markup.matchAll(/<a\b[^>]*>/gi)){const href=htmlAttributes(m[0]).href;if(href)add(href,home.url)}
+ }
  let sitemapStatus="unknown"
  try{
   const sitemap=await fetchPublicPage(`${origin}/sitemap.xml`)

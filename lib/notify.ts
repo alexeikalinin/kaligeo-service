@@ -1,3 +1,5 @@
+import { jobLabel } from "./job-label"
+const escapeTg = (s:string) => s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;")
 import {getMarketConfig,type Market} from "./market"
 import { Resend } from "resend"
 
@@ -5,17 +7,23 @@ function getResend() {
   return new Resend(process.env.RESEND_API_KEY ?? "re_placeholder")
 }
 
-async function sendTelegram(text: string): Promise<void> {
+export async function notifyProviderReserve(risks:string[]){
+ await sendTelegram("KaliGEO · Проверьте остатки и доступ к ИИ\n"+risks.map(escapeTg).join("\n")+"\nКабинет владельца → Расходы ИИ",true)
+}
+
+async function sendTelegram(text: string, strict=false): Promise<void> {
   const token = process.env.ADMIN_TELEGRAM_BOT_TOKEN
   const chatId = process.env.ADMIN_TELEGRAM_CHAT_ID
-  if (!token || !chatId) return
+  if (!token || !chatId) { if(strict)throw Error("Не настроен Telegram владельца"); return }
   try {
-    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+    const response=await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML" }),
+      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", link_preview_options: { is_disabled: true } }),
     })
+    if(strict&&(!response.ok||!(await response.json()).ok))throw Error()
   } catch {
+    if(strict)throw Error("Не доставлено уведомление об остатках ИИ")
     // non-fatal
   }
 }
@@ -53,6 +61,7 @@ export async function notifyNewAuditRequest(opts: {
   clientNumber: number | null
   market: Market
   jobId: string
+  createdAt?: Date
 }) {
   const { companyName, clientEmail, websiteUrl, tier, clientNumber, jobId } = opts
   const clientTag = clientNumber ? `KG-${String(clientNumber).padStart(3, "0")}` : "новый"
@@ -60,11 +69,11 @@ export async function notifyNewAuditRequest(opts: {
 
   const tg = [
     `📥 <b>Новая заявка</b>`,
+    jobLabel(jobId,opts.createdAt),
     `Контур: ${new URL(getMarketConfig(opts.market).landingUrl).hostname}`,
-    `Клиент: ${clientTag} · ${companyName}`,
+    `Компания · ${escapeTg(companyName)}`,
     `Тариф: ${tier}`,
-    `Email: ${clientEmail}`,
-    `Сайт: ${websiteUrl}`,
+    `Сайт · ${escapeTg(websiteUrl)}`,
     `👉 Открыть заявку: ${adminUrl}`,
   ].join("\n")
   await sendTelegram(tg)
@@ -93,12 +102,13 @@ export async function notifyAuditStarted(opts: {
   companyName: string
   tier: string
   jobId: string
+  createdAt?: Date
   market: Market
 }) {
   const { companyName, tier, jobId } = opts
   const jobUrl = `${getMarketConfig(opts.market).appUrl}/admin/jobs/${jobId}`
 
-  const tg = `▶️ <b>Аудит запущен</b>\n${companyName} · ${tier}\n${jobUrl}`
+  const tg = `💳 <b>Оплата подтверждена</b>\n${jobLabel(jobId,opts.createdAt)}\n${escapeTg(companyName)} · ${tier}\nПодготовка поставлена в очередь. Опрос ИИ начнётся после согласования.\n${jobUrl}`
   await sendTelegram(tg)
 }
 
@@ -111,6 +121,7 @@ export async function notifyAuditCompleted(opts: {
   overallScore: number
   reportUrl: string
   jobId: string
+  createdAt?: Date
   isFollowUp?: boolean
   market: Market
 }) {
@@ -120,10 +131,10 @@ export async function notifyAuditCompleted(opts: {
 
   const tg = [
     `${emoji} <b>${label}</b>`,
-    `${companyName} · ${tier}`,
+    jobLabel(opts.jobId,opts.createdAt),
+    `${escapeTg(companyName)} · ${tier}`,
     `Score: ${overallScore}/100`,
-    `Email клиента: ${clientEmail}`,
-    `Отчёт: ${reportUrl}`,
+    `${getMarketConfig(opts.market).appUrl}/admin/jobs/${opts.jobId}/report`,
   ].join("\n")
   await sendTelegram(tg)
 
@@ -182,6 +193,7 @@ export async function notifyAuditFailed(opts: {
   companyName: string
   tier: string
   jobId: string
+  createdAt?: Date
   market: Market
   errorMessage?: string
 }) {
@@ -189,9 +201,10 @@ export async function notifyAuditFailed(opts: {
   const jobUrl = `${getMarketConfig(opts.market).appUrl}/admin/jobs/${jobId}`
 
   const tg = [
-    `🔴 <b>Аудит упал</b>`,
-    `${companyName} · ${tier}`,
-    errorMessage ? `Ошибка: ${errorMessage.slice(0, 200)}` : "",
+    `🔴 <b>Аудит остановлен</b>`,
+    jobLabel(opts.jobId,opts.createdAt),
+    `${escapeTg(companyName)} · ${tier}`,
+    errorMessage ? `Ошибка: ${escapeTg(errorMessage.slice(0, 200))}` : "",
     jobUrl,
   ].filter(Boolean).join("\n")
   await sendTelegram(tg)

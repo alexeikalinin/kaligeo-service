@@ -1,9 +1,13 @@
+import {BriefPages} from "./BriefPages"
+import type {DecisionBrief} from "@/lib/report/decision-brief"
+import { HISTORICAL_REPORT_TITLE, HISTORICAL_REPORT_DESCRIPTION } from "@/lib/report/report-state"
 import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
 import type {BasicAnalysis} from "@/lib/report/basic-analysis"
 import {BasicPDFDocument} from "./BasicPDFDocument"
 import type { EntityMeasurement } from "@/lib/analysis/entity-visibility"
 import {
   Document,
+  Link,
   Page,
   Text,
   View,
@@ -19,10 +23,10 @@ Font.register({ family: "PTSans-Bold", src: path.join(process.cwd(), "public/fon
 interface PlatformScore {
   platform: string
   score: number
-  citationRate: number
+  citationRate: number | null
   totalQueries: number
   mentionCount: number
-  positiveCount: number
+  positiveCount: number | null
 }
 
 interface CompetitorEntry {
@@ -53,7 +57,9 @@ interface ActionPlan {
 }
 
 export interface ReportData {
+  historical?:boolean
   measurementNotes?:string[]
+  brief?:DecisionBrief
   basicAnalysis?:BasicAnalysis
   reportUrl?:string
   entityMeasurements?:EntityMeasurement[]
@@ -89,7 +95,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 64,
     color: "#ffffff",
   },
-  brand: { fontSize: 14, fontFamily: "PTSans-Bold", color: "#94a3b8", letterSpacing: 2 },
+  brand: { fontSize: 15, fontFamily: "PTSans", color: "#C8F24A" },
   coverTitle: { fontSize: 32, fontFamily: "PTSans-Bold", color: "#ffffff", marginTop: 48 },
   coverSubtitle: { fontSize: 14, color: "#94a3b8", marginTop: 8 },
   scoreCircle: {
@@ -103,7 +109,7 @@ const styles = StyleSheet.create({
   },
   scoreBig: { fontSize: 48, fontFamily: "PTSans-Bold", color: "#ffffff" },
   scoreLabel: { fontSize: 11, color: "#94a3b8", marginTop: 4 },
-  coverMeta: { marginTop: 48, color: "#64748b", fontSize: 10 },
+  coverMeta: { marginTop: 14, color: "#CBD5E1", fontSize: 12 },
   sectionTitle: {
     fontSize: 14,
     fontFamily: "PTSans-Bold",
@@ -208,23 +214,47 @@ function CoverPage({ data }: { data: ReportData }) {
   return (
     <Page size="A4" style={styles.coverPage}>
       <Text style={styles.brand}>KALIGEO</Text>
-      <Text style={styles.coverTitle}>{data.companyName}</Text>
-      <Text style={styles.coverSubtitle}>AI Search Visibility Audit</Text>
-      <View style={styles.scoreCircle}>
-        <Text style={[styles.scoreBig, { color: scoreColor(data.overallScore) }]}>
+      <Text style={[styles.coverTitle,...(data.historical?[{marginTop:32}]:[])]}>{data.companyName}</Text>
+      <Text style={styles.coverSubtitle}>{data.historical?HISTORICAL_REPORT_TITLE:"Видимость в ответах ИИ"}</Text>
+      {data.historical?<Text style={[styles.coverMeta,{marginTop:12,lineHeight:1.5,color:"#94a3b8"}]}>{HISTORICAL_REPORT_DESCRIPTION}</Text>:null}
+      <View style={[styles.scoreCircle,...(data.historical?[{marginTop:24}]:[])]}>
+        <Text style={[styles.scoreBig, { color: data.measurementMode?"#C8F24A":scoreColor(data.overallScore) }]}>
           {data.overallScore}
         </Text>
-        <Text style={styles.scoreLabel}>/ 100{data.measurementMode?" — доля ответов с выбранной целевой сущностью":""}</Text>
+        <Text style={styles.scoreLabel}>{data.measurementMode?"% ответов":"/ 100"}</Text>
       </View>
+      {data.historical||data.measurementMode?<Text style={[styles.scoreLabel,{marginTop:12,maxWidth:360}]}>{data.historical?"Сохранённый архивный индекс":"Доля упоминаний в ответах без подсказки бренда"}</Text>:null}
       <Text style={[styles.coverMeta, { marginTop: 24 }]}>Ниша: {data.niche}</Text>
       <Text style={styles.coverMeta}>Сайт: {data.websiteUrl}</Text>
       <Text style={styles.coverMeta}>Тариф: {data.tier}</Text>
       <Text style={[styles.coverMeta, { marginTop: 24 }]}>{date}</Text>
+      {data.brief&&<Text style={[styles.coverMeta,{marginTop:30}]}>{data.brief.sections[0]?.lines[0]}</Text>}
+      {data.reportUrl&&data.brief&&<Link style={{marginTop:18,color:"#C8F24A",fontSize:12}} src={data.reportUrl}>Открыть отчёт и журнал ответов</Link>}
       {data.coverage?.some(p => p.answered < p.expected) && <Text style={[styles.coverMeta, { color: "#fbbf24", marginTop: 16 }]}>
         Проверка выполнена частично: {data.coverage.filter(p => p.answered < p.expected).map(p => `${PLATFORM_NAMES[p.platform] ?? p.platform}: ${p.answered}/${p.expected}`).join("; ")}. Оценка рассчитана только по полученным ответам.
       </Text>}
     </Page>
   )
+}
+
+function AudiencePage({data}:{data:ReportData}) {
+  const segments = data.entityMeasurements ?? []
+  return <Page size="A4" style={styles.page}>
+    <Text style={styles.sectionTitle}>Видимость по аудиториям</Text>
+    <Text style={{lineHeight:1.4,marginBottom:15}}>Полоса показывает долю ответов с упоминанием среди вопросов каждой аудитории. Вопросы с названием бренда исключены. Малые выборки требуют повторной проверки.</Text>
+    {segments.map((m,i)=><View key={i} wrap={false} style={{marginBottom:14,padding:12,backgroundColor:"#f6f8f6"}}>
+      <Text style={{fontFamily:"PTSans-Bold",fontSize:13}}>{m.name} · {m.audienceName}</Text>
+      <Text style={{marginTop:4,marginBottom:9,color:"#395449"}}>{m.metric==="seller"?"Продавец":m.metric==="company"?"Компания":"Продукт"} · {m.rate===null?"Нет измерений":`${m.mentions} из ${m.answers} ответов (${m.rate}%)`}</Text>
+      {m.platforms.map(p=><View key={p.platform} style={{flexDirection:"row",alignItems:"center",marginBottom:5}}>
+        <Text style={{width:154}}>{PLATFORM_NAMES[p.platform]??p.platform}</Text>
+        <View style={{width:200,height:6,backgroundColor:"#dfe7df"}}>
+          <View style={{width:p.answers?200*p.mentions/p.answers:0,height:6,backgroundColor:"#367654"}}/>
+        </View>
+        <Text style={{width:100,textAlign:"right"}}>{p.answers?`${p.mentions}/${p.answers}   ·   ${p.rate}%`:"Нет ответов"}</Text>
+      </View>)}
+    </View>)}
+    <Text style={{fontSize:9,color:"#476151"}}>Состав вопросов в группах различается. Частота упоминаний не показывает объём продаж или количество обращений.</Text>
+  </Page>
 }
 
 function PlatformScoresPage({ data }: { data: ReportData }) {
@@ -240,12 +270,12 @@ function PlatformScoresPage({ data }: { data: ReportData }) {
           {pair.map((s) => (
             <View key={s.platform} style={styles.card}>
               <Text style={styles.cardTitle}>{PLATFORM_NAMES[s.platform] ?? s.platform}</Text>
-              <Text style={[styles.cardValue, { color: scoreColor(s.score) }]}>{s.score}</Text>
+              <Text style={[styles.cardValue, { color: scoreColor(s.score) }]}>{s.score}{data.measurementMode?"%":""}</Text>
               <Text style={styles.cardSub}>Доля упоминаний: {s.totalQueries ? Math.round(100*s.mentionCount/s.totalQueries) : "—"}%</Text>
               <Text style={styles.cardSub}>
                 Упоминаний: {s.mentionCount} / {s.totalQueries} запросов
               </Text>
-              <Text style={styles.cardSub}>Позитивных: {s.positiveCount}</Text>
+              <Text style={styles.cardSub}>{s.positiveCount == null ? "Тональность: N/A — не измерена" : `Позитивных: ${s.positiveCount}`}</Text>
             </View>
           ))}
           {pair.length === 1 && <View style={styles.card} />}
@@ -345,16 +375,17 @@ function ActionPlanPage({ data }: { data: ReportData }) {
 }
 
 export function ReportPDFDocument({ data }: { data: ReportData }) {
-  if(data.basicAnalysis)return <BasicPDFDocument analysis={data.basicAnalysis} websiteUrl={data.websiteUrl} date={new Date(data.createdAt).toLocaleDateString("ru-RU",{timeZone:"Europe/Minsk"})} reportUrl={data.reportUrl}/>
+  if(data.basicAnalysis)return <BasicPDFDocument brief={data.brief} tier={data.tier} analysis={data.basicAnalysis} websiteUrl={data.websiteUrl} date={new Date(data.createdAt).toLocaleDateString("ru-RU",{timeZone:"Europe/Minsk"})} reportUrl={data.reportUrl}/>
   return (
-    <Document title={`KaliGEO Audit — ${data.companyName}`} author="KaliGEO">
+    <Document title={`${data.historical?"KaliGEO Archive":"KaliGEO Audit"} — ${data.companyName}`} author="KaliGEO">
       <CoverPage data={data} />
-      <Page size="A4" style={styles.page}><Text style={styles.coverSubtitle}>Паспорт измерения</Text>{data.measurementNotes?.map((note,i)=><Text key={i} style={{marginTop:12,fontSize:10}}>{note}</Text>)}</Page>
-      {data.entityMeasurements?.length ? <Page size="A4" style={styles.page}><Text style={styles.coverSubtitle}>Видимость выбранных сущностей</Text><Text>Компания, продукты и продавец учитываются отдельно. Прямые брендовые вопросы исключены из сводного индекса. Частота упоминаний не доказывает причины отсутствия или качество продукта.</Text>{data.entityMeasurements.map((m,i)=><View key={i} style={{marginTop:14}}><Text>{m.name} — {m.audienceName} — {m.metric}</Text><Text>{m.rate===null?"Не измерено":`${m.mentions}/${m.answers} ответов (${m.rate}%)`}</Text>{m.platforms.map(p=><Text key={p.platform}>{PLATFORM_NAMES[p.platform] ?? p.platform}: {p.mentions}/{p.answers}</Text>)}</View>)}</Page>:null}
+      {data.brief&&<BriefPages brief={data.brief}/>}
+      {data.entityMeasurements?.length ? <AudiencePage data={data}/> : null}
       <PlatformScoresPage data={data} />
       {data.competitorMatrix.length > 0 && <CompetitorMatrixPage data={data} />}
       {data.weakPoints.some((w) => w.detected) && <WeakPointsPage data={data} />}
-      <ActionPlanPage data={data} />
+      {(["30d","60d","90d"] as const).some(period=>data.actionPlan[period].length>0)&&<ActionPlanPage data={data} />}
+      <Page size="A4" style={styles.page}><Text fixed style={styles.sectionTitle}>Паспорт измерения</Text>{data.measurementNotes?.map((note,i)=><Text key={i} hyphenationCallback={word=>[word]} style={{marginTop:7,fontSize:9,lineHeight:1.2}}>{note}</Text>)}</Page>
     </Document>
   )
 }

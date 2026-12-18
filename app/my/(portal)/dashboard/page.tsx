@@ -7,11 +7,13 @@ import { prisma } from "@/lib/prisma"
 import { getTierConfig, type Tier } from "@/lib/gates"
 import Link from "next/link"
 import { marketFromHost } from "@/lib/market"
+import MonitoringProgress from "./monitoring-progress"
 import CommandHero from "@/components/portal/CommandHero"
 import MetricPill from "@/components/portal/MetricPill"
 import AuditCard from "@/components/portal/AuditCard"
 import PlatformCoverageGrid from "@/components/portal/PlatformCoverageGrid"
 import QuickActions from "@/components/portal/QuickActions"
+import { hasPartialBasicAuditMarker } from "@/lib/report/partial-audit"
 
 export const metadata: Metadata = {
   title: "Личный кабинет — KaliGEO",
@@ -50,11 +52,11 @@ export default async function DashboardPage() {
   ])
 
   const latestJob = jobs[0]
-  const previousJob = jobs.slice(1).find((job) => job.websiteUrl.replace(/\/$/, "") === latestJob?.websiteUrl.replace(/\/$/, ""))
+  const previousJob = jobs.slice(1).find((job) => job.tier===latestJob?.tier && job.subscriptionId===latestJob?.subscriptionId && job.websiteUrl.replace(/\/$/, "") === latestJob?.websiteUrl.replace(/\/$/, ""))
   const latestReport = latestJob?.report
   const latestScore = latestReport?.overallScore ?? null
   const previousScore = previousJob?.report?.overallScore ?? null
-  const delta = latestScore !== null && previousScore !== null ? latestScore - previousScore : null
+  const delta = !latestJob?.subscriptionId && latestScore !== null && previousScore !== null ? latestScore - previousScore : null
 
   // Compute metrics from latest report
   type VisScore = { score: number; mentionCount: number; totalQueries: number; positiveCount?: number }
@@ -101,6 +103,7 @@ export default async function DashboardPage() {
         <span style={{ fontSize: "12px", color: "var(--ink-3)", flexShrink: 0 }}>{today}</span>
       </div>
 
+      {await MonitoringProgress({clientId,market})}
       {/* CommandHero or empty state */}
       {latestJob && latestScore !== null ? (
         <CommandHero
@@ -127,9 +130,9 @@ export default async function DashboardPage() {
             accent={coveredCount === platformCount}
           />
           <MetricPill
-            label="Средний скор"
+            label="Последний результат"
             value={latestScore !== null ? `${latestScore}` : "—"}
-            sub={delta !== null ? (delta > 0 ? `↑ +${delta} за аудит` : `↓ ${delta} за аудит`) : "Первый аудит"}
+            sub={delta !== null ? (delta === 0 ? "Без изменений" : delta > 0 ? `↑ +${delta} за аудит` : `↓ ${delta} за аудит`) : latestJob?.subscriptionId ? "Динамика в мониторинге" : "Первый аудит"}
             accent={latestScore !== null && latestScore >= 60}
           />
           {sentimentScore !== null && (
@@ -178,10 +181,10 @@ export default async function DashboardPage() {
           >
             {jobs.map((job, i) => {
               const score = job.report?.overallScore ?? 0
-              const prevScore = jobs.slice(i + 1).find((older) => older.websiteUrl.replace(/\/$/, "") === job.websiteUrl.replace(/\/$/, ""))?.report?.overallScore ?? null
-              const d = prevScore !== null ? score - prevScore : null
+              const prevScore = jobs.slice(i + 1).find((older) => older.tier===job.tier && older.subscriptionId===job.subscriptionId && older.websiteUrl.replace(/\/$/, "") === job.websiteUrl.replace(/\/$/, ""))?.report?.overallScore ?? null
+              const d = !job.subscriptionId && prevScore !== null ? score - prevScore : null
               return (
-                <AuditCard
+                <div key={job.id}><AuditCard
                   key={job.id}
                   jobId={job.id}
                   reportToken={job.reportToken}
@@ -192,7 +195,7 @@ export default async function DashboardPage() {
                   tier={job.tier}
                   completedAt={job.completedAt}
                   isLatest={i === 0}
-                />
+                /><Link href={`/my/audits/${job.id}?chat=1`} className="inline-block px-5 pb-3 underline text-sm">AI-консультант и история переписки →</Link></div>
               )
             })}
           </div>
@@ -201,17 +204,17 @@ export default async function DashboardPage() {
 
       {activeJobs.length > 0 && <section>
         <SectionTitle>Текущие заказы</SectionTitle>
-        <div className="space-y-3">{activeJobs.map(job => <Link key={job.id} href={`/audit/${job.id}`} className="block border rounded-lg p-4" style={{ borderColor: "var(--rule)" }}>
-          {job.companyName} · {job.tier} · {job.status === "FAILED" ? "Ошибка выполнения — повторная оплата не нужна" : job.status === "PENDING_PAYMENT" ? "Ожидает оплаты" : "Выполняется"}
-          {job.status === "FAILED" && <AuditFailureNotice message={job.errorMessage} />}
+        <div className="space-y-3">{activeJobs.map(job => <Link key={job.id} href={hasPartialBasicAuditMarker(job)?`/my/audits/${job.id}`:`/audit/${job.id}`} className="block border rounded-lg p-4" style={{ borderColor: "var(--rule)" }}>
+          {job.companyName} · {job.tier} · {hasPartialBasicAuditMarker(job)?"Частичный аудит — открыть полученные ответы":job.status === "FAILED" ? "Ошибка выполнения — повторная оплата не нужна" : job.status === "PENDING_PAYMENT" ? "Ожидает оплаты" : "Выполняется"}
+          {job.status === "FAILED"&&!hasPartialBasicAuditMarker(job) && <AuditFailureNotice message={job.errorMessage} />}
         </Link>)}</div>
       </section>}
       {qaJobs.length > 0 && <section>
         <SectionTitle>Тестовые аудиты — без оплаты</SectionTitle>
         <p className="text-sm mb-3">Проверка тарифов. Эти запуски не являются покупками и не входят в статистику обычных аудитов.</p>
-        <div className="space-y-3">{qaJobs.map(job => <Link key={job.id} href={job.status === "COMPLETED" ? `/my/audits/${job.id}` : `/audit/${job.id}`} className="block border rounded-lg p-4" style={{ borderColor: "var(--rule)" }}>
-          {job.companyName} · {job.tier} · {job.status === "COMPLETED" ? `${job.report?.overallScore ?? "—"}/100 — открыть отчёт` : job.status === "FAILED" ? "Ошибка проверки" : job.status === "PENDING" ? "Ожидает запуска" : "Проверка выполняется"}
-          {job.status === "FAILED" && <AuditFailureNotice message={job.errorMessage} />}
+        <div className="space-y-3">{qaJobs.map(job => <Link key={job.id} href={job.status === "COMPLETED"||hasPartialBasicAuditMarker(job) ? `/my/audits/${job.id}` : `/audit/${job.id}`} className="block border rounded-lg p-4" style={{ borderColor: "var(--rule)" }}>
+          {job.companyName} · {job.tier} · {hasPartialBasicAuditMarker(job)?"Частичный аудит — открыть полученные ответы":job.status === "COMPLETED" ? `${job.report?.overallScore ?? "—"}/100 — открыть отчёт` : job.status === "FAILED" ? "Ошибка проверки" : job.status === "PENDING" ? "Ожидает запуска" : "Проверка выполняется"}
+          {job.status === "FAILED"&&!hasPartialBasicAuditMarker(job) && <AuditFailureNotice message={job.errorMessage} />}
         </Link>)}</div>
       </section>}
 

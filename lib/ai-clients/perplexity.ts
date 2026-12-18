@@ -1,3 +1,4 @@
+import { PLATFORM_NAMES } from "../report/platform-labels"
 import { responseMetadata } from "./response-metadata"
 import { MEASUREMENT_CONFIG } from "./measurement-config"
 import { captureAiUsage } from "../analysis/ai-meter"
@@ -37,7 +38,7 @@ export const perplexityClient: AIClient = {
       citations: Array.isArray(data.citations) ? data.citations : undefined,
       metadata: responseMetadata({dialect:"openai",model:data.model,responseId:data.id,finishReason:data.choices?.[0]?.finish_reason,inputTokens:data.usage?.prompt_tokens,outputTokens:data.usage?.completion_tokens}) }
   },
-  name: "Perplexity",
+  name: PLATFORM_NAMES.PERPLEXITY,
   isConfigured: () => !!process.env.PERPLEXITY_API_KEY,
 
   async query(prompt, systemPrompt = AUDIT_SYSTEM_PROMPT, options) {

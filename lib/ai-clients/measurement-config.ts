@@ -10,7 +10,7 @@ export const MEASUREMENT_CONFIG = {
   DEEPSEEK: { provider: "DeepSeek", model: "deepseek-chat", mode: "api-model", search: false, maxOutputTokens: 1000, temperature: null, nativeCitations: false },
   YANDEXGPT: { provider: "Yandex relay", model: "yandexgpt", mode: "api-model", search: false, maxOutputTokens: 1000, temperature: 0.3, nativeCitations: false },
   ALISA: { provider: "Yandex relay", model: "yandexgpt-lite", mode: "api-model", search: false, maxOutputTokens: 1000, temperature: 0.4, nativeCitations: false },
-  GIGACHAT: { provider: "Sber", model: "GigaChat", mode: "api-model", search: false, maxOutputTokens: 1000, temperature: 0.3, nativeCitations: false },
+  GIGACHAT: { provider: "Sber", model: "GigaChat-2", mode: "api-model", search: false, maxOutputTokens: 1000, temperature: 0.3, nativeCitations: false },
   GROK: { provider: "xAI", model: "grok-3", mode: "api-model", search: false, maxOutputTokens: 1000, temperature: null, nativeCitations: false },
 } as const
 export type MeasuredPlatform = keyof typeof MEASUREMENT_CONFIG

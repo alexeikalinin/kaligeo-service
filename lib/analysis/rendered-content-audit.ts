@@ -5,11 +5,15 @@ import { fetchPublicPage } from "./public-page-fetch"
 import { htmlAttributes } from "./technical-page-audit"
 
 export interface RenderedSignals { title:string;h1:string[];text:string;canonical:string[];robots:string[];jsonLd:{count:number;invalid:number} }
+export type RenderedFailureReason="source-size-limit"|"fetch-timeout"|"runtime-unavailable"|"capture-unavailable"
 export interface RenderedPageComparison {
+ failureReason?:RenderedFailureReason;
  url:string;finalUrl:string|null;checkedAt:string;sourceHttpStatus:number|null;sourceContentType:string|null;status:"observed"|"partial"|"unknown";sourceHash:string|null;sourceBytes:number;embeddedResources:number;totalBytes:number;
  source:RenderedSignals|null;rendered:RenderedSignals|null;changes:{field:string;source:string|number;rendered:string|number}[];blocked:string[];limitations:string[]
 }
-export interface RenderedContentAudit {version:"rendered-content-v1";checkedAt:string;selection:"operator-representative";selected:number;observed:number;pages:RenderedPageComparison[];limitations:string[]}
+export interface RenderedSelectionEntry {url:string;pageType:"service"|"category"|"product"|"about";rationale:string}
+export interface RenderedSelectionPlan {version:"rendered-selection-v1";websiteUrl:string;profile:"local-service"|"retailer"|"b2b-product";hash:string;entries:RenderedSelectionEntry[];claim:"operator-selected-not-market-validated"}
+export interface RenderedContentAudit {selectionPlan?:RenderedSelectionPlan;version:"rendered-content-v1";checkedAt:string;selection:"operator-representative";selected:number;observed:number;pages:RenderedPageComparison[];limitations:string[]}
 interface NetworkGuard {server:string;close():Promise<void>}
 interface RenderOptions {runtime?:RenderRuntime;fetchPage?:typeof fetchPublicPage;settleMs?:number;guardFactory?:()=>Promise<NetworkGuard>}
 interface Route {request():{url():string};abort():Promise<void>}
@@ -34,7 +38,7 @@ export function sourceSignals(html:string,base:string):RenderedSignals{
 }
 const LIMITATIONS=["Изолированный offline DOM: HTML и ограниченные same-origin classic scripts/CSS встроены перед запуском. API-запросы, modules/imports, cookies, авторизация, workers и сторонние ресурсы не исполняются как в обычном браузере.","Сравнение показывает наблюдаемое изменение DOM, не индексирование и не вероятность цитирования. Основной текст — эвристическое извлечение без nav/footer/head/script/style; полная смысловая эквивалентность не установлена."]
 function difference(source:RenderedSignals,rendered:RenderedSignals){
- const entries:[string,string|number,string|number][]=[["title",source.title,rendered.title],["h1",source.h1.join(" | "),rendered.h1.join(" | ")],["textCharacters",source.text.length,rendered.text.length],["canonical",source.canonical.join(" | "),rendered.canonical.join(" | ")],["robots",source.robots.join(" | "),rendered.robots.join(" | ")],["jsonLdBlocks",source.jsonLd.count,rendered.jsonLd.count],["invalidJsonLd",source.jsonLd.invalid,rendered.jsonLd.invalid]]
+ const entries:[string,string|number,string|number][]=[["title",source.title,rendered.title],["h1",source.h1.join(" | "),rendered.h1.join(" | ")],["textCharacters",source.text.length,rendered.text.length],["textContentHash",hash(source.text),hash(rendered.text)],["canonical",source.canonical.join(" | "),rendered.canonical.join(" | ")],["robots",source.robots.join(" | "),rendered.robots.join(" | ")],["jsonLdBlocks",source.jsonLd.count,rendered.jsonLd.count],["invalidJsonLd",source.jsonLd.invalid,rendered.jsonLd.invalid]]
  return entries.filter(([,a,b])=>a!==b).map(([field,a,b])=>({field,source:a,rendered:b}))
 }
 function runtimeFromEnvironment():RenderRuntime|null{
@@ -61,7 +65,7 @@ export async function captureRenderedPage(url:string,options:RenderOptions={}):P
  const fetchDeadline=Date.now()+45_000;let resourceAttempts=0
  try{
   const runtime=options.runtime??runtimeFromEnvironment()
-  if(!runtime){result.limitations.push("Browser runtime не настроен; JavaScript не исполнялся.");return result}
+  if(!runtime){result.failureReason="runtime-unavailable";result.limitations.push("Browser runtime не настроен; JavaScript не исполнялся.");return result}
   const fetchPage=options.fetchPage??fetchPublicPage
   const page=await fetchPage(url)
   result.finalUrl=page.url;result.sourceHttpStatus=page.status;result.sourceContentType=page.headers["content-type"]??null
@@ -133,11 +137,15 @@ export async function captureRenderedPage(url:string,options:RenderOptions={}):P
   result.rendered=await deadline(rendered.evaluate(readDOM),4000)
   if(navigated){result.rendered=null;throw Error("Document navigated outside capture")}
   result.rendered.canonical=result.rendered.canonical.flatMap(c=>{try{return c?[new URL(c,page.url).href]:[]}catch{return[]}})
+  if(result.source.text.length>=1_000_000)recordBlocked("source DOM text size limit reached")
   if(result.rendered.text.length>=1_000_000)recordBlocked("rendered text size limit reached")
   result.changes=difference(result.source,result.rendered)
   result.blocked=[...new Set(result.blocked)].slice(0,100)
   result.status=result.blocked.length?"partial":"observed"
- }catch{result.limitations.push("Capture недоступен: runtime, ограничение сети/ресурсов, неподдерживаемая страница или timeout. Ошибка не превращена в отсутствие контента.")}
+ }catch(error){
+  result.failureReason=error instanceof Error&&error.message==="Page too large"?"source-size-limit":error instanceof Error&&error.message==="Fetch timeout"?"fetch-timeout":"capture-unavailable"
+  if(result.failureReason==="source-size-limit")result.limitations.push("Исходный HTML превышает разрешённый предел размера; source/DOM не сравнивались. Отсутствие контента не установлено.")
+  result.limitations.push("Capture недоступен: runtime, ограничение сети/ресурсов, неподдерживаемая страница или timeout. Ошибка не превращена в отсутствие контента.")}
  finally{if(server){try{await deadline(server.close(),2000)}catch{try{await server.kill()}catch{/* already stopped */}}}if(guard)await guard.close()}
  return result
 }
@@ -152,5 +160,30 @@ export async function auditRenderedContent(websiteUrl:string,urls:string[],optio
 export function renderedAuditNotes(snapshot:unknown):string[]{
  const a=(snapshot as {renderedContentAudit?:RenderedContentAudit}|null)?.renderedContentAudit
  if(a?.version!=="rendered-content-v1")return[]
- return[`JS/HTML comparison ${a.checkedAt}: DOM без обнаруженных исключений получен для ${a.observed}/${a.selected} выбранных URL в ограниченном offline runtime.`,...a.limitations,...a.pages.map(p=>`${p.url}: ${p.status}; HTML hash ${p.sourceHash??"N/A"}; изменения ${p.changes.map(c=>`${c.field}: ${String(c.source).slice(0,160)} → ${String(c.rendered).slice(0,160)}`).join("; ")||"не установлены"}; заблокировано/не поддержано ${p.blocked.length}. ${p.status==="unknown"?"Нужна отдельная проверка; отсутствие контента не установлено.":"Причинное влияние на AI-видимость не установлено."}`)]
+ let selectionNote="Профиль и роли выбранных страниц не сохранены; репрезентативность не подтверждена."
+ if(a.selectionPlan){
+  try{const plan=renderedSelectionPlan(a.selectionPlan.websiteUrl,a.selectionPlan.profile,a.selectionPlan.entries);if(plan.hash!==a.selectionPlan.hash||a.selectionPlan.claim!==plan.claim||a.selected!==plan.entries.length||a.pages.length!==plan.entries.length||a.pages.some((page,index)=>new URL(page.url).href!==plan.entries[index].url||page.finalUrl&&new URL(page.finalUrl).origin!==new URL(plan.websiteUrl).origin))throw Error("stale selection");selectionNote=`План ${plan.hash}; профиль ${plan.profile}; роли ${plan.entries.map(entry=>entry.pageType).join(", ")}. Выбор оператора не подтверждает рыночную репрезентативность.`}catch{return["JS/HTML comparison: N/A — сохранённый план выбора или область страниц изменились."]}
+ }
+ return[selectionNote,`JS/HTML comparison ${a.checkedAt}: DOM без обнаруженных исключений получен для ${a.observed}/${a.selected} выбранных URL в ограниченном offline runtime.`,...a.limitations,...a.pages.map(p=>`${p.url}: ${p.status}${p.failureReason?`; причина ${p.failureReason}`:""}; HTML hash ${p.sourceHash??"N/A"}; изменения ${p.changes.map(c=>`${c.field}: ${String(c.source).slice(0,160)} → ${String(c.rendered).slice(0,160)}`).join("; ")||"не установлены"}; заблокировано/не поддержано ${p.blocked.length}. ${p.status==="unknown"?"Нужна отдельная проверка; отсутствие контента не установлено.":"Причинное влияние на AI-видимость не установлено."}`)]
+}
+
+/** Explicit operator selection, never automatic certification of representativeness. */
+export function renderedSelectionPlan(websiteUrl:string,profile:RenderedSelectionPlan["profile"],entries:RenderedSelectionEntry[]):RenderedSelectionPlan {
+ const website=new URL(websiteUrl)
+ if(!["http:","https:"].includes(website.protocol)||website.username||website.password)throw Error("Invalid audited website")
+ if(!["local-service","retailer","b2b-product"].includes(profile)||!Array.isArray(entries)||entries.length<1||entries.length>3)throw Error("Select an explicit profile and one to three pages")
+ const normalized=entries.map(entry=>{
+  const url=new URL(entry.url)
+  if(url.origin!==website.origin||url.search||url.hash||url.username||url.password||!["service","category","product","about"].includes(entry.pageType)||typeof entry.rationale!=="string"||entry.rationale.trim().length<10||entry.rationale.length>2000)throw Error("Invalid page selection scope or rationale")
+  return{url:url.href,pageType:entry.pageType,rationale:entry.rationale.trim()}
+ })
+ if(new Set(normalized.map(entry=>entry.url)).size!==normalized.length)throw Error("Duplicate selected page")
+ const contract={version:"rendered-selection-v1" as const,websiteUrl:website.href,profile,entries:normalized}
+ return{...contract,hash:hash(JSON.stringify(contract)),claim:"operator-selected-not-market-validated"}
+}
+export async function auditRenderedSelection(websiteUrl:string,profile:RenderedSelectionPlan["profile"],entries:RenderedSelectionEntry[],options:Omit<RenderOptions,"settleMs">={}):Promise<RenderedContentAudit>{
+ const selectionPlan=renderedSelectionPlan(websiteUrl,profile,entries)
+ const audit=await auditRenderedContent(websiteUrl,selectionPlan.entries.map(entry=>entry.url),options)
+ for(const page of audit.pages)if(page.finalUrl&&new URL(page.finalUrl).origin!==new URL(selectionPlan.websiteUrl).origin){page.status="partial";page.blocked.push("Selected page redirected outside declared origin")}
+ return{...audit,observed:audit.pages.filter(page=>page.status==="observed").length,selectionPlan,limitations:[...audit.limitations,"Profile/page roles and selection rationale are operator declarations, not independently verified market representativeness."]}
 }

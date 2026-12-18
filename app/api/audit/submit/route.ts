@@ -1,3 +1,5 @@
+import { getBaseTier } from "@/lib/gates"
+import {createPublicDraft} from "@/lib/audit-intake"
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { marketFromHost } from "@/lib/market"
@@ -15,6 +17,7 @@ function detectMarket(origin: string | null): "ru" | "by" {
 const PLATFORMS = ["CHATGPT", "CLAUDE", "GEMINI", "PERPLEXITY", "DEEPSEEK", "YANDEXGPT", "GIGACHAT", "ALISA", "GROK"] as const
 
 const SubmitSchema = z.object({
+  commercialPriorities:z.array(z.object({topic:z.string().trim().min(1).max(70),importance:z.number().int().min(1).max(5),margin:z.number().int().min(1).max(5).optional()})).max(3).optional(),
   clientEmail: z.string().email(),
   websiteUrl: z.string().url(),
   companyName: z.string().min(1).max(100),
@@ -24,7 +27,7 @@ const SubmitSchema = z.object({
   selectedPlatforms: z.array(z.enum(PLATFORMS)).optional(),
   baselineJobId: z.string().optional(),
   followUpScheduledAt: z.string().datetime().optional(),
-  source: z.string().max(64).refine(value => value !== "qa-acceptance", "Reserved source").optional(),
+  source: z.string().max(64).refine(value => !["qa-acceptance","renewal","renewal-pending"].includes(value), "Reserved source").optional(),
 })
 
 const RATE_LIMIT = 3
@@ -73,6 +76,16 @@ export async function POST(req: NextRequest) {
 
     const market = req.headers.get("origin") ? detectMarket(req.headers.get("origin")) : marketFromHost(req.headers.get("host"))
 
+    // A single deployment can reserve one unique primary key for a BY smoke test.
+    // The test recipient and ID come from the server. Never accept a client-selected ID.
+    const reserved = !!process.env.BY_TEST_RECIPIENT && email === process.env.BY_TEST_RECIPIENT
+    if (reserved && (!process.env.BY_TEST_JOB_ID || market !== "by" ||
+        req.headers.get("origin") !== "https://kaligeo.by" || data.source !== "landing-by" ||
+        data.tier !== "BASIC" || !["https://gamepark.by","https://gamepark.by/"].includes(data.websiteUrl??"") ||
+        data.companyName !== "GamePark" || !(Date.now() < Date.parse(process.env.BY_TEST_UNTIL ?? "")))) {
+      return NextResponse.json({ error: "Тестовая заявка недоступна" }, { status: 403, headers: corsHeaders })
+    }
+
     // Create the client without replacing profile data on later public orders.
     const client = await prisma.client.upsert({
       where: { email },
@@ -81,8 +94,11 @@ export async function POST(req: NextRequest) {
     })
 
     if (data.baselineJobId) {
-      const baseline = await prisma.auditJob.findFirst({ where: { id: data.baselineJobId, clientId: client.id, market, websiteUrl: data.websiteUrl }, select: { id: true } })
+      const baseline = await prisma.auditJob.findFirst({ where: { id: data.baselineJobId, clientId: client.id, market, websiteUrl: data.websiteUrl }, select: { tier: true } })
       if (!baseline) return NextResponse.json({ error: "Предыдущий аудит этого сайта не найден" }, { status: 400, headers: corsHeaders })
+      if (getBaseTier(baseline.tier) !== getBaseTier(data.tier)) {
+        return NextResponse.json({ error: "Для сравнения нужен аудит того же уровня. Чтобы сменить тариф, оформите отдельный аудит без сравнения." }, { status: 400, headers: corsHeaders })
+      }
     }
 
     // Если у клиента есть BrandProfile для этого домена — берём конкурентов и нишу из него
@@ -96,13 +112,15 @@ export async function POST(req: NextRequest) {
       : data.competitors
     const effectiveNiche = brandProfile?.niche || data.niche
 
-    const job = await prisma.auditJob.create({
-      data: {
+    const job = await createPublicDraft({
+        ...(reserved ? { id: process.env.BY_TEST_JOB_ID } : {}),
         clientEmail: email,
         clientId: client.id,
         websiteUrl: data.websiteUrl,
         companyName: data.companyName,
         niche: effectiveNiche,
+        ...(data.commercialPriorities?.length && ["ADVANCED","MONITOR_AGENT"].includes(data.tier)
+          ? {analysisSnapshot:{commercialPriorities:data.commercialPriorities}} : {}),
         competitors: effectiveCompetitors,
         tier: data.tier, // Price is calculated server-side from this validated tier.
         status: "PENDING_PAYMENT",
@@ -112,11 +130,12 @@ export async function POST(req: NextRequest) {
         ...(data.followUpScheduledAt ? { followUpScheduledAt: new Date(data.followUpScheduledAt) } : {}),
         ...(data.source ? { source: data.source } : {}),
         ...(brandProfile ? { brandProfileId: brandProfile.id } : {}),
-      },
     })
+    if (!job) return NextResponse.json({error:"Заявка на этот сайт и тариф уже принята. Проверьте почту или обратитесь в поддержку."},{status:409,headers:corsHeaders})
 
     // Fire-and-forget — не блокируем ответ клиенту
     notifyNewAuditRequest({
+      createdAt: job.createdAt,
       companyName: data.companyName,
       clientEmail: email,
       websiteUrl: data.websiteUrl,

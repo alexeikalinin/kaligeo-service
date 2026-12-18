@@ -10,3 +10,11 @@ it("does not inflate counts with duplicate answers and returns unknown without m
 it("invalidates comparison when counting rules change",()=>{expect(measurementVersion(map,[card("p","owned-product","q1")])).not.toBe(measurementVersion(map,[card("p","owned-product","q2")]))})
 
 it("matches only the aliases explicitly supplied by the approved card",()=>{const cards=[{...card("p","owned-product","q1"),mentionRule:{metric:"owned-product" as const,names:["Продукт"],explanation:"approved Russian name"}}];const m=measureEntities([{id:"1",query:"q1",platform:"AI",response:"Попробуйте Продукт."}],cards,map);expect(m[0].mentions).toBe(1);expect(literalMention("anything","")).toBe(-1)})
+
+it("preserves counting-rule identity when JSONB reorders object properties",()=>{
+ const c=card("p","owned-product","q1")
+ const dbCard={...c,mentionRule:{names:c.mentionRule.names,metric:c.mentionRule.metric,explanation:c.mentionRule.explanation}}
+ expect(measurementVersion(map,[dbCard])).toBe(measurementVersion(map,[c]))
+ expect(measurementVersion(map,[{...dbCard,mentionRule:{...dbCard.mentionRule,names:["Changed"]}}])).not.toBe(measurementVersion(map,[c]))
+ expect(measurementVersion(map,[{...dbCard,mentionRule:{...dbCard.mentionRule,metric:"seller"}}])).not.toBe(measurementVersion(map,[c]))
+})

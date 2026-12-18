@@ -33,18 +33,13 @@ export default async function BillingPage() {
   const market = marketFromHost(host)
   const { fromEmail } = getMarketConfig(market)
 
-  const client = await prisma.client.findUnique({
-    where: { id: clientId },
-    select: { email: true, companyName: true },
-  })
-
   const paidJobs = await prisma.auditJob.findMany({
     where: { clientId, market, paidAt: { not: null } },
     select: {
       id: true,
       tier: true,
       companyName: true,
-      paidAt: true,
+      paidAt: true,quotedMinor:true,
       completedAt: true,
       alfaBankOrderId: true,
       status: true,
@@ -287,7 +282,7 @@ export default async function BillingPage() {
               ))}
             </div>
             {paidJobs.map((job) => {
-              const tc = TIER_CONFIG[job.tier as Tier]
+
               return (
                 <div
                   key={job.id}
@@ -326,7 +321,7 @@ export default async function BillingPage() {
                     {TIER_LABELS[job.tier] ?? job.tier}
                   </span>
                   <span style={{ fontFamily: "var(--font-mono)", fontSize: "14px", fontWeight: 600, color: "var(--ink)" }}>
-                    {job.source === "trial" ? "Бесплатно" : ((market === "by" ? tc?.priceLabelByn : tc?.priceLabel) ?? "—")}
+                    {job.source === "trial" ? "Бесплатно" : job.quotedMinor==null?"См. чек":(job.quotedMinor/100).toLocaleString("ru-RU")+(market==="by"?" BYN":" ₽")}
                   </span>
                   <span style={{ fontSize: "13px", color: "var(--ink-3)", whiteSpace: "nowrap" }}>
                     {formatDate(job.paidAt)}
@@ -355,7 +350,7 @@ export default async function BillingPage() {
           }}
         >
           <p style={{ fontSize: "14px", color: "var(--ink-2)", margin: 0 }}>
-            Рекомендуем проводить аудит раз в месяц — AI-платформы обновляют знания и позиции брендов меняются.
+            Период повторного аудита выбирается по задаче. Динамику оценивают только по независимым сопоставимым замерам.
           </p>
           <a
             href="/pricing"

@@ -8,13 +8,15 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
+const duplicate = vi.fn().mockResolvedValue(null)
 const mockClientUpsert       = vi.fn()
 const mockJobCreate          = vi.fn()
-const mockBaselineFind = vi.fn().mockResolvedValue({ id: "prev-job-id" })
+const mockBaselineFind = vi.fn().mockResolvedValue({ id: "prev-job-id", tier: "BASIC" })
 const mockBrandProfileFind   = vi.fn().mockResolvedValue(null)
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
+    $transaction: (fn:(tx:unknown)=>unknown)=>fn({$executeRaw:vi.fn(),auditJob:{findFirst:duplicate,create:mockJobCreate}}),
     serviceInquiry: { create: vi.fn().mockResolvedValue({ id: "inquiry-test" }) },
     client:       { upsert: (...a: unknown[]) => mockClientUpsert(...a) },
     auditJob:     { findFirst: (...a: unknown[]) => mockBaselineFind(...a), create: (...a: unknown[]) => mockJobCreate(...a) },
@@ -178,6 +180,17 @@ describe("POST /api/audit/submit", () => {
     expect(res.status).toBe(200)
   })
 
+  it("rejects BASIC as a STANDARD comparison before creating a draft", async () => {
+    const res = await callSubmit({ ...validBody, tier: "STANDARD", baselineJobId: "prev-job-id" })
+    expect(res.status).toBe(400)
+    expect(mockJobCreate).not.toHaveBeenCalled()
+  })
+
+  it("accepts BASIC for monitoring at the corresponding level", async () => {
+    const res = await callSubmit({ ...validBody, tier: "MONITOR_START", baselineJobId: "prev-job-id" })
+    expect(res.status).toBe(200)
+  })
+
   it("handles optional fields: source, baselineJobId", async () => {
     await callSubmit({ ...validBody, source: "telegram", baselineJobId: "prev-job-id" })
 
@@ -198,4 +211,11 @@ it("rejects a previous audit belonging to another client or website", async () =
   mockJobCreate.mockClear()
   expect((await callSubmit({ ...validBody, baselineJobId: "other-job" })).status).toBe(400)
   expect(mockJobCreate).not.toHaveBeenCalled()
+})
+
+it("rejects a duplicate without exposing the original job",async()=>{
+ duplicate.mockResolvedValueOnce({id:"private-job"})
+ const response=await callSubmit(validBody)
+ expect(response.status).toBe(409)
+ expect(await response.text()).not.toContain("private-job")
 })

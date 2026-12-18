@@ -1,3 +1,6 @@
+import {briefHtml,evidenceHtml} from "@/lib/report/export-sections"
+import {decisionBrief} from "@/lib/report/decision-brief"
+import { HISTORICAL_REPORT_TITLE, HISTORICAL_REPORT_DESCRIPTION } from "@/lib/report/report-state"
 import { prepareReportJob, reportDelivery, exportHeaders } from "@/lib/report/report-delivery"
 import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
 import {basicAnalysisForJob} from "@/lib/report/basic-report"
@@ -16,7 +19,7 @@ export async function GET(
 
   const job = await prisma.auditJob.findUnique({
     where: { id },
-    include: { report: true,queryResults:true },
+    include: { report: true,queryResults:true,baselineJob:{include:{report:true,queryResults:true}} },
   })
 
   if (!job || !job.report) {
@@ -30,14 +33,15 @@ export async function GET(
   const preparedJob=await prepareReportJob(job)
   const delivery=reportDelivery(preparedJob)
   if(delivery.payload.state==="partial")return NextResponse.json({error:"incomplete_measurement",payload:delivery.payload},{status:409,headers:exportHeaders(delivery.payload.fingerprint)})
+  const brief=briefHtml(decisionBrief(preparedJob,delivery.payload,{current:preparedJob,previous:job.baselineJob}))
   const basicAnalysis=basicAnalysisForJob(preparedJob,delivery.payload)
-  if(basicAnalysis)return new NextResponse(basicHtml(basicAnalysis,job.queryResults,job.websiteUrl,job.completedAt),{headers:{...exportHeaders(delivery.payload.fingerprint),"Content-Type":"text/html; charset=utf-8","Content-Disposition":attachmentHeader(`kaligeo-${job.companyName}.html`,`kaligeo-${job.id}.html`)}})
+  if(basicAnalysis)return new NextResponse(basicHtml(basicAnalysis,job.queryResults,job.websiteUrl,job.completedAt,brief),{headers:{...exportHeaders(delivery.payload.fingerprint),"Content-Type":"text/html; charset=utf-8","Content-Disposition":attachmentHeader(`kaligeo-${job.companyName}.html`,`kaligeo-${job.id}.html`)}})
 
   const displayName = escapeHtml(job.companyName)
   const displayWebsite = escapeHtml(job.websiteUrl ?? "")
   const landingHost = new URL(getMarketConfig((job.market ?? "ru") as Market).landingUrl).host
   const report = escapeHtmlValues({...job.report,...delivery.projection})
-  type PS = { platform: string; score: number; citationRate: number; mentionCount: number; totalQueries: number }
+  type PS = { platform: string; score: number; citationRate: number | null; mentionCount: number; totalQueries: number }
   const scores = report.visibilityScores as Record<string, PS>
   const weakPoints = report.weakPoints as { id: string; title: string; description: string; severity: string; detected?: boolean }[]
   const actionPlan = report.actionPlan as {
@@ -56,7 +60,7 @@ export async function GET(
       <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;font-weight:500">${PLATFORM_NAMES[s.platform] ?? s.platform}</td>
       <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;text-align:right">
         <span style="font-size:20px;font-weight:700;color:${scoreColor(s.score)}">${s.score}</span>
-        <span style="color:#9ca3af">/100</span>
+        <span style="color:#9ca3af">${delivery.payload.state==="measured"?"% ответов":"/100"}</span>
       </td>
       <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;text-align:right;color:#6b7280">
         ${s.mentionCount}/${s.totalQueries} упоминаний
@@ -92,6 +96,7 @@ export async function GET(
   *{box-sizing:border-box}
   body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f9fafb;color:#111827;margin:0;padding:0}
   .page{max-width:860px;margin:0 auto;padding:40px 24px}
+  summary{cursor:pointer;font-weight:600}
   h1,h2,h3{letter-spacing:-0.02em}
   .card{background:#fff;border:1px solid #e5e7eb;border-radius:12px;padding:28px;margin-bottom:24px}
   table{width:100%;border-collapse:collapse}
@@ -99,8 +104,9 @@ export async function GET(
 </style>
 </head>
 <body>
-<section><h2>Паспорт измерения</h2>${delivery.notes.map(note=>`<p>${escapeHtml(note)}</p>`).join("")}</section>
+
 <div class="page">
+${delivery.payload.state==="historical"?`<aside class="card"><h2>${HISTORICAL_REPORT_TITLE}</h2><p>${HISTORICAL_REPORT_DESCRIPTION}</p></aside>`:""}
 
   <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:32px">
     <div>
@@ -109,21 +115,19 @@ export async function GET(
       <p style="margin:4px 0 0;font-size:14px;color:#6b7280">${displayWebsite} · ${new Date(job.completedAt ?? job.createdAt).toLocaleDateString("ru-RU")}</p>
     </div>
     <div style="text-align:right">
-      <div style="font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:.1em">AI Score</div>
+      <div style="font-size:11px;color:#9ca3af;text-transform:uppercase;letter-spacing:.1em">${delivery.payload.state==="historical"?"Архивный индекс":"Доля упоминаний"}</div>
       <div style="font-size:64px;font-weight:700;line-height:1;color:${scoreColor(report.overallScore)}">${report.overallScore}</div>
-      <div style="font-size:16px;color:#9ca3af">/100</div>
+      <div style="font-size:16px;color:#9ca3af">${delivery.payload.state==="measured"?"% ответов":"/100"}</div>
     </div>
   </div>
 
+  ${brief}
   <div class="card">
     <h2 style="margin:0 0 20px;font-size:18px">Результаты по платформам</h2>
     <table>${platformRows}</table>
   </div>
 
-  <div class="card">
-    <h2 style="margin:0 0 16px;font-size:18px">Ключевые проблемы</h2>
-    ${weakRows}
-  </div>
+  ${weakRows?`<div class="card"><h2>Ключевые проблемы</h2>${weakRows}</div>`:""}
 
   ${actionPlan.strategy ? `
   <div class="card">
@@ -162,6 +166,8 @@ export async function GET(
     ${renderItems(actionPlan["90d"])}
   </div>` : ""}
 
+  ${evidenceHtml(preparedJob,delivery.payload)}
+  <details class="card" style="overflow-wrap:anywhere"><summary>Паспорт измерения</summary>${delivery.notes.map(note=>`<p>${escapeHtml(note)}</p>`).join("")}</details>
   <div style="text-align:center;padding:32px 0;color:#9ca3af;font-size:13px">
     Сгенерировано KaliGEO · ${landingHost} · ${new Date().toLocaleDateString("ru-RU")}
   </div>

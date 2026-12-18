@@ -1,3 +1,4 @@
+import { matchesAdminSession } from "@/lib/admin-auth"
 import {getMarketConfig,marketFromHost} from "@/lib/market"
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
@@ -7,7 +8,7 @@ import { tg } from "@/lib/telegram"
 export async function POST(req: NextRequest) {
   const cookieStore = await cookies()
   const isAuthed =
-    cookieStore.get("admin_session")?.value === process.env.ADMIN_SESSION_TOKEN
+    matchesAdminSession(cookieStore.get("admin_session")?.value)
   if (!isAuthed) return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
 
   const appUrl = getMarketConfig(marketFromHost(new URL(req.url).host)).appUrl

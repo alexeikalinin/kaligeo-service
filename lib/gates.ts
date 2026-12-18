@@ -1,3 +1,4 @@
+import {BY_PRICES} from "./billing/prices"
 export type Tier = "BASIC" | "STANDARD" | "ADVANCED"
   | "MONITOR_START" | "MONITOR_PRO" | "MONITOR_AGENT"
 
@@ -9,10 +10,10 @@ export interface TierConfig {
   queryCount: number
   platforms: string[]
   hasPdf: boolean
-  hasActionPlan: boolean
+  hasActionPlan: boolean // План внедрения 30/60/90; адресные evidence-actions доступны и в BASIC.
   hasCompetitorMatrix: boolean
   hasPostAuditChat: boolean
-  chatMessageLimit: number // 0 = no access, Infinity = unlimited
+  chatMessageLimit: number // per completed report for 30 days
   hasAnalysisAgent: boolean
   hasContentAgent: boolean
   hasReportRegeneration: boolean
@@ -40,8 +41,8 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     hasPdf: true,
     hasActionPlan: false,
     hasCompetitorMatrix: true,
-    hasPostAuditChat: false,
-    chatMessageLimit: 0,
+    hasPostAuditChat: true,
+    chatMessageLimit: 5,
     hasAnalysisAgent: false,
     hasContentAgent: false,
     hasReportRegeneration: false,
@@ -68,7 +69,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     hasActionPlan: true,
     hasCompetitorMatrix: true,
     hasPostAuditChat: true,
-    chatMessageLimit: 10,
+    chatMessageLimit: 15,
     hasAnalysisAgent: false,
     hasContentAgent: false,
     hasReportRegeneration: false,
@@ -95,7 +96,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     hasActionPlan: true,
     hasCompetitorMatrix: true,
     hasPostAuditChat: true,
-    chatMessageLimit: Infinity,
+    chatMessageLimit: 50,
     hasAnalysisAgent: true,
     hasContentAgent: true,
     hasReportRegeneration: true,
@@ -111,20 +112,20 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     isSubscription: false,
     priceRub: 27900,
     priceLabel: "27 900 ₽",
-    priceLabelByn: "899 BYN",
+    priceLabelByn: BY_PRICES.ADVANCED+" BYN",
   },
   // ── Подписочные тарифы (мониторинг) ──────────────────────────────────────────
   MONITOR_START: {
     displayName: "Мониторинг Старт",
     positioning: "Подписка",
-    // = BASIC-уровень, но периодический. Те же 3 платформы, без PDF.
+    // = BASIC-уровень, но периодический. Те же 3 платформы и PDF.
     queryCount: 15,
     platforms: ["CHATGPT", "GEMINI", "YANDEXGPT"],
     hasPdf: true,
     hasActionPlan: false,
     hasCompetitorMatrix: true,
-    hasPostAuditChat: false,
-    chatMessageLimit: 0,
+    hasPostAuditChat: true,
+    chatMessageLimit: 5,
     hasAnalysisAgent: false,
     hasContentAgent: false,
     hasReportRegeneration: false,
@@ -152,7 +153,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     hasActionPlan: true,
     hasCompetitorMatrix: true,
     hasPostAuditChat: true,
-    chatMessageLimit: 10,
+    chatMessageLimit: 20,
     hasAnalysisAgent: false,
     hasContentAgent: false,
     hasReportRegeneration: false,
@@ -180,7 +181,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     hasActionPlan: true,
     hasCompetitorMatrix: true,
     hasPostAuditChat: true,
-    chatMessageLimit: Infinity,
+    chatMessageLimit: 60,
     hasAnalysisAgent: true,
     hasContentAgent: true,
     hasReportRegeneration: true,
@@ -196,7 +197,7 @@ export const TIER_CONFIG: Record<Tier, TierConfig> = {
     isSubscription: true,
     priceRub: 19990,
     priceLabel: "19 990 ₽/мес",
-    priceLabelByn: "699 BYN/мес",
+    priceLabelByn: BY_PRICES.MONITOR_AGENT+" BYN/мес",
   },
 }
 
@@ -218,7 +219,7 @@ export function getChatLimit(tier: Tier) {
 
 export function isChatLimitReached(tier: Tier, used: number) {
   const limit = getChatLimit(tier)
-  return limit !== Infinity && used >= limit
+  return used >= limit
 }
 
 export function getPlatformsForTier(tier: Tier) {

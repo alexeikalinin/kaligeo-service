@@ -174,7 +174,7 @@ export default function WebsiteFixPage({ params }: PageProps) {
           </h1>
           <p style={{ color: "var(--ink-2)" }}>
             AI-агент проанализирует данные аудита и сгенерирует готовый HTML-код для
-            улучшения видимости вашего бренда в ChatGPT, Claude, Gemini и Perplexity.
+            проверки гипотез об упоминаниях бренда в API-ответах. Эффект правок и соответствие пользовательским приложениям не установлены.
           </p>
         </div>
 

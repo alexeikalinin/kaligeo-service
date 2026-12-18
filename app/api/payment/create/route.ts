@@ -1,3 +1,5 @@
+import {tariffMinor} from "@/lib/billing/prices"
+import { byTestMerchant, isByTestId } from "@/lib/billing/by-test"
 /**
  * POST /api/payment/create
  *
@@ -21,32 +23,12 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { getCorsHeaders, corsOptionsResponse } from "@/lib/cors"
 import { getMarketConfig } from "@/lib/market"
-import type { Tier } from "@/lib/gates"
+import { getBaseTier, type Tier } from "@/lib/gates"
 import { registerOrder, merchantForMarket, bindingEnabled } from "@/lib/billing/alfabank"
 import { createPayment as createYooKassaPayment } from "@/lib/billing/yookassa"
 import { resolveProvider } from "@/lib/billing/provider"
 
 const SUBSCRIPTION_TIERS = new Set(["MONITOR_START", "MONITOR_PRO", "MONITOR_AGENT"])
-
-/** Prices in BYN kopecks (1 BYN = 100 kopecks) */
-const TIER_PRICE_BYN_KOPECKS: Record<string, number> = {
-  BASIC:         14900,   // 149 BYN
-  STANDARD:      44900,   // 449 BYN
-  ADVANCED:      89900,   // 899 BYN
-  MONITOR_START:  9900,   // 99 BYN/мес
-  MONITOR_PRO:   39900,   // 399 BYN/мес
-  MONITOR_AGENT: 69900,   // 699 BYN/мес
-}
-
-/** Prices in RUB kopecks (1 RUB = 100 kopecks) */
-const TIER_PRICE_RUB_KOPECKS: Record<string, number> = {
-  BASIC:         490000,  // 4 900 RUB
-  STANDARD:     1390000,  // 13 900 RUB
-  ADVANCED:     2790000,  // 27 900 RUB
-  MONITOR_START: 299000,  // 2 990 RUB/мес
-  MONITOR_PRO:   999000,  // 9 990 RUB/мес
-  MONITOR_AGENT:1999000,  // 19 990 RUB/мес
-}
 
 /** Detect locale from request origin or explicit body param */
 function detectLocale(origin: string | null, bodyLocale?: string): "by" | "ru" {
@@ -77,7 +59,8 @@ export async function POST(req: NextRequest) {
   // Look up job to get authoritative tier and validate it exists
   const job = await prisma.auditJob.findUnique({
     where: { id: jobId },
-    select: { id: true, tier: true, companyName: true, paidAt: true, alfaBankOrderId: true, market: true, clientId: true },
+    select: { id: true, tier: true, companyName: true, paidAt: true, alfaBankOrderId: true, market: true, clientId: true,
+      baselineJob: { select: { tier: true } } },
   })
 
   if (!job) {
@@ -85,6 +68,11 @@ export async function POST(req: NextRequest) {
       { error: "Заявка не найдена" },
       { status: 404, headers: corsHeaders }
     )
+  }
+
+  // Drafts created before the submit guard may still reference an incompatible panel.
+  if (job.baselineJob && getBaseTier(job.baselineJob.tier) !== getBaseTier(job.tier)) {
+    return NextResponse.json({ error: "Для сравнения нужен аудит того же уровня. Чтобы сменить тариф, оформите отдельный аудит без сравнения." }, { status: 400, headers: corsHeaders })
   }
 
   // Job's market (set at submit time) is authoritative — falls back to origin/body detection
@@ -110,10 +98,7 @@ export async function POST(req: NextRequest) {
   const isRu = locale === "ru"
   const isSubscription = SUBSCRIPTION_TIERS.has(tier)
 
-  const amount = isRu
-    ? TIER_PRICE_RUB_KOPECKS[tier]
-    : TIER_PRICE_BYN_KOPECKS[tier]
-
+  const amount = tariffMinor(tier,locale)
   if (!amount) {
     return NextResponse.json(
       { error: `Неверный тариф: ${tier}` },
@@ -123,6 +108,14 @@ export async function POST(req: NextRequest) {
 
   const { appUrl } = getMarketConfig(locale)
   const description = `KaliGEO — аудит видимости ${job.companyName}, тариф ${tier}`
+  const test = isByTestId(job.id)
+  if (!test && locale === "by" && process.env.BY_TEST_JOB_ID && process.env.ALFABANK_SANDBOX === "true") {
+    // Never let a shared sandbox flag grant other buyers a free audit.
+    return NextResponse.json({ error: "Оплата пока недоступна" }, { status: 503, headers: corsHeaders })
+  }
+  if (test && !byTestMerchant(job)) {
+    return NextResponse.json({ error: "Тестовый заказ недоступен" }, { status: 403, headers: corsHeaders })
+  }
   const provider = resolveProvider(locale)
 
   if (provider === "yookassa") {
@@ -142,7 +135,7 @@ export async function POST(req: NextRequest) {
 
     await prisma.auditJob.update({
       where: { id: job.id },
-      data: { alfaBankOrderId: result.orderId }, // reused as generic "provider order id" column
+      data: { alfaBankOrderId: result.orderId, quotedMinor:amount }, // reused as generic "provider order id" column
     })
 
     return NextResponse.json({ orderId: result.orderId, formUrl: result.formUrl }, { headers: corsHeaders })
@@ -150,7 +143,10 @@ export async function POST(req: NextRequest) {
 
   // Alfa-Bank branch (kaligeo.by always; kaligeo.ru fallback until YooKassa is configured)
   const currency = isRu ? "643" : "933" // 643 = RUB, 933 = BYN (ISO 4217)
-  const merchant = merchantForMarket(locale)
+  const merchant = test ? byTestMerchant(job) : merchantForMarket(locale)
+  if (!merchant || (test && !(Date.now() < Date.parse(process.env.BY_TEST_UNTIL ?? "")))) {
+    return NextResponse.json({ error: "Тестовый заказ недоступен" }, { status: 403, headers: corsHeaders })
+  }
 
   try {
     const result = await registerOrder({
@@ -167,6 +163,10 @@ export async function POST(req: NextRequest) {
     })
 
     if (!result.ok) {
+      console.warn("[payment/create] Alfa registration rejected", {
+        jobId: job.id, market: locale, code: result.errorCode,
+        sandbox: test || process.env.ALFABANK_SANDBOX === "true",
+      })
       return NextResponse.json(
         { errorCode: result.errorCode, errorMessage: result.error ?? "Ошибка создания заказа" },
         { status: 400, headers: corsHeaders }
@@ -176,7 +176,7 @@ export async function POST(req: NextRequest) {
     // Persist bank orderId so we can look up payment status later
     await prisma.auditJob.update({
       where: { id: job.id },
-      data: { alfaBankOrderId: result.orderId },
+      data: { alfaBankOrderId: result.orderId, quotedMinor:amount },
     })
 
     return NextResponse.json({ orderId: result.orderId, formUrl: result.formUrl }, { headers: corsHeaders })

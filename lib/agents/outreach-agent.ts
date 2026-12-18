@@ -74,7 +74,7 @@ export async function runOutreachAgent(input: OutreachAgentInput): Promise<Outre
 - Ключевые слова: ${(scan.keywords as string[]).slice(0, 5).join(", ")}`
     : ""
 
-  const prompt = `Ты пишешь персонализированное холодное письмо от имени KaliGEO — сервиса AI-аудита видимости брендов в ChatGPT, Gemini, Perplexity и других AI-поисковиках.
+  const prompt = `Ты пишешь персонализированное холодное письмо от имени KaliGEO — сервиса AI-аудита упоминаний бренда на панели доступных API-режимов (OpenAI API, Gemini API, Perplexity API и других настроенных API). Не представляй API-замер как проверку пользовательского приложения или всей поисковой видимости.
 
 Данные о получателе:
 - Компания: ${lead.companyName}

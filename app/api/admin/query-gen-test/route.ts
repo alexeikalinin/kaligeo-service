@@ -1,3 +1,4 @@
+import { matchesAdminSession } from "@/lib/admin-auth"
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import Anthropic from "@anthropic-ai/sdk"
@@ -7,7 +8,7 @@ import { buildQueryGenPrompt, generateQueries } from "@/trigger/steps/generate-q
 
 async function isAuthed(): Promise<boolean> {
   const cookieStore = await cookies()
-  return cookieStore.get("admin_session")?.value === process.env.ADMIN_SESSION_TOKEN
+  return matchesAdminSession(cookieStore.get("admin_session")?.value)
 }
 
 function extractQueries(text: string): string[] {

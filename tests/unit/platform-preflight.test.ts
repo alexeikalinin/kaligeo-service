@@ -54,3 +54,11 @@ it("preserves a filtered status even when the provider SDK exposes no answer tex
  expect(result.reason).toBe("measurement_quality")
  expect(result.measurement).toMatchObject({completionStatus:"filtered",visibilityEligible:false})
 })
+
+it("records unavailable survey providers without throwing only when the caller explicitly requests partial handling",async()=>{
+ state.query.mockRejectedValue({status:402,message:"PRIVATE_PROVIDER_BODY"})
+ const result=await ensurePlatformsReady("job",["CHATGPT"],{allowUnavailable:true})
+ expect(result[0]).toMatchObject({status:"error",reason:"payment"})
+ expect(state.write).toHaveBeenCalledOnce();expect(state.query).toHaveBeenCalledOnce()
+ expect(JSON.stringify(result)).not.toContain("PRIVATE_PROVIDER_BODY")
+})

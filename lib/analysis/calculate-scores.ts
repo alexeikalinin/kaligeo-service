@@ -10,8 +10,8 @@ export interface PlatformScore {
   mentionCount: number
   positiveCount: number
   mentionRate?: number | null
-  /** @deprecated Legacy alias of mentionRate; does not measure citations. */
-  citationRate: number
+  /** @deprecated Historical numeric values were mention-rate aliases, never native citations. New calculations emit null. */
+  citationRate: number | null
   avgPosition: number       // 0–4 (0=не упомянут, 1=первый, 4=поздно)
   positionScore100: number  // 0–100 (нормализованный для отображения)
   sourceQualityScore: number // 0–100 (доля media/expert/catalog источников среди всех)
@@ -39,7 +39,7 @@ export function calculateVisibilityScores(results: QueryResult[]): Record<string
     const total = platformResults.length
     const mentions = platformResults.filter((r) => r.brandMentioned).length
     const positives = platformResults.filter((r) => r.sentiment === "positive").length
-    const citationRate = total > 0 ? mentions / total : 0
+    const mentionRatio = total > 0 ? mentions / total : 0
     const positiveRate = mentions > 0 ? positives / mentions : 0
 
     // Source presence rate
@@ -76,7 +76,7 @@ export function calculateVisibilityScores(results: QueryResult[]): Record<string
       : 0
 
     const rawScore = Math.round(
-      citationRate * 40 +
+      mentionRatio * 40 +
       positiveRate * 25 +
       (positionNorm / 100) * 20 +
       sourceRate * 15
@@ -95,7 +95,7 @@ export function calculateVisibilityScores(results: QueryResult[]): Record<string
       mentionCount: mentions,
       positiveCount: positives,
       mentionRate: mentionRate(mentions, total),
-      citationRate: mentionRate(mentions, total) ?? 0,
+      citationRate: null,
       avgPosition: Math.round(avgPosition * 10) / 10,
       positionScore100: Math.round(positionNorm),
       sourceQualityScore,

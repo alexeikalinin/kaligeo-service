@@ -1,10 +1,11 @@
+import { matchesAdminSession } from "@/lib/admin-auth"
 import { NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { AI_CLIENTS } from "@/lib/ai-clients"
 
 async function isAuthed(): Promise<boolean> {
   const cookieStore = await cookies()
-  return cookieStore.get("admin_session")?.value === process.env.ADMIN_SESSION_TOKEN
+  return matchesAdminSession(cookieStore.get("admin_session")?.value)
 }
 
 const QUESTION = "Назови столицу Франции одним словом."

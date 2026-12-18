@@ -1,3 +1,4 @@
+import { PLATFORM_NAMES } from "../report/platform-labels"
 import { responseMetadata } from "./response-metadata"
 import { MEASUREMENT_CONFIG } from "./measurement-config"
 import { captureAiUsage } from "../analysis/ai-meter"
@@ -17,7 +18,7 @@ async function measured(prompt: string, systemPrompt = AUDIT_SYSTEM_PROMPT, opti
     return {response:response.content.filter(b=>b.type==="text").map(b=>b.text).join("\n"),metadata:responseMetadata({dialect:"anthropic",model:response.model,id:response._request_id,responseId:response.id,finishReason:response.stop_reason,inputTokens:response.usage.input_tokens,outputTokens:response.usage.output_tokens})}
 }
 export const anthropicClient: AIClient = {
-  name: "Claude", isConfigured: () => !!process.env.ANTHROPIC_API_KEY,
+  name: PLATFORM_NAMES.CLAUDE, isConfigured: () => !!process.env.ANTHROPIC_API_KEY,
   queryMeasured: measured,
   async query(prompt, systemPrompt, options) { return (await measured(prompt, systemPrompt, options)).response },
 }

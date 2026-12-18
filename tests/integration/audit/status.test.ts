@@ -64,7 +64,10 @@ describe("GET /api/audit/[id]/status", () => {
     expect(json.status).toBe("ANALYZING")
     expect(json.tier).toBe("STANDARD")
     expect(json.companyName).toBe("TestCo")
-    expect(json.clientEmail).toBe("test@example.com")
+    for (const field of ["clientEmail", "websiteUrl", "niche", "source", "reportToken"]) {
+      expect(json).not.toHaveProperty(field)
+    }
+    expect(res.headers.get("cache-control")).toContain("no-store")
   })
 
   it("does NOT expose reportToken in response", async () => {

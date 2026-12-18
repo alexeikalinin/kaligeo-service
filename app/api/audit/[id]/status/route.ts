@@ -16,9 +16,6 @@ export async function GET(
       status: true,
       tier: true,
       companyName: true,
-      clientEmail: true,
-      websiteUrl: true,
-      niche: true,
       createdAt: true,
       completedAt: true,
       errorMessage: true,
@@ -29,10 +26,15 @@ export async function GET(
   if (!job) return NextResponse.json({ error: "Not found" }, { status: 404 })
 
   return NextResponse.json({
-    ...job,
+    id: job.id,
+    status: job.status,
+    tier: job.tier,
+    companyName: job.companyName,
+    createdAt: job.createdAt,
+    completedAt: job.completedAt,
     errorMessage: job.status === "FAILED" ? Object.values(auditFailure(job.errorMessage)).join(". ") : null,
     testRun: job.source === "qa-acceptance",
     // Report URL is delivered via email; do not expose here
     reportUrl: null,
-  })
+  }, { headers: { "Cache-Control": "private, no-store" } })
 }

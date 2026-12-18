@@ -13,6 +13,7 @@ function makePlatformScore(score: number, mentionCount = 5, citationRate = 50): 
     mentionCount,
     positiveCount: 3,
     citationRate,
+    mentionRate: citationRate,
     avgPosition: 2,
     positionScore100: 75,
     sourceQualityScore: 60,
@@ -78,7 +79,8 @@ describe("compareAudits", () => {
     const result = compareAudits(baseline, current)
 
     expect(result.platformDeltas["CHATGPT"]?.scoreDelta).toBe(30)   // 70-40
-    expect(result.platformDeltas["CHATGPT"]?.citationRateDelta).toBe(30) // 70-40
+    expect(result.platformDeltas["CHATGPT"]?.mentionRateDelta).toBe(30)
+    expect(result.platformDeltas["CHATGPT"]?.citationRateDelta).toBeNull() // 70-40
     expect(result.platformDeltas["GEMINI"]?.scoreDelta).toBe(-10)   // 50-60
   })
 

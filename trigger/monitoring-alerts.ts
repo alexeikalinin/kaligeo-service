@@ -1,3 +1,5 @@
+import { deliverConfirmedAlert } from "../lib/analysis/confirmed-alert-delivery"
+import { canonicalReportMetrics } from "../lib/report/geo-payload"
 import { confirmedDrop } from "../lib/analysis/measurement-series"
 import { schedules } from "@trigger.dev/sdk/v3"
 import { getMarketConfig, type Market } from "../lib/market"
@@ -27,6 +29,7 @@ export const monitoringAlerts = schedules.task({
         status: "COMPLETED",
         emailOptOut: false,
       },
+      include:{queryResults:{select:{id:true,platform:true,query:true,response:true}}},
       orderBy: { completedAt: "desc" },
     })
 
@@ -41,59 +44,81 @@ export const monitoringAlerts = schedules.task({
     }
 
     let alertsSent = 0
+    let failures = 0
 
     for (const latestJob of byClient.values()) {
-      const email=latestJob.clientEmail
-      // Найти предыдущий завершённый аудит для этого клиента
-      const history=await prisma.auditJob.findMany({where:{clientEmail:email,clientId:latestJob.clientId,market:latestJob.market,websiteUrl:latestJob.websiteUrl,status:"COMPLETED",completedAt:{lt:latestJob.completedAt??new Date()},OR:[{source:null},{source:{not:"qa-acceptance"}}]},include:{report:{select:{overallScore:true}}},orderBy:{completedAt:"asc"}})
-      const latestReport=await prisma.report.findUnique({where:{jobId:latestJob.id},select:{overallScore:true}})
-      if(!latestReport)continue
-      const confirmation=confirmedDrop({...latestJob,report:latestReport},history,ALERT_THRESHOLD)
-      if(!confirmation)continue
-      const marker=`${confirmation.baseline.id}:${confirmation.first.id}:${latestJob.id}`
-      if((latestJob.analysisSnapshot as {confirmedDropNotification?:string}|null)?.confirmedDropNotification===marker)continue
-      const previousJob=confirmation.baseline
-      const currentScore = latestReport.overallScore
-      const prevScore = previousJob.report!.overallScore
-      const delta = currentScore - prevScore
-
-      if (delta <= -ALERT_THRESHOLD) {
-        console.log(`[monitoring-alerts] Score drop for ${email}: ${prevScore} → ${currentScore} (${delta})`)
-
-        const { appUrl } = getMarketConfig(latestJob.market as Market)
-        const reportUrl = `${appUrl}/report/${latestJob.id}?token=${latestJob.reportToken}`
-        const unsub = `${appUrl}/api/audit/unsubscribe?jobId=${latestJob.id}`
-
-        await sendAlertEmail({market:latestJob.market as Market,
-          to: email,
-          companyName: latestJob.companyName,
-          currentScore,
-          prevScore,
-          delta,
-          reportUrl,
-          unsub,
+      try {
+        const email=latestJob.clientEmail
+        // Найти предыдущий завершённый аудит для этого клиента
+        const history=await prisma.auditJob.findMany({where:{clientEmail:email,clientId:latestJob.clientId,market:latestJob.market,websiteUrl:latestJob.websiteUrl,status:"COMPLETED",completedAt:{lt:latestJob.completedAt??new Date()},OR:[{source:null},{source:{not:"qa-acceptance"}}]},include:{report:{select:{overallScore:true}},queryResults:{select:{id:true,platform:true,query:true,response:true}}},orderBy:{completedAt:"asc"}})
+        const latestReport=await prisma.report.findUnique({where:{jobId:latestJob.id},select:{overallScore:true}})
+        if(!latestReport)continue
+        const current=canonicalReportMetrics({...latestJob,report:latestReport}).projection
+        if(!current)continue
+        const measuredHistory=history.flatMap(job=>{
+          if(!job.report)return[]
+          const canonical=canonicalReportMetrics(job).projection
+          return canonical?[{...job,report:{overallScore:canonical.overallScore}}]:[]
         })
+        const confirmation=confirmedDrop({...latestJob,report:{overallScore:current.overallScore}},measuredHistory,ALERT_THRESHOLD)
+        if(!confirmation)continue
+        const marker=`${confirmation.baseline.id}:${confirmation.first.id}:${latestJob.id}`
+        if((latestJob.analysisSnapshot as {confirmedDropNotification?:string}|null)?.confirmedDropNotification===marker)continue
+        const previousJob=confirmation.baseline
+        const currentScore = current.overallScore
+        const prevScore = previousJob.report!.overallScore
+        const delta = currentScore - prevScore
 
-        await prisma.$executeRaw`UPDATE "AuditJob" SET "analysisSnapshot"=COALESCE("analysisSnapshot",'{}'::jsonb)||${JSON.stringify({confirmedDropNotification:marker})}::jsonb WHERE id=${latestJob.id}`
-        // Telegram уведомление (admin)
-        notifyScoreDrop({
-          companyName: latestJob.companyName,
-          email,
-          currentScore,
-          prevScore,
-          delta,
-        }).catch(console.error)
+        if (delta <= -ALERT_THRESHOLD) {
+          console.log(`[monitoring-alerts] Score drop for ${email}: ${prevScore} → ${currentScore} (${delta})`)
 
-        alertsSent++
+          const { appUrl } = getMarketConfig(latestJob.market as Market)
+          const reportUrl = `${appUrl}/report/${latestJob.id}?token=${latestJob.reportToken}`
+          const unsub = `${appUrl}/api/audit/unsubscribe?jobId=${latestJob.id}`
+
+          const message=alertEmail({market:latestJob.market as Market,
+            to: email,
+            companyName: latestJob.companyName,
+            currentScore,
+            prevScore,
+            delta,
+            reportUrl,
+            unsub,
+          })
+
+          const delivered=await deliverConfirmedAlert(latestJob,marker,message,async idempotencyKey=>{
+            const result=await getResend().emails.send(message,{idempotencyKey})
+            if(result.error||!result.data?.id)throw Error("Alert delivery rejected or acceptance ID missing")
+            return result.data.id
+          })
+          if(!delivered)continue
+          // Telegram уведомление (admin)
+          notifyScoreDrop({
+            companyName: latestJob.companyName,
+            email,
+            currentScore,
+            prevScore,
+            delta,
+          }).catch(console.error)
+
+          alertsSent++
+        }
+      } catch (error) {
+        failures++
+        console.error(`[monitoring-alerts] Failed for job=${latestJob.id}:`, error instanceof Error ? error.message : "Unknown error")
       }
     }
 
-    console.log(`[monitoring-alerts] Done. Alerts sent: ${alertsSent}/${byClient.size}`)
+    console.log(`[monitoring-alerts] Done. Alerts sent: ${alertsSent}/${byClient.size}; failures: ${failures}`)
+    // Let Trigger retry failed deliveries within the existing bounded provider
+    // window, after every other client has had a chance to complete. Sent jobs
+    // retain their marker/idempotency state and are skipped on the retry.
+    if(failures)throw Error(`Alert delivery not confirmed for ${failures} job(s); bounded idempotent retry required`)
     return { checked: byClient.size, alertsSent }
   },
 })
 
-async function sendAlertEmail(opts: {
+function alertEmail(opts: {
   to: string
   market: Market
   companyName: string
@@ -105,7 +130,7 @@ async function sendAlertEmail(opts: {
 }) {
   const { to, companyName, currentScore, prevScore, delta, reportUrl, unsub } = opts
 
-  const result=await getResend().emails.send({
+  return {
     from: getMarketConfig(opts.market).fromEmail,
     to,
     subject: `⚠ AI-видимость упала — ${companyName} | ${prevScore} → ${currentScore} (${delta})`,
@@ -151,6 +176,5 @@ async function sendAlertEmail(opts: {
   </p>
 </body>
 </html>`,
-  })
-  if(result.error)throw new Error("Alert delivery rejected")
+  }
 }

@@ -1,3 +1,4 @@
+import {BY_PRICES} from "@/lib/billing/prices"
 /**
  * GET /
  *
@@ -84,7 +85,7 @@ function patchHtml(html: string, region: string): string {
 
   const isByn = region === 'by'
   const currency = isByn ? 'BYN' : 'RUB'
-  const prices = isByn ? ['149', '449', '899', '99', '399', '699'] : ['4 900', '13 900', '27 900', '2 990', '9 990', '19 990']
+  const prices = isByn ? [BY_PRICES.BASIC,BY_PRICES.STANDARD,BY_PRICES.ADVANCED,BY_PRICES.MONITOR_START,BY_PRICES.MONITOR_PRO,BY_PRICES.MONITOR_AGENT].map(String) : ['4 900', '13 900', '27 900', '2 990', '9 990', '19 990']
   let priceIndex = 0
   result = result.replace(/<div class="amt">.*?<\/div>/g, () => {
     const i = priceIndex++

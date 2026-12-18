@@ -21,7 +21,7 @@ interface TrendPoint {
   platformScores: Record<string, {
     platform: string
     score: number
-    citationRate: number
+    citationRate: number | null
   }>
 }
 

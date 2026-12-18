@@ -36,15 +36,6 @@ export default async function SettingsPage() {
   })
 
   const isMonitor = !!subscription || !!(monitorJob && MONITOR_TIERS.has(monitorJob.subscriptionTier ?? ""))
-  const nextAlertDate = (() => {
-    const d = new Date()
-    // Следующая пятница
-    const day = d.getDay()
-    const daysUntilFriday = (5 - day + 7) % 7 || 7
-    d.setDate(d.getDate() + daysUntilFriday)
-    return d.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" })
-  })()
-
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "24px" }}>
       <div>
@@ -62,13 +53,8 @@ export default async function SettingsPage() {
         </div>
         <div style={{ padding: "20px 24px", display: "flex", flexDirection: "column", gap: "16px" }}>
           <Row label="Email для алёртов" value={client.email} />
-          <Row label="Порог срабатывания" value="−10 пунктов от предыдущего аудита" />
-          <Row label="Частота проверки" value="Еженедельно (каждую пятницу)" />
-          <Row
-            label="Следующая проверка"
-            value={isMonitor ? nextAlertDate : "—"}
-            note={!isMonitor ? "Доступно на тарифах MONITOR" : undefined}
-          />
+          <Row label="Проверка видимости" value={isMonitor?"По расписанию подписки":"Доступна по подписке"} />
+          <a href="/my/dashboard" className="underline">Прогресс мониторинга и результаты →</a>
         </div>
       </div>
 

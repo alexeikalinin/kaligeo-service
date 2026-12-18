@@ -25,7 +25,7 @@ export async function POST(req:NextRequest,{params}:{params:Promise<{id:string}>
   if(changed.count!==1)throw Error("Карту изменил другой проверяющий")
   return {hash,approved:body.action==="approve",validation:job.source==="qa-acceptance"}
  })
- if(result.approved)await tasks.trigger("audit-pipeline",{jobId:id,...(result.validation?{validation:true,excludedPlatforms:["GIGACHAT"]}:{})},{idempotencyKey:`approved-map-v2-${id}-${result.hash}`})
+ if(result.approved)await tasks.trigger("audit-pipeline",{jobId:id,...(result.validation?{validation:true,excludedPlatforms:[]}:{})},{idempotencyKey:`approved-map-v2-${id}-${result.hash}`})
  return NextResponse.json(result)
  }catch(e){return NextResponse.json({error:e instanceof Error?e.message:"Ошибка карты"},{status:409})}
 }

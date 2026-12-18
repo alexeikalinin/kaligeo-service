@@ -1,10 +1,11 @@
+import { matchesAdminSession } from "@/lib/admin-auth"
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { prisma } from "@/lib/prisma"
 
 async function isAuthed(): Promise<boolean> {
   const cookieStore = await cookies()
-  return cookieStore.get("admin_session")?.value === process.env.ADMIN_SESSION_TOKEN
+  return matchesAdminSession(cookieStore.get("admin_session")?.value)
 }
 
 // DELETE /api/admin/leads — удалить freemium-сканы по массиву id

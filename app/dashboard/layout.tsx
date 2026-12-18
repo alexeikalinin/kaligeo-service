@@ -1,3 +1,4 @@
+import { matchesAdminSession } from "@/lib/admin-auth"
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import Link from "next/link"
@@ -9,7 +10,7 @@ export const metadata = {
 export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies()
   const isAuthed =
-    cookieStore.get("admin_session")?.value === process.env.ADMIN_SESSION_TOKEN
+    matchesAdminSession(cookieStore.get("admin_session")?.value)
 
   if (!isAuthed) {
     redirect("/admin/login")

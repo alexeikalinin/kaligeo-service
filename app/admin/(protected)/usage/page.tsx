@@ -1,7 +1,8 @@
+import Reserves from "./reserves"
 import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
 import { prisma } from "@/lib/prisma"
 import { runRiskAgent } from "@/lib/agents/risk-agent"
-import { getActivePlatforms, getInactivePlatforms } from "@/lib/ai-clients"
+import { TIER_CONFIG } from "@/lib/gates"
 import { PlatformHealth } from "@/components/admin/PlatformHealth"
 
 const PLATFORM_LABEL = PLATFORM_NAMES
@@ -21,9 +22,8 @@ function startOf(unit: "day" | "week" | "month"): Date {
   return d
 }
 
-export default async function UsagePage() {
-  const activePlatforms = getActivePlatforms()
-  const inactivePlatforms = getInactivePlatforms()
+export default async function UsagePage({searchParams}:{searchParams:Promise<{sync?:string}>}) {
+
 
   const [riskReport, [todayRows, weekRows, totalRows]] = await Promise.all([
     runRiskAgent(),
@@ -53,7 +53,7 @@ export default async function UsagePage() {
   const total = toMap(totalRows)
 
   const recentUsage=await prisma.auditJob.findMany({where:{},orderBy:{updatedAt:"desc"},take:30,select:{id:true,companyName:true,aiUsage:true,aiBudgetUsd:true}})
-  const platforms = Object.keys(PLATFORM_LABEL)
+  const platforms = TIER_CONFIG.ADVANCED.platforms
 
   const totalToday = platforms.reduce((s, p) => s + (today[p] ?? 0), 0)
   const totalWeek = platforms.reduce((s, p) => s + (week[p] ?? 0), 0)
@@ -72,6 +72,7 @@ export default async function UsagePage() {
           Всего: <span className="text-[#0F1115] font-mono">{totalAll}</span>
         </p>
       </div>
+      <Reserves syncResult={(await searchParams).sync} />
 
       <section className="mb-8 space-y-3"><h2 className="text-xl">Расходы по аудитам</h2><p className="text-sm text-[#6A6D75]">Оценки по токенам не заменяют счёт провайдера. Неизвестные суммы не считаются нулевыми. При заданном бюджете до вызова резервируется оценка: 0,10 USD для внутренних моделей и 0,05 USD для опроса платформ.</p>{recentUsage.map(job=>{
         const entries=Object.values((job.aiUsage??{}) as Record<string,{stage:string;model:string;state:string;estimatedUsd:number|null;reservedUsd:number;inputTokens?:number;outputTokens?:number}>)
@@ -81,9 +82,9 @@ export default async function UsagePage() {
       {/* Risk Agent banner */}
       {(() => {
         const RISK_STYLE: Record<string, { bg: string; border: string; icon: string; label: string }> = {
-          low:      { bg: "bg-emerald-50", border: "border-emerald-800", icon: "✅", label: "Риск: низкий" },
-          medium:   { bg: "bg-amber-50",   border: "border-amber-700",   icon: "⚠️", label: "Риск: средний" },
-          high:     { bg: "bg-orange-50",  border: "border-orange-700",  icon: "🔶", label: "Риск: высокий" },
+          low:      { bg: "bg-emerald-50", border: "border-emerald-800", icon: "✅", label: "Риск задержки в очереди · низкий" },
+          medium:   { bg: "bg-amber-50",   border: "border-amber-700",   icon: "⚠️", label: "Риск задержки в очереди · средний" },
+          high:     { bg: "bg-orange-50",  border: "border-orange-700",  icon: "🔶", label: "Риск задержки в очереди · высокий" },
           critical: { bg: "bg-red-50",     border: "border-red-700",     icon: "🚨", label: "КРИТИЧНО" },
         }
         const s = RISK_STYLE[riskReport.riskLevel]
@@ -110,32 +111,8 @@ export default async function UsagePage() {
         )
       })()}
 
-      {/* Suspended platforms */}
-      {inactivePlatforms.length > 0 && (
-        <div className="rounded-xl p-4 mb-6 border border-[#E5E5E1] bg-[#F2F1EB]/50">
-          <p className="text-sm font-semibold text-[#6A6D75] mb-2">
-            ⏸ Приостановлены — нет API-ключа ({inactivePlatforms.length})
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {inactivePlatforms.map(({ key, name }) => (
-              <span key={key} className="text-xs px-2 py-1 rounded bg-[#F2F1EB] text-[#6A6D75]">
-                {name}
-              </span>
-            ))}
-          </div>
-          <p className="text-xs text-[#6A6D75] mt-2">
-            Добавь ключ в .env.local → перезапусти сервер → платформа включится автоматически
-          </p>
-        </div>
-      )}
-
-      {/* Active platforms count */}
-      <div className="flex items-center gap-2 mb-4 text-xs text-[#6A6D75]">
-        <span className="text-emerald-700 font-semibold">● {activePlatforms.length} активных</span>
-        <span>из {platforms.length} платформ</span>
-        <span className="font-mono">[{activePlatforms.join(", ")}]</span>
-      </div>
-
+      <div className="mb-6"><PlatformHealth active={platforms}/></div>
+      <h2 className="font-semibold mb-3">Запросы по платформам · {platforms.length}</h2>
       {/* Per-platform table */}
       <div className="space-y-3">
         {platforms.map((platform) => {
@@ -179,11 +156,6 @@ export default async function UsagePage() {
         Данные — сохранённые ответы в БД; реальные ограничения и ошибки провайдеров отображаются в диагностике аудита.
       </p>
 
-      {/* Live API health check */}
-      <div className="mb-2">
-        <p className="text-xs text-[#6A6D75] uppercase tracking-widest mb-3">Здоровье API-ключей</p>
-        <PlatformHealth />
-      </div>
     </div>
   )
 }

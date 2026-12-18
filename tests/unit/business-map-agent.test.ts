@@ -12,3 +12,16 @@ it("accepts multiple real citations without discarding evidence",()=>{expect(bus
 it("does not automatically retry an invalid structured response",async()=>{generate.mockRejectedValue(Object.assign(new Error("Invalid output"),{name:"AI_NoObjectGeneratedError"}));await expect(buildBusinessMap([{url:"https://example.com",text:"Company"}],"Company")).rejects.toBeInstanceOf(UnfinishedBusinessMapError);expect(generate).toHaveBeenCalledOnce()})
 
 it("keeps categories as context and flags excluded seller targets for the reviewer",()=>{const draft={...map,entities:[{id:"category",name:"Category",kind:"category",attributes:[],sources:[],confidence:"uncertain"}],audiences:[{id:"a",name:"Buyers",needs:[],entityIds:["category"],sources:[],confidence:"uncertain"}],scope:[{entityId:"category",audienceId:"a",metric:"seller",rationale:"choose seller"}]};const result=prepareBusinessMapDraft(draft,[]);expect(result.entities).toHaveLength(1);expect(result.scope).toHaveLength(0);expect(result.unknowns.join()).toContain("category")})
+
+it("keeps geographic scope out of the catalogue without dropping a namesake brand",()=>{
+ const city={id:"city",name:"Минск",kind:"category",attributes:["geographic scope"],sources:[],confidence:"uncertain"}
+ const result=prepareBusinessMapDraft({...map,entities:[city,{...city,id:"brand",kind:"brand"}],
+  relationships:[{from:"brand",to:"city",role:"belongs_to",confidence:"uncertain",sources:[]}],
+  audiences:[{id:"a",name:"Buyers",needs:[],entityIds:["city","brand"],sources:[],confidence:"uncertain"}],
+  scope:[{entityId:"city",audienceId:"a",metric:"company",rationale:"location"}]},[])
+ expect(result.geography.map(g=>g.name)).toEqual(["Минск"])
+ expect(result.entities.map(e=>e.id)).toEqual(["brand"])
+ expect(result.audiences[0].entityIds).toEqual(["brand"])
+ expect(result.relationships).toEqual([])
+ expect(result.scope).toEqual([])
+})

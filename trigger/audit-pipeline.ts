@@ -1,13 +1,19 @@
+import {canonicalReportMetrics} from "../lib/report/geo-payload"
+import {mentionDelta} from "../lib/analysis/mention-delta"
+import {candidatesForReview,reviewOf,type FinalReview} from "../lib/report/final-review"
+import { currentAnswerObservations } from "../lib/analysis/current-observations"
+import { recommendationReadContext } from "../lib/report/recommendation-context"
+import { currentCitationMetrics } from "../lib/report/citation-context"
+import {aspectSentimentEnabled,aspectSentimentMetrics} from "../lib/analysis/aspect-sentiment-metrics"
+import { buildAddressedGeoRecommendations } from "../lib/analysis/geo-recommendations"
+import { escapeHtml } from "../lib/report/download-utils"
 import { followupBaselineScore } from "../lib/report/followup-score"
 import { currentPdfPath } from "../lib/report/report-delivery"
 import { summarizeModelIdentity } from "../lib/analysis/model-identity"
-import { responseEligibility } from "../lib/ai-clients/response-metadata"
-import type { SourceEvidence } from "../lib/analysis/source-evidence"
 import { auditTechnicalSite, type TechnicalSiteAudit } from "../lib/analysis/technical-site-audit"
 import { createEntityComparisonPanel, calculateEntitySoV, type EntityComparisonPanel } from "../lib/analysis/entity-share-of-voice"
 import { calculateRecommendationMetrics } from "../lib/analysis/recommendation-metrics"
 import { calculateCitationMetrics } from "../lib/analysis/citation-metrics"
-import { journalEnabled } from "../lib/analysis/measurement-journal"
 import { createMeasurementPassport, readMeasurementPassport } from "../lib/analysis/measurement-passport"
 import {buildBasicAnalysis} from "../lib/report/basic-analysis"
 import { auditFailure } from "../lib/analysis/audit-failure"
@@ -26,6 +32,7 @@ import { Prisma } from "@prisma/client"
 import { analysisFingerprint, cachedAnalysisStage } from "../lib/analysis/stage-cache"
 import { isBrandQuestion, METHODOLOGY_VERSION } from "../lib/analysis/query-methodology"
 import { uniqueAnswers, checkCoverage } from "../lib/analysis/audit-integrity"
+import { approvedMonitoringPanel } from "../lib/analysis/monitoring-panel"
 import { reuseBaseline } from "../lib/analysis/reuse-baseline"
 import { discoverCompetitors } from "../lib/agents/competitor-discovery-agent"
 import { extractMentions } from "../lib/analysis/extract-mentions"
@@ -38,7 +45,7 @@ import { prisma } from "../lib/prisma"
 import { runWebsiteAnalysisAgent, type WebsiteAnalysisResult } from "../lib/agents/website-analysis-agent"
 import { executeQueriesOnPlatform } from "./steps/execute-queries"
 import { generateQueries, type SiteContext } from "./steps/generate-queries"
-import { renderAndUploadPdf } from "./steps/render-pdf"
+import { verifyReportPdf } from "./steps/render-pdf"
 import { sendReportEmail, sendFollowUpEmail } from "./steps/deliver"
 import { calculateVisibilityScores } from "../lib/analysis/calculate-scores"
 import { buildCompetitorMatrix } from "../lib/analysis/competitor-matrix"
@@ -73,12 +80,13 @@ export const auditPipeline = task({
 
     const job = await prisma.auditJob.findUniqueOrThrow({ where: { id: jobId } })
 
+    if (job.status==="COMPLETED" || reviewOf(job.analysisSnapshot)) return {jobId,alreadyPrepared:true}
     if ((payload.regenerateQuestions || payload.excludedPlatforms) && !payload.validation) throw new Error("QA options require validation mode")
     if (payload.resume && !payload.validation) throw new Error("Resume is restricted to validation runs")
     if (payload.validation && job.source !== "qa-acceptance") throw new Error("Validation requires a dedicated QA job")
     try {
       if (payload.reuseReportFromJobId) return await reuseBaseline(jobId, payload.reuseReportFromJobId)
-      return await withInternalUsage(jobId,"pipeline",()=>runPipeline(job, payload.validation === true, !(payload.regenerateQuestions && (job.analysisSnapshot as { questionSetVersion?: string } | null)?.questionSetVersion !== METHODOLOGY_VERSION) && (payload.resume === true || (Array.isArray(job.generatedQueries) && job.generatedQueries.length === getTierConfig(job.tier as Tier).queryCount)), payload.validation ? (payload.excludedPlatforms ?? ["GEMINI", "GIGACHAT"]) : []))
+      return await withInternalUsage(jobId,"pipeline",()=>runPipeline(job, payload.validation === true, !(payload.regenerateQuestions && (job.analysisSnapshot as { questionSetVersion?: string } | null)?.questionSetVersion !== METHODOLOGY_VERSION) && (payload.resume === true || (Array.isArray(job.generatedQueries) && job.generatedQueries.length === getTierConfig(job.tier as Tier).queryCount)), payload.validation ? (payload.excludedPlatforms ?? []) : []))
     } catch (err) {
       const failedJob = await prisma.auditJob.findUniqueOrThrow({where:{id:jobId}})
       const failure = auditFailure(err instanceof Error ? err.message : String(err), failedJob.status)
@@ -87,7 +95,7 @@ export const auditPipeline = task({
         where: { id: jobId },
         data: { status: "FAILED", errorMessage },
       })
-      if (!payload.validation) notifyAuditFailed({market:job.market as "by"|"ru",
+      if (!payload.validation) notifyAuditFailed({createdAt:job.createdAt,market:job.market as "by"|"ru",
         companyName: job.companyName,
         tier: job.tier,
         jobId,
@@ -111,7 +119,16 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
         where: { clientId: job.clientId, clientEmail: job.clientEmail, market: job.market, websiteUrl: job.websiteUrl, tier: baseTier, status: "COMPLETED", analysisSnapshot:{path:["scoreVersion"],equals:"entity-frequency-v1"} },
         orderBy: { completedAt: "desc" },
       })
-      if (baseline) return reuseBaseline(jobId, baseline.id)
+      const platforms = job.selectedPlatforms.length ? job.selectedPlatforms : config.platforms
+      if (baseline && Array.isArray(baseline.generatedQueries)
+        && baseline.generatedQueries.every(q => typeof q === "string")
+        && Number(job.aiBudgetUsd ?? baseline.aiBudgetUsd) > 0
+        && baseline.selectedPlatforms.length === platforms.length
+        && platforms.every(p => baseline.selectedPlatforms.includes(p as never) && !excludedPlatforms.includes(p))
+        && approvedMonitoringPanel(baseline.analysisSnapshot, baseline.generatedQueries)
+        && readMeasurementPassport(baseline.analysisSnapshot)?.hash === createMeasurementPassport(
+          baseline.selectedPlatforms, baseline.generatedQueries as string[]
+        ).hash) return reuseBaseline(jobId, baseline.id)
     }
 
     // A recurring audit measures the approved baseline, without regenerating its scope.
@@ -126,7 +143,8 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
       if(review?.state!=="approved"||review.hash!==mapHash(map)||!isQuestionSetApproved(queries,source.questionReview as QuestionReview))throw Error("Baseline approvals missing")
       assertCardsApproved(source.questionCards as QuestionCard[],queries,map)
       const inherited:Record<string,unknown>={...(job.analysisSnapshot as object??{})}
-      for(const key of ["businessMap","businessMapReview","questionCards","questionCardsVersion","questionReview","questionSetVersion","entityComparisonPanel","comparisonSelection"])inherited[key]=source[key]
+      for(const key of ["businessMap","businessMapReview","questionCards","questionCardsVersion","questionReview","questionSetVersion","panelCoverage","entityComparisonPanel","comparisonSelection"])inherited[key]=source[key]
+      if(!inherited.commercialPriorities && source.commercialPriorities)inherited.commercialPriorities=source.commercialPriorities
       inherited.inheritedMeasurementFrom=baseline.id
       await prisma.auditJob.update({where:{id:jobId},data:{generatedQueries:queries,selectedPlatforms:baseline.selectedPlatforms,analysisSnapshot:JSON.parse(JSON.stringify(inherited))}})
       job.generatedQueries=queries;job.selectedPlatforms=baseline.selectedPlatforms;job.analysisSnapshot=JSON.parse(JSON.stringify(inherited));resume=true
@@ -134,8 +152,11 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
 
     // Real inference, not just key presence, before spending on site/question analysis.
     const requestedPlatforms=(job.selectedPlatforms.length?job.selectedPlatforms:config.platforms).filter(p=>config.platforms.includes(p)&&!excludedPlatforms.includes(p))
-    const dependencies=[...new Set([...requestedPlatforms,"CHATGPT","GEMINI"])]
-    await withInternalUsage(jobId,"preflight",()=>ensurePlatformsReady(jobId,dependencies))
+    const reuseApprovedBasicPanel=baseTier==="BASIC"&&resume&&Array.isArray(job.generatedQueries)&&job.generatedQueries.length===config.queryCount&&isQuestionSetApproved(job.generatedQueries as string[],(job.analysisSnapshot as {questionReview?:QuestionReview}|null)?.questionReview)
+    // Survey-only providers must not block preparation of a fresh BASIC panel.
+    // The internal preparation dependencies remain mandatory until that panel is approved.
+    const dependencies=baseTier==="BASIC"?(reuseApprovedBasicPanel?requestedPlatforms:["CHATGPT","GEMINI"]):[...new Set([...requestedPlatforms,"CHATGPT","GEMINI"])]
+    await withInternalUsage(jobId,"preflight",()=>ensurePlatformsReady(jobId,dependencies,{allowUnavailable:reuseApprovedBasicPanel}))
     job.analysisSnapshot=(await prisma.auditJob.findUniqueOrThrow({where:{id:jobId},select:{analysisSnapshot:true}})).analysisSnapshot
 
     const submittedCompetitors = job.competitors
@@ -211,13 +232,13 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     if(!businessMap){
       businessMap=await buildBusinessMap((mappedSnapshot.sourceDocuments ?? []) as import("../lib/questions/business-map").SourceDocument[],job.companyName)
       await prisma.auditJob.update({where:{id:jobId},data:{status:"GENERATING_QUERIES",analysisSnapshot:JSON.parse(JSON.stringify({...mappedSnapshot,businessMap,businessMapReview:{state:"pending",hash:mapHash(businessMap)}}))}})
-      await notifyReviewReady(jobId,"businessMap",mapHash(businessMap),job.companyName,job.market as Market)
+      await notifyReviewReady(jobId,"businessMap",mapHash(businessMap),job.companyName,job.market as Market,job.createdAt)
       return {jobId,awaitingBusinessMapApproval:true}
     }
     const mapReview=mappedSnapshot.businessMapReview as {state:string;hash:string}|undefined
     if(mapReview?.state!=="approved"||mapReview.hash!==mapHash(businessMap))return {jobId,awaitingBusinessMapApproval:true}
     await prisma.$executeRaw`UPDATE "AuditJob" SET "analysisSnapshot"=jsonb_set(COALESCE("analysisSnapshot",'{}'::jsonb),'{questionPreparation}',${JSON.stringify({state:"generating",queuedAt:(mappedSnapshot.questionPreparation as {queuedAt?:string}|undefined)?.queuedAt??new Date().toISOString(),startedAt:new Date().toISOString()})}::jsonb) WHERE id=${jobId}`
-    siteContext={...(siteContext ?? {description:job.niche,services:[],targetAudience:""}),businessMap,reviewNotes:(mapReview as {notes?:string}).notes??""}
+    siteContext={...(siteContext ?? {description:job.niche,services:[],targetAudience:""}),businessMap,monitoring:config.isSubscription,reviewNotes:(mapReview as {notes?:string}).notes??""}
 
     // ── Step 1: Generate queries ──────────────────────────────────────────
     await prisma.auditJob.update({ where: { id: jobId }, data: { status: "GENERATING_QUERIES" } })
@@ -271,7 +292,7 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
           hash: questionHash(queries), state: "pending", notes: (reviewSnapshot.questionReview as QuestionReview | undefined)?.notes ?? "",
         } })),
       } })
-      await notifyReviewReady(jobId,"questions",questionHash(queries),job.companyName,job.market as Market)
+      await notifyReviewReady(jobId,"questions",questionHash(queries),job.companyName,job.market as Market,job.createdAt)
       return { jobId, awaitingQuestionApproval: true }
     }
 
@@ -287,6 +308,10 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     // Идемпотентность при ретрае Trigger.dev (retry.maxAttempts: 2): если предыдущая
     // попытка успела частично или полностью выполнить запросы, но упала на более позднем
     // шаге (например PDF), без этой очистки повторная попытка задваивала бы QueryResult.
+    if(job.market==="by" && !validation && !job.baselineJobId) {
+      await notifyReviewReady(jobId,"survey",questionHash(queries),job.companyName,"by",job.createdAt)
+        .catch(() => console.warn("Survey notification unavailable"))
+    }
     const savedResults = await prisma.queryResult.findMany({ where: { jobId }, select: { platform: true, query: true, response: true } })
     const missingQueries = (platform: string) => queries.filter(query => !savedResults.some(result => result.platform === platform && result.query === query && result.response.trim()))
 
@@ -305,16 +330,22 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     const expectedPlatforms = [...new Set([...basePlatforms.filter(p => !excludedPlatforms.includes(p)), ...savedResults.map(r => r.platform)])].filter(p => config.platforms.includes(p as never))
     if (!expectedPlatforms.length) throw new Error("No platforms available for this audit")
     const unavailablePlatforms=expectedPlatforms.filter(p=>!activePlatforms.includes(p))
-    if(unavailablePlatforms.length)throw Error(`Опрос не запущен: не настроены платформы ${unavailablePlatforms.join(", ")}. Укажите доступный состав при создании аудита или настройте платформы. Нельзя оплачивать остальные ответы, зная, что полный состав недоступен.`)
-    const { platformsToUse, skippedPlatforms } = tierPlatforms.some(p => missingQueries(p).length > 0)
+    if(unavailablePlatforms.length&&baseTier!=="BASIC")throw Error(`Опрос не запущен: не настроены платформы ${unavailablePlatforms.join(", ")}. Укажите доступный состав при создании аудита или настройте платформы. Нельзя оплачивать остальные ответы, зная, что полный состав недоступен.`)
+    const capacity = tierPlatforms.some(p => missingQueries(p).length > 0)
       ? await assertCanStartAudit(tierPlatforms.filter(p => missingQueries(p).length > 0))
       : { platformsToUse: [], skippedPlatforms: [] }
+    let platformsToUse:string[]=capacity.platformsToUse
+    const skippedPlatforms=capacity.skippedPlatforms
     if (skippedPlatforms.length > 0) {
       console.warn(`[risk-agent] Пропущены из-за лимитов: ${skippedPlatforms.join(", ")}`)
     }
 
     // Human review may take hours: check again if the successful probe has expired.
-    if(platformsToUse.length)await withInternalUsage(jobId,"preflight-before-survey",()=>ensurePlatformsReady(jobId,[...new Set([...platformsToUse,"CHATGPT","GEMINI"])]))
+    let surveyPreflight:Awaited<ReturnType<typeof ensurePlatformsReady>>=[]
+    if(platformsToUse.length){
+      surveyPreflight=await withInternalUsage(jobId,"preflight-before-survey",()=>ensurePlatformsReady(jobId,baseTier==="BASIC"?platformsToUse:[...new Set([...platformsToUse,"CHATGPT","GEMINI"])],{allowUnavailable:baseTier==="BASIC"}))
+      if(baseTier==="BASIC"&&surveyPreflight.length)platformsToUse=platformsToUse.filter(platform=>surveyPreflight.some(result=>result.platform===platform&&result.status==="ok"))
+    }
 
     await prisma.auditJob.update({ where: { id: jobId }, data: { selectedPlatforms: expectedPlatforms as never } })
 
@@ -345,12 +376,15 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     )
 
     await prisma.auditJob.update({ where: { id: jobId }, data: {
-      executionDiagnostics: platformsToUse.map((platform, index) => {
+      executionDiagnostics: JSON.parse(JSON.stringify([...expectedPlatforms.filter(platform=>!platformsToUse.includes(platform)&&missingQueries(platform).length>0).map(platform=>{
+        const probe=surveyPreflight.find(result=>result.platform===platform)
+        return {platform,attempted:0,answered:0,failures:missingQueries(platform).map(query=>({query,reason:probe?.reason??(unavailablePlatforms.includes(platform)?"unconfigured":"provider_error"),error:probe?.message??"Платформа недоступна.",skipped:true}))}
+      }),...platformsToUse.map((platform, index) => {
         const outcome = executionOutcomes[index]
         return outcome.status === "fulfilled"
-          ? { platform, attempted: missingQueries(platform).length, answered: outcome.value.results.length, failures: outcome.value.failures }
-          : { platform, attempted: missingQueries(platform).length, answered: 0, failures: [{ error: "Platform execution failed" }] }
-      }),
+          ? { platform, planned:missingQueries(platform).length,attempted:outcome.value.results.length+outcome.value.failures.filter(failure=>!failure.skipped).length, answered: outcome.value.results.length, failures: outcome.value.failures }
+          : { platform, planned:missingQueries(platform).length,attempted:null, answered: 0, failures: [{ reason:"provider_error",error: "Платформа не завершила опрос; число попыток не подтверждено." }] }
+      })])),
     } })
 
     // ── Step 3: Analysis ──────────────────────────────────────────────────
@@ -362,6 +396,12 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     const obsoleteIds = storedResults.filter(r => !retainedIds.has(r.id)).map(r => r.id)
     if (obsoleteIds.length) await prisma.queryResult.deleteMany({ where: { jobId, id: { in: obsoleteIds } } })
     const coverage = checkCoverage(queries, expectedPlatforms, allResults)
+    if(coverage.some(c=>c.missing.length)&&baseTier==="BASIC"){
+      const partialJob=await prisma.auditJob.findUniqueOrThrow({where:{id:jobId},select:{analysisSnapshot:true}})
+      await prisma.auditJob.update({where:{id:jobId},data:{status:"FAILED",completedAt:null,errorMessage:"Частичный аудит: одна или несколько платформ недоступны. Полученные ответы сохранены; сводный показатель N/A.",analysisSnapshot:JSON.parse(JSON.stringify({...((partialJob.analysisSnapshot??{}) as object),scoreVersion:"entity-frequency-v1",entityMeasurementVersion:measurementVersion(businessMap,questionCards),methodologyVersion:METHODOLOGY_VERSION,coverage,partialAudit:{version:"basic-partial-audit-v1",reason:"platform_unavailable",recordedAt:new Date().toISOString()}}))}})
+      // A completed task prevents an automatic paid retry; the audit itself stays incomplete.
+      return {jobId,partial:true,coverage}
+    }
     if (coverage.some(c => c.missing.length)) throw new Error(`Incomplete audit: ${coverage.filter(c => c.missing.length).map(c => `${c.platform}: missing ${c.missing.length}/${c.expected}`).join("; ")}`)
 
     const technicalJob=await prisma.auditJob.findUniqueOrThrow({where:{id:jobId},select:{analysisSnapshot:true}})
@@ -398,18 +438,29 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     const competitorMatrix = config.hasCompetitorMatrix
       ? buildCompetitorMatrix(scopedResults, job.competitors)
       : []
+    const hold=job.market==="by"&&!validation&&!job.baselineJobId&&["BASIC","STANDARD","ADVANCED"].includes(job.tier)&&job.source!=="trial"
+    const candidates=hold?candidatesForReview(competitorMatrix,scopedResults,businessMap,job.companyName):[]
+    if(hold)competitorMatrix.length=0
     const basicAnalysis=["BASIC","MONITOR_START"].includes(job.tier)?buildBasicAnalysis(job.companyName,scopedResults,competitorMatrix.map(c=>c.name)):undefined
     const weakPoints = basicAnalysis?basicAnalysis.findings.slice(1,4).map((f,i)=>({id:`basic-observation-${i}`,title:f.title,detected:true,severity:"medium" as const,description:f.detail})):[{id:"scoped-coverage",title:"Охват выбранных сущностей",detected:overallScore<100,severity:"medium" as const,description:`Целевая сущность найдена в ${scopedResults.filter(r=>r.brandMentioned).length} из ${scopedResults.length} спонтанных ответов. Это частота упоминаний, не доказательство причины или рекомендация модели.`}]
     const sourcesReport = aggregateSources(allResults, job.websiteUrl, job.competitors)
-    const observations = journalEnabled() ? await prisma.measurementObservation.findMany({ where: { jobId, runKey: "audit", trial: 0, status: "COMPLETED" } }) : []
+    const citationJob = await prisma.auditJob.findUniqueOrThrow({ where: { id: jobId }, select: { analysisSnapshot: true } })
+    const currentMeasurementJob={...job,generatedQueries:queries,selectedPlatforms:expectedPlatforms,analysisSnapshot:citationJob.analysisSnapshot,queryResults:storedResults}
+    const observations=currentAnswerObservations(jobId,storedResults,expectedPlatforms,queries,citationJob.analysisSnapshot)
     const activePassport = savedPassport ?? (savedResults.length === 0 ? currentPassport : null)
     const modelIdentity = activePassport ? summarizeModelIdentity(expectedPlatforms, queries, activePassport.hash, observations) : undefined
-    const citationMetrics = calculateCitationMetrics(scopedResults, observations, job.websiteUrl)
-    const recommendationMetrics = calculateRecommendationMetrics(scopedResults,questionCards,expectedPlatforms,observations.map(o=>({platform:o.platform,query:o.query,usable:responseEligibility((o.sourceEvidence as unknown as SourceEvidence|null)?.responseMetadata,o.response??"").recommendation})))
+    const citationMetrics = currentCitationMetrics(currentMeasurementJob) ?? calculateCitationMetrics(scopedResults, [], job.websiteUrl)
+    const recommendationMetrics = calculateRecommendationMetrics(scopedResults,questionCards,expectedPlatforms,recommendationReadContext(currentMeasurementJob)?.quality??[])
     const entitySoV=frozenComparison?calculateEntitySoV(frozenComparison,allResults):undefined
-    const citationJob = await prisma.auditJob.findUniqueOrThrow({ where: { id: jobId }, select: { analysisSnapshot: true } })
     await prisma.auditJob.update({ where: { id: jobId }, data: { analysisSnapshot: JSON.parse(JSON.stringify({ ...(citationJob.analysisSnapshot as object ?? {}), citationMetrics, recommendationMetrics, entitySoV, modelIdentity })) } })
 
+
+    // Optional private diagnostics; no provider calls and no admitted public sentiment score.
+    if(aspectSentimentEnabled()){
+      const current=await prisma.auditJob.findUniqueOrThrow({where:{id:jobId},select:{analysisSnapshot:true}})
+      const aspectMetrics=JSON.stringify(aspectSentimentMetrics({id:jobId,analysisSnapshot:current.analysisSnapshot,generatedQueries:queries,selectedPlatforms:expectedPlatforms,competitors:job.competitors,queryResults:storedResults.filter(row=>queries.includes(row.query)&&expectedPlatforms.includes(row.platform))}))
+      await prisma.$executeRaw`UPDATE "AuditJob" SET "analysisSnapshot"=jsonb_set(COALESCE("analysisSnapshot",'{}'::jsonb),'{aspectSentimentMetrics}',${aspectMetrics}::jsonb) WHERE id=${jobId}`
+    }
 
     // Historical industry scores use a different denominator and are not comparable.
     const nicheBenchmark = undefined
@@ -498,20 +549,53 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     })
     /* eslint-enable @typescript-eslint/no-explicit-any */
 
+    if(config.hasRagSources && !validation){
+      try{
+        const {buildPdfData}=await import("../lib/report/pdf-data")
+        const {inspectCitedPages}=await import("./steps/cited-pages")
+        const measured=await prisma.auditJob.findUniqueOrThrow({where:{id:jobId},include:{report:true,queryResults:true}})
+        const brief=buildPdfData(measured).data.brief
+        if(brief){
+          const citedHeadings=await inspectCitedPages(brief)
+          if(citedHeadings.length)await prisma.$executeRaw`UPDATE "AuditJob" SET "analysisSnapshot"=COALESCE("analysisSnapshot",'{}'::jsonb)||${JSON.stringify({citedHeadings})}::jsonb WHERE id=${jobId}`
+        }
+      }catch{console.warn("[audit] cited pages unavailable",jobId)}
+    }
+    if(hold){
+      const review:FinalReview={state:"pending",candidates,sources:{},summary:"",actions:[],revision:0}
+      await prisma.$executeRaw`UPDATE "AuditJob" SET status='GENERATING_REPORT',"updatedAt"=NOW(),"analysisSnapshot"=jsonb_set(COALESCE("analysisSnapshot",'{}'::jsonb),'{finalReview}',${JSON.stringify(review)}::jsonb) WHERE id=${jobId}`
+      await notifyReviewReady(jobId,"report",jobId,job.companyName,"by",job.createdAt).catch(console.error)
+      return {jobId,awaitingReportApproval:true,delivered:false}
+    }
     // ── Step 6: PDF (Standard+) ───────────────────────────────────────────
     await prisma.auditJob.update({ where: { id: jobId }, data: { status: "GENERATING_REPORT" } })
 
-    let pdfUrl: string | undefined
     if (config.hasPdf) {
-      pdfUrl = await renderAndUploadPdf(jobId)
-      await prisma.auditJob.update({ where: { id: jobId }, data: { pdfUrl } })
+      await verifyReportPdf(jobId)
+      await prisma.auditJob.update({ where: { id: jobId }, data: { pdfUrl:null } })
     }
 
     if (validation) {
       await prisma.auditJob.update({ where: { id: jobId }, data: { status: "COMPLETED", completedAt: new Date(), errorMessage: null } })
-      return { jobId, overallScore, pdfUrl, validation: true, delivered: false }
+      return { jobId, overallScore, validation: true, delivered: false }
     }
 
+    return deliverPrepared(job,overallScore)
+}
+
+export const releaseReport=task({
+ id:"deliver-reviewed-report",maxDuration:300,retry:{maxAttempts:2},
+ run:async({jobId,revision}:{jobId:string;revision:number})=>{
+  const job=await prisma.auditJob.findUniqueOrThrow({where:{id:jobId},include:{report:true}})
+  const review=reviewOf(job.analysisSnapshot)
+  if(job.market!=="by"||job.status!=="DELIVERING"||!job.report||review?.state!=="approved"||review.revision!==revision)return {skipped:true}
+  // The download route renders the approved data with the recipient token. No public draft blob.
+  return deliverPrepared(job,job.report.overallScore)
+ }
+})
+
+async function deliverPrepared(job:Awaited<ReturnType<typeof prisma.auditJob.findUniqueOrThrow>>,overallScore:number){
+    const jobId=job.id,config=getTierConfig(job.tier as Tier)
     // ── Step 7: Email delivery ────────────────────────────────────────────
     await prisma.auditJob.update({ where: { id: jobId }, data: { status: "DELIVERING" } })
 
@@ -519,21 +603,23 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     const currentPdfUrl=config.hasPdf?`${getMarketConfig((job.market as Market)??"ru").appUrl}${currentPdfPath({id:jobId,reportToken:job.reportToken})}`:undefined
 
     if (job.baselineJobId) {
-      const [latestDeliveryJob,baselineDeliveryJob]=await Promise.all([prisma.auditJob.findUniqueOrThrow({where:{id:jobId}}),prisma.auditJob.findUniqueOrThrow({where:{id:job.baselineJobId},include:{report:true,queryResults:true}})])
-      await sendFollowUpEmail({market:job.market as Market,
+      const [latestDeliveryJob,baselineDeliveryJob]=await Promise.all([prisma.auditJob.findUniqueOrThrow({where:{id:jobId},include:{queryResults:true}}),prisma.auditJob.findUniqueOrThrow({where:{id:job.baselineJobId},include:{report:true,queryResults:true}})])
+      await sendFollowUpEmail({deliveryKey:"audit-report/"+jobId,market:job.market as Market,
         to: job.clientEmail,
         companyName: job.companyName,
         overallScore,
-        baselineScore: followupBaselineScore({...latestDeliveryJob,queryResults:allResults},baselineDeliveryJob),
+        baselineScore: followupBaselineScore(latestDeliveryJob,baselineDeliveryJob),
+        measuredDelta:config.isSubscription?mentionDelta(canonicalReportMetrics(baselineDeliveryJob).payload.discovery.mention,canonicalReportMetrics(latestDeliveryJob).payload.discovery.mention):undefined,
         reportUrl,
         pdfUrl:currentPdfUrl,
       })
     } else {
-      // Извлекаем quickWins из action plan для тела письма (STANDARD/ADVANCED)
-      const ap = actionPlan as { quickWins?: { action: string }[] }
-      const quickWinsForEmail = ap.quickWins?.slice(0, 3).map((w) => w.action) ?? []
+      // Only saved, scoped evidence can become an addressed remediation action.
+      const latestActionJob=await prisma.auditJob.findUniqueOrThrow({where:{id:jobId}})
+      const addressed=buildAddressedGeoRecommendations(latestActionJob)
+      const quickWinsForEmail = addressed.state==="observed"?addressed.recommendations.slice(0,3).map(item=>escapeHtml(`${item.url} (${item.observedAt}). Доказательство: ${item.evidence}. ${item.action} Проверка: ${item.verification.expected} GEO-метрика: ${item.expectedGeoMetric}. ${item.limitation}`)):[]
 
-      await sendReportEmail({market:job.market as Market,
+      await sendReportEmail({deliveryKey:"audit-report/"+jobId,market:job.market as Market,
         to: job.clientEmail,
         companyName: job.companyName,
         overallScore,
@@ -560,7 +646,7 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
       data: { status: "COMPLETED", completedAt: new Date(), errorMessage: null },
     })
 
-    notifyAuditCompleted({market:job.market as Market,
+    notifyAuditCompleted({createdAt:job.createdAt,market:job.market as Market,
       companyName: job.companyName,
       clientEmail: job.clientEmail,
       tier: job.tier,
@@ -570,5 +656,5 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
       isFollowUp: !!job.baselineJobId,
     }).catch(console.error)
 
-    return { jobId, overallScore, pdfUrl }
+    return { jobId, overallScore }
 }

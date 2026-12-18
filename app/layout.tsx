@@ -1,25 +1,34 @@
 import type { Metadata } from "next"
-import { Instrument_Serif, Inter_Tight, JetBrains_Mono } from "next/font/google"
+import localFont from "next/font/local"
 import "./globals.css"
 
-const instrumentSerif = Instrument_Serif({
-  weight: ["400"],
-  style: ["normal", "italic"],
-  subsets: ["latin", "latin-ext"],
+// Vendored originals and OFL licenses avoid Google Fonts URL parser/build failures.
+const instrumentSerif = localFont({
+  src: [
+    { path: "../public/fonts/web/InstrumentSerif-Regular.ttf", weight: "400", style: "normal" },
+    { path: "../public/fonts/web/InstrumentSerif-Italic.ttf", weight: "400", style: "italic" },
+  ],
+  adjustFontFallback: "Times New Roman",
   variable: "--font-serif",
   display: "swap",
 })
 
-const interTight = Inter_Tight({
-  weight: ["400", "600", "800", "900"],
-  subsets: ["latin", "latin-ext", "cyrillic"],
+const interTight = localFont({
+  src: [
+    { path: "../public/fonts/web/InterTight-Variable.ttf", weight: "400", style: "normal" },
+    { path: "../public/fonts/web/InterTight-Variable.ttf", weight: "600", style: "normal" },
+    { path: "../public/fonts/web/InterTight-Variable.ttf", weight: "800", style: "normal" },
+    { path: "../public/fonts/web/InterTight-Variable.ttf", weight: "900", style: "normal" },
+  ],
   variable: "--font-sans",
   display: "swap",
 })
 
-const jetbrainsMono = JetBrains_Mono({
-  weight: ["400", "500"],
-  subsets: ["latin"],
+const jetbrainsMono = localFont({
+  src: [
+    { path: "../public/fonts/web/JetBrainsMono-Variable.ttf", weight: "400", style: "normal" },
+    { path: "../public/fonts/web/JetBrainsMono-Variable.ttf", weight: "500", style: "normal" },
+  ],
   variable: "--font-mono",
   display: "swap",
 })
@@ -27,10 +36,10 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "KaliGEO — AI Search Visibility Audit",
   description:
-    "Узнайте, как часто ChatGPT, Claude, Gemini и другие AI-системы рекомендуют ваш бренд — и что сделать, чтобы обогнать конкурентов.",
+    "GEO-аудит упоминаний бренда на утверждённой панели вопросов в доступных API-режимах. Исходные ответы, ограничения измерений и направления проверки.",
   openGraph: {
     title: "KaliGEO — AI Search Visibility Audit",
-    description: "AI-аудит видимости вашего бренда в 8 LLM-платформах",
+    description: "Упоминания бренда в выбранных API-режимах; ответы пользовательских приложений могут отличаться.",
     siteName: "KaliGEO",
   },
 }

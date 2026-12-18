@@ -27,7 +27,7 @@ vi.mock("@/lib/agents/growth-plan-agent", () => ({ runGrowthPlanAgent: vi.fn() }
 vi.mock("@/lib/agents/benchmark-agent", () => ({ runBenchmarkAgent: vi.fn() }))
 vi.mock("@/lib/agents/semantic-analysis-agent", () => ({ runSemanticAnalysisAgent: vi.fn() }))
 vi.mock("@/lib/agents/competitor-discovery-agent", () => ({ discoverCompetitors: vi.fn().mockResolvedValue([]) }))
-vi.mock("@/trigger/steps/render-pdf", () => ({ renderAndUploadPdf: vi.fn().mockResolvedValue("https://example.test/a.pdf") }))
+vi.mock("@/trigger/steps/render-pdf", () => ({ verifyReportPdf: vi.fn().mockResolvedValue(Buffer.from("%PDF-test")) }))
 vi.mock("@/trigger/steps/deliver", () => ({ sendReportEmail: vi.fn(), sendFollowUpEmail: vi.fn() }))
 vi.mock("@/lib/notify", () => ({ notifyAuditCompleted: vi.fn(), notifyAuditFailed: vi.fn() }))
 vi.mock("@/lib/report/action-plan-gen", () => ({ generateActionPlan: vi.fn() }))
@@ -56,17 +56,22 @@ describe("Pipeline completeness and recovery", () => {
     expect(state.report).not.toHaveBeenCalled()
     expect(state.job.analysisSnapshot.questionReview.state).toBe("pending")
   })
-  it("does not pay for other platforms when an expected platform has no configuration",async()=>{
+  it("retains the configured BASIC platform and records an unavailable expected platform without automatic retry",async()=>{
     state.job.selectedPlatforms=["CHATGPT","YANDEXGPT"]
-    await expect(run({jobId:"j",validation:true})).rejects.toThrow("не настроены платформы")
-    expect(state.execute).not.toHaveBeenCalled()
+    state.execute.mockImplementationOnce(async (_job:string,missing:string[])=>{state.rows.push(...missing.map(answer));return{results:missing.map(answer),failures:[]}})
+    const result=await run({jobId:"j",validation:true})
+    expect(result.partial).toBe(true);expect(state.job.status).toBe("FAILED")
+    expect(state.execute).toHaveBeenCalledOnce();expect(state.execute.mock.calls[0][2]).toBe("CHATGPT")
+    expect(state.job.selectedPlatforms).toEqual(["CHATGPT","YANDEXGPT"])
+    expect(state.job.executionDiagnostics.find((row:any)=>row.platform==="YANDEXGPT").failures[0]).toMatchObject({reason:"unconfigured",skipped:true})
+    expect(state.job.analysisSnapshot.partialAudit.version).toBe("basic-partial-audit-v1")
     expect(state.report).not.toHaveBeenCalled()
   })
-  it("never publishes a partial run and retries only unanswered questions", async () => {
+  it("returns a partial BASIC inspection result and resumes only unanswered questions", async () => {
     state.job.analysisSnapshot.measurementPassport = createMeasurementPassport(["CHATGPT"], queries)
     state.rows = queries.slice(0, 14).map(answer)
     state.execute.mockResolvedValueOnce({ results: [], failures: [{ query: "q14", error: "provider down" }] })
-    await expect(run({ jobId: "j", validation: true })).rejects.toThrow("Incomplete audit")
+    expect((await run({ jobId: "j", validation: true })).partial).toBe(true)
     expect(state.job.status).toBe("FAILED")
     expect(state.report).not.toHaveBeenCalled()
     expect(state.execute.mock.calls[0][1]).toEqual(["q14"])
@@ -94,11 +99,47 @@ describe("Pipeline completeness and recovery", () => {
     const fresh = queries.map(q => `new-${q}`)
     state.generate.mockResolvedValue(fresh)
     state.execute.mockImplementationOnce(async () => { state.rows.push(...fresh.slice(0, 14).map(answer)); return { results: [], failures: [{ error: "down" }] } })
-    await expect(run({ jobId: "j", validation: true, regenerateQuestions: true })).rejects.toThrow("Incomplete audit")
+    expect((await run({ jobId: "j", validation: true, regenerateQuestions: true })).partial).toBe(true)
     state.execute.mockImplementationOnce(async (_job: string, missing: string[]) => { state.rows.push(...missing.map(answer)); return { results: missing.map(answer), failures: [] } })
     await run({ jobId: "j", validation: true, regenerateQuestions: true })
     expect(state.generate).toHaveBeenCalledTimes(1)
     expect(state.execute.mock.calls[1][1]).toEqual(["new-q14"])
     expect(state.job.status).toBe("COMPLETED")
   })
+})
+
+it("records a rejected BASIC survey preflight as partial and does not ask that provider again",async()=>{
+ state.ready.mockResolvedValueOnce([]).mockResolvedValueOnce([{platform:"CHATGPT",status:"error",reason:"quota",message:"Исчерпана квота."}])
+ const result=await run({jobId:"j",validation:true})
+ expect(result.partial).toBe(true);expect(state.execute).not.toHaveBeenCalled()
+ expect(state.ready.mock.calls[1][2]).toEqual({allowUnavailable:true})
+ expect(state.job.executionDiagnostics[0].failures[0].reason).toBe("quota")
+ expect(state.job.completedAt).toBeNull();expect(state.report).not.toHaveBeenCalled()
+})
+
+it("prepares a fresh BASIC panel despite a broken survey-only Yandex connection",async()=>{
+ state.job.selectedPlatforms=["CHATGPT","GEMINI","YANDEXGPT"]
+ state.job.generatedQueries=null
+ state.job.analysisSnapshot={businessMap:testMap,businessMapReview:{state:"approved",hash:mapHash(testMap)}}
+ state.approved.mockReturnValue(false)
+ state.generate.mockResolvedValue(queries)
+ state.ready.mockImplementation(async (_job:string,platforms:string[])=>{
+  if(platforms.includes("YANDEXGPT"))throw new PlatformPreflightError([])
+  return []
+ })
+ const result=await run({jobId:"j",validation:true,excludedPlatforms:[]})
+ expect(result.awaitingQuestionApproval).toBe(true)
+ expect(state.ready).toHaveBeenCalledOnce()
+ expect(state.ready.mock.calls[0][1]).toEqual(["CHATGPT","GEMINI"])
+ expect(state.ready.mock.calls[0][2]).toEqual({allowUnavailable:false})
+ expect(state.generate).toHaveBeenCalledOnce();expect(state.execute).not.toHaveBeenCalled()
+ expect(state.job.status).toBe("GENERATING_QUERIES")
+})
+it("still blocks fresh BASIC generation if an internal preparation dependency fails",async()=>{
+ state.job.generatedQueries=null
+ state.job.analysisSnapshot={businessMap:testMap,businessMapReview:{state:"approved",hash:mapHash(testMap)}}
+ state.ready.mockRejectedValueOnce(new PlatformPreflightError([]))
+ await expect(run({jobId:"j",validation:true,excludedPlatforms:[]})).rejects.toThrow()
+ expect(state.ready.mock.calls[0][1]).toEqual(["CHATGPT","GEMINI"])
+ expect(state.generate).not.toHaveBeenCalled();expect(state.execute).not.toHaveBeenCalled()
 })

@@ -22,6 +22,17 @@ it("deduplicates historical chains of baseline copies rather than counting a thi
  const a=job("a",40,17),b={...job("b",40,18),analysisSnapshot:{...a.analysisSnapshot,baselineSourceJobId:"a"}},c={...job("c",40,19),analysisSnapshot:{...a.analysisSnapshot,baselineSourceJobId:"b"}}
  expect(comparableSeries(a,[a,b,c])).toHaveLength(1)
 })
+it("does not count missing copy ancestry as an independent confirmation or baseline",()=>{
+ const baseline=job("baseline",40,17),first=job("first",0,18),latest=job("latest",0,19)
+ const copiedLatest={...latest,analysisSnapshot:{...latest.analysisSnapshot,baselineSourceJobId:"missing-intermediate"}}
+ // The missing intermediate could itself copy baseline or first. Neither a
+ // fresh timestamp nor an unknown ID proves a new provider observation.
+ expect(confirmedDrop(copiedLatest,[baseline,first])).toBeNull()
+ expect(comparableSeries(copiedLatest,[baseline,first,copiedLatest]).map(j=>j.id)).toEqual(["baseline","first"])
+ const copiedBaseline={...baseline,analysisSnapshot:{...baseline.analysisSnapshot,baselineSourceJobId:"missing-origin"}}
+ expect(confirmedDrop(latest,[copiedBaseline,first])).toBeNull()
+ expect(confirmedDrop(latest,[baseline,first])?.delta).toBe(-40)
+})
 it("does not present historical measurements without saved modes as verified email dynamics",()=>{
  const a=job("a",0,18),b={...job("b",10,19),analysisSnapshot:{entityMeasurementVersion:"e",methodologyVersion:"m"}}
  expect(comparableSeries(a,[a,b])).toHaveLength(1)

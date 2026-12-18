@@ -3,12 +3,14 @@ import { headers } from "next/headers"
 import { getClientSession } from "@/lib/client-session"
 import { prisma } from "@/lib/prisma"
 import { marketFromHost } from "@/lib/market"
+import { partialBasicAudit } from "@/lib/report/partial-audit"
 
 interface Props {
+  searchParams?:Promise<{chat?:string}>
   params: Promise<{ id: string }>
 }
 
-export default async function AuditRedirectPage({ params }: Props) {
+export default async function AuditRedirectPage({ params,searchParams }: Props) {
   const clientId = await getClientSession()
   if (!clientId) redirect("/my/login")
 
@@ -17,12 +19,12 @@ export default async function AuditRedirectPage({ params }: Props) {
 
   const job = await prisma.auditJob.findFirst({
     where: { id, clientId, market },
-    select: { reportToken: true, status: true },
+    include: {queryResults:true},
   })
 
   if (!job) redirect("/my/dashboard")
 
-  if (job.status !== "COMPLETED") redirect(`/audit/${id}`)
+  if (job.status !== "COMPLETED"&&!partialBasicAudit(job)) redirect(`/audit/${id}`)
 
-  redirect(`/report/${id}?token=${job.reportToken}`)
+  redirect(`/report/${id}?token=${job.reportToken}${(await searchParams)?.chat==="1"?"#consultant":""}`)
 }

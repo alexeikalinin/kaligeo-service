@@ -5,10 +5,10 @@ import { PlatformScoreCard } from "./PlatformScoreCard"
 interface PlatformScore {
   platform: string
   score: number
-  citationRate: number
+  citationRate: number | null
   totalQueries: number
   mentionCount: number
-  positiveCount: number
+  positiveCount: number | null
 }
 
 interface WeakPoint {

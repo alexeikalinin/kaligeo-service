@@ -1,3 +1,4 @@
+import { matchesAdminSession } from "@/lib/admin-auth"
 import { NextRequest, NextResponse } from "next/server"
 import { cookies } from "next/headers"
 import { checkRateLimit } from "@/lib/rate-limit"
@@ -11,7 +12,7 @@ export async function POST(req: NextRequest) {
 
   const { password } = await req.json()
 
-  if (password !== process.env.ADMIN_SESSION_TOKEN) {
+  if (!matchesAdminSession(password)) {
     return NextResponse.json({ error: "Неверный пароль" }, { status: 401 })
   }
 

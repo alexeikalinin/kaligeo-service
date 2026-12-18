@@ -1,6 +1,8 @@
 "use client"
 
 import { useState } from "react"
+import { TIER_CONFIG } from "@/lib/gates"
+import type { BasicDemo } from "./basic-demo"
 import { ReportDashboard } from "@/components/report/ReportDashboard"
 import type { HallucinationItem } from "@/components/report/HallucinationAudit"
 import type { SourceEntry } from "@/components/report/SourceAuthority"
@@ -10,7 +12,6 @@ import type { ShareOfVoiceResult } from "@/lib/analysis/share-of-voice"
 import type { CompetitivePosition } from "@/lib/analysis/competitive-positioning"
 
 type Tier = "BASIC" | "STANDARD" | "ADVANCED"
-type Currency = "RUB" | "BYN"
 
 // ── Competitor name mapping (anonymized) ─────────────────────────────────────
 const C1 = "Конкурент 1"
@@ -20,12 +21,6 @@ const C4 = "Конкурент 4"
 const C5 = "Конкурент 5"
 
 // ── Currency config ───────────────────────────────────────────────────────────
-
-const TIER_PRICES: Record<Tier, Record<Currency, string>> = {
-  BASIC:    { RUB: "4 900 ₽",  BYN: "175 BYN" },
-  STANDARD: { RUB: "13 900 ₽", BYN: "495 BYN" },
-  ADVANCED: { RUB: "27 900 ₽", BYN: "995 BYN" },
-}
 
 // ── Платформы по тарифам ─────────────────────────────────────────────────────
 
@@ -333,19 +328,8 @@ function buildPlatformInsights(scores: Record<string, { score: number }>): Platf
 
 // ── Report builder ────────────────────────────────────────────────────────────
 
-function buildReport(tier: Tier) {
-  if (tier === "BASIC") {
-    return {
-      overallScore: 34,
-      visibilityScores: Object.fromEntries(
-        ["CHATGPT", "GEMINI", "YANDEXGPT"].map((k) => [k, ALL_SCORES[k as keyof typeof ALL_SCORES]])
-      ),
-      competitorMatrix: [],
-      weakPoints: ALL_WEAKPOINTS.filter(w => ["schema","faq","reviews"].includes(w.id)),
-      actionPlan: { "30d": [], "60d": [], "90d": [] },
-      hallucinationAudit: [],
-    }
-  }
+function buildReport(tier: Tier,basicDemo:BasicDemo) {
+  if (tier === "BASIC") return basicDemo.report
 
   if (tier === "STANDARD") {
     return {
@@ -442,7 +426,8 @@ function buildReport(tier: Tier) {
 
 // ── Job builder ───────────────────────────────────────────────────────────────
 
-function buildJob(tier: Tier) {
+function buildJob(tier: Tier,basicDemo:BasicDemo) {
+  if(tier==="BASIC")return basicDemo.job
   const platforms = TIER_PLATFORMS[tier]
   const filtered = QUERY_RESULTS.filter(q => platforms.includes(q.platform))
   return {
@@ -481,19 +466,18 @@ type DomainKey = keyof typeof DOMAIN_CONFIG
 // ── Tier config ───────────────────────────────────────────────────────────────
 
 const TIERS: { key: Tier; label: string; accent: boolean; description: string }[] = [
-  { key: "BASIC",    label: "Базовый",      accent: false, description: "3 платформы · 15 запросов · Score + топ-3 проблемы" },
+  { key: "BASIC",    label: TIER_CONFIG.BASIC.displayName,accent: false, description: `${TIER_CONFIG.BASIC.queryCount} вопросов · ${TIER_CONFIG.BASIC.platforms.length} API-платформы · Полный журнал · PDF` },
   { key: "STANDARD", label: "Стандарт",     accent: false, description: "6 платформ · SoV + позиция · Матрица конкурентов · PDF" },
   { key: "ADVANCED", label: "Продвинутый",  accent: true,  description: "9 платформ · AI-агенты · Семантика упоминаний · Фикс сайта" },
 ]
 
 // ── Component ─────────────────────────────────────────────────────────────────
 
-export function DemoReportClient({ market }: { market: DomainKey }) {
+export function DemoReportClient({ market,prices,basicDemo }: { market: DomainKey;prices:Record<Tier,string>;basicDemo:BasicDemo }) {
   const from = market
   const domain = DOMAIN_CONFIG[from] ?? DOMAIN_CONFIG.ru
 
   const [tier, setTier] = useState<Tier>("BASIC")
-  const currency: Currency = market === "by" ? "BYN" : "RUB"
 
   const isStandardPlus = tier !== "BASIC"
 
@@ -510,7 +494,7 @@ export function DemoReportClient({ market }: { market: DomainKey }) {
           className="text-center py-1.5 text-xs font-medium flex items-center justify-center gap-3"
           style={{ background: "var(--ink)", color: "var(--bone)" }}
         >
-          <span>Демо-данные для бухгалтерской компании. Ваш реальный аудит покажет точные данные по вашей нише.</span>
+          <span>Синтетическое демо: вопросы, ответы и числа вымышлены. Реальный аудит измеряет выбранную панель API-ответов.</span>
           <a
             href={domain.ctaUrl}
             target="_blank"
@@ -542,7 +526,7 @@ export function DemoReportClient({ market }: { market: DomainKey }) {
                 >
                   <div className="font-bold text-sm leading-tight">{t.label}</div>
                   <div className="font-mono text-sm font-bold mb-1.5 leading-tight">
-                    {TIER_PRICES[t.key][currency]}
+                    {prices[t.key]}
                   </div>
                   <p className="text-xs leading-snug opacity-70">{t.description}</p>
                 </button>
@@ -554,8 +538,10 @@ export function DemoReportClient({ market }: { market: DomainKey }) {
 
       {/* ── Отчёт ── */}
       <ReportDashboard
-        job={buildJob(tier)}
-        report={buildReport(tier)}
+        job={buildJob(tier,basicDemo)}
+        measurementMode={tier==="BASIC"}
+        basicAnalysis={tier==="BASIC"?basicDemo.analysis:undefined}
+        report={buildReport(tier,basicDemo)}
         nicheIntel={DEMO_NICHE_INTEL}
         sources={DEMO_SOURCES}
         verbatimQuotes={DEMO_VERBATIM}
@@ -600,8 +586,8 @@ function DemoConversionSection({ domain, tier }: { domain: typeof DOMAIN_CONFIG[
             </h2>
             <p className="text-sm leading-relaxed mb-5" style={{ color: "rgba(255,255,255,0.65)" }}>
               Вы смотрели демо на примере бухгалтерской компании.
-              Ваш реальный аудит займёт 15–30 минут и покажет точные данные
-              по вашей нише, конкурентам и платформам.
+              Реальный аудит проверит согласованные вопросы и сохранит исходные ответы.
+              Полнота зависит от доступности платформ; пропуски будут обозначены явно.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3">
@@ -630,23 +616,25 @@ function DemoConversionSection({ domain, tier }: { domain: typeof DOMAIN_CONFIG[
             </p>
             <ul className="space-y-2 text-sm" style={{ color: "rgba(255,255,255,0.8)" }}>
               {tier === "BASIC" && <>
-                <li>→ Score видимости по 3 AI</li>
-                <li>→ Топ-3 проблемы с описанием</li>
-                <li>→ Сравнение с конкурентами</li>
-                <li style={{ color: "rgba(255,255,255,0.4)" }}>— PDF и план (от Стандарта)</li>
+                <li>→ {TIER_CONFIG.BASIC.queryCount} вопросов × {TIER_CONFIG.BASIC.platforms.length} API-платформы</li>
+                <li>→ Упоминания по платформам и полный журнал ответов</li>
+                <li>→ До трёх альтернатив с подтверждениями</li>
+                <li>→ PDF-отчёт</li>
+                <li>→ Адресные действия при наличии доказательств</li>
+                <li style={{ color: "rgba(255,255,255,0.4)" }}>— Без мониторинга и плана внедрения 30/60/90</li>
               </>}
               {tier === "STANDARD" && <>
                 <li>→ Score по 6 AI-платформам</li>
                 <li>→ Share of Voice vs конкуренты</li>
-                <li>→ PDF + план действий 30/60/90д</li>
-                <li>→ Чат с отчётом (10 вопросов)</li>
+                <li>→ PDF + адресные проверки по evidence</li>
+                <li>→ Чат по отчёту · 15 вопросов на 30 дней</li>
               </>}
               {tier === "ADVANCED" && <>
                 <li>→ 9 AI-платформ включая Grok</li>
                 <li>→ AI-агенты: пробелы и конкуренты</li>
                 <li>→ Семантика каждого упоминания</li>
                 <li>→ Фикс страницы сайта под GEO</li>
-                <li>→ Безлимитный чат с отчётом</li>
+                <li>→ Чат по отчёту · 50 вопросов на 30 дней</li>
               </>}
             </ul>
           </div>
@@ -656,7 +644,7 @@ function DemoConversionSection({ domain, tier }: { domain: typeof DOMAIN_CONFIG[
           className="px-8 py-4 flex flex-wrap items-center gap-6 text-xs"
           style={{ borderTop: "1px solid rgba(255,255,255,0.08)", color: "rgba(255,255,255,0.4)" }}
         >
-          <span>⏱ Результат за 15–30 минут</span>
+          <span>⏱ Срок — по выбранному тарифу</span>
           <span>🔒 Конфиденциально</span>
           <span>📄 PDF-отчёт в архиве</span>
           <a

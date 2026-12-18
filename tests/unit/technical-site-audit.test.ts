@@ -16,3 +16,11 @@ it("preserves an unavailable homepage in coverage instead of fabricating a succe
  expect(a.selected).toBe(1);expect(a.pages[0].httpStatus).toBeNull()
  expect(a.pages[0].findings[0].status).toBe("unknown")
 })
+
+it("does not invent broken pages from anchor strings in scripts or comments",async()=>{
+ mocked.fetch.mockImplementation(async(url:string)=>({url,status:200,headers:{"content-type":"text/html"},redirects:[],body:url.endsWith("sitemap.xml")?"<urlset/>":url.endsWith("robots.txt")?"User-agent: *\nAllow: /":`<script>const message = "<a href=\\'http://support.example.test/help/\\'>Help</a>";</script><!-- <a href="/old">Old</a> --><textarea><a href="/example">Example</a></textarea><a href="/service">Service</a>`}))
+ const audit=await auditTechnicalSite("https://brand.test/")
+ expect(audit.pages.map(page=>page.url)).toEqual(["https://brand.test/","https://brand.test/service"])
+ expect(audit.discovered).toBe(2)
+ expect(mocked.fetch.mock.calls.map(call=>call[0]).some(url=>url.includes("support.example.test")||url.includes("/old")||url.includes("/example"))).toBe(false)
+})

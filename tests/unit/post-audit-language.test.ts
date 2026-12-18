@@ -22,11 +22,27 @@ it("does not invent a schema defect or promise an uplift when the report has no 
   expect(emails).toContain("рост и срок эффекта не гарантированы") // No legacy generated impact is used in the first-step email.
 })
 
-it("labels an actual schema finding as a check without a claim about consumer AI", async () => {
+it("does not promote a legacy schema finding into an addressed action without URL evidence", async () => {
   m.report.mockResolvedValue({ overallScore: 0, weakPoints: [{ id: "missing-schema", title: "Проверить разметку", description: "Нужна проверка URL", severity: "high" }], competitorMatrix: [], actionPlan: { quickWins: [{ action: "Проверить страницу", howTo: "Сопоставить факты", impact: "Гарантированный рост +10 через 2–4 недели" }] } })
   await (postAuditSequence as unknown as { run: (v: unknown) => Promise<void> }).run({ jobId: "qa", tier: "BASIC", isTrial: false })
   const emails = m.send.mock.calls.map(([email]) => email.html).join("\n")
-  expect(emails).toContain("не гарантирует упоминание или цитирование")
+  expect(emails).toContain("Адресное действие: N/A")
+  expect(emails).not.toContain("Нужна проверка URL")
   expect(emails).not.toContain("Гарантированный рост")
   expect(emails).not.toContain("2–4 недели")
+})
+
+it("publishes only scoped saved technical actions in nurture with URL evidence and an explicit hypothesis",async()=>{
+ const {geoReportJob}=await import("@/tests/fixtures/geo-report")
+ const {inspectTechnicalPage}=await import("@/lib/analysis/technical-page-audit")
+ const job=geoReportJob(),checkedAt="2026-11-21T00:00:00.000Z"
+ const page=inspectTechnicalPage(job.websiteUrl,{url:job.websiteUrl,status:200,headers:{"content-type":"text/html"},body:'<meta name="robots" content="noindex">',redirects:[]},{status:200,body:"User-agent: *\nAllow: /"},checkedAt)
+ m.find.mockResolvedValue({...job,emailOptOut:false,analysisSnapshot:{...job.analysisSnapshot,technicalAudit:{version:"technical-site-v1",checkedAt,selected:1,discovered:1,omitted:0,pages:[page],limitations:[]}}})
+ await (postAuditSequence as unknown as {run:(v:unknown)=>Promise<void>}).run({jobId:job.id,tier:"STANDARD",isTrial:false})
+ const emails=m.send.mock.calls.map(([email])=>email.html).join("\n")
+ expect(emails).toContain("https://brand.test/")
+ expect(emails).toContain("Доказательство:")
+ expect(emails).toContain("GEO-метрика: native-owned-citation-rate")
+ expect(emails).toContain("гипотеза")
+ expect(emails).not.toContain("дают результат быстрее всего")
 })

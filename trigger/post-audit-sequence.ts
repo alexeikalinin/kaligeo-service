@@ -1,3 +1,5 @@
+import { buildAddressedGeoRecommendations } from "../lib/analysis/geo-recommendations"
+import { escapeHtml } from "../lib/report/download-utils"
 import { PLATFORM_NAMES } from "../lib/report/platform-labels"
 import { task, wait } from "@trigger.dev/sdk/v3"
 import { Resend } from "resend"
@@ -45,11 +47,14 @@ export const postAuditSequence = task({
     const getReport = async (): Promise<ReportData | null> => {
       const r = await prisma.report.findUnique({ where: { jobId } })
       if (!r) return null
+      const currentJob=await prisma.auditJob.findUnique({where:{id:jobId}})
+      const addressed=currentJob?buildAddressedGeoRecommendations(currentJob):null
+      const quickWins=addressed?.state==="observed"?addressed.recommendations.slice(0,3).map(item=>({action:escapeHtml(`${item.findingId}: ${item.url}`),howTo:escapeHtml(`${item.observedAt}. Доказательство: ${item.evidence}. ${item.action} Проверка: ${item.verification.expected} GEO-метрика: ${item.expectedGeoMetric}. ${item.limitation}`),timeEstimate:"Не оценено",impact:"Гипотеза; проверить сопоставимым повтором"})):[]
       return {
         overallScore: r.overallScore,
-        weakPoints: (r.weakPoints as ReportData["weakPoints"]) ?? [],
+        weakPoints: [],
         competitorMatrix: (r.competitorMatrix as ReportData["competitorMatrix"]) ?? [],
-        actionPlan: (r.actionPlan as ReportData["actionPlan"]) ?? {},
+        actionPlan: {quickWins},
       }
     }
 
@@ -196,7 +201,7 @@ async function runStandardSequence({
   await getResend().emails.send({
     from: fromEmail,
     to: job.clientEmail,
-    subject: `${job.companyName}: ваш план на 7 дней — 3 тактики из отчёта`,
+    subject: `${job.companyName}: адресные пункты для проверки по данным отчёта`,
     html: templateStandardWeekPlan({ job, tactics, quickWins, reportUrl, unsub }),
   })
 
@@ -306,7 +311,7 @@ function templateTrialFindings({
         <li>15+ конкретных шагов с инструкциями (не абстракции)</li>
         <li>Анализ 6 AI-платформ вместо 3</li>
         <li>Матрица упоминаний альтернатив в выборке</li>
-        <li>Готовый план 30/60/90 дней для вашей команды</li>
+        <li>Адресные проверки для команды при наличии доказательных оснований</li>
       </ul>
     </div>
 
@@ -433,9 +438,9 @@ function templateBasicOneAction({
   reportUrl: string
   unsub: string
 }) {
-  const actionTitle = quickWin?.action ?? topWeakPoint?.title ?? "Проверить факты на ключевой странице"
-  const actionDetail = quickWin?.howTo ?? topWeakPoint?.description ?? "Сопоставьте название, описание, URL и предложение компании с утверждёнными фактами. Сохраните найденные расхождения и адрес страницы."
-  const timeEst = quickWin?.timeEstimate ?? "30–60 минут"
+  const actionTitle = quickWin?.action ?? topWeakPoint?.title ?? "Адресное действие: N/A"
+  const actionDetail = quickWin?.howTo ?? topWeakPoint?.description ?? "Нет пригодных сохранённых доказательств дефекта конкретной страницы. Сначала требуется отдельная проверка URL; низкий индекс не устанавливает причину."
+  const timeEst = quickWin?.timeEstimate ?? "Не оценено"
   const impact = "Гипотезу проверяем сопоставимым повтором; рост и срок эффекта не гарантированы"
 
   return base(`
@@ -560,20 +565,18 @@ function templateStandardWeekPlan({
 
   return base(`
     ${eyebrow("День 3 · Первая неделя")}
-    ${heading(`${job.companyName}: ваш план на 7 дней`)}
+    ${heading(`${job.companyName}: адресные пункты для проверки`)}
 
     <p style="color:#374151;font-size:15px;line-height:1.7;margin:0 0 20px">
-      Из всего Action Plan мы выбрали три тактики, которые дают результат быстрее всего.
-      Начните с них — остальное в отчёте.
+      Пункты ниже основаны только на сохранённых доказательствах для конкретных URL. Эффект и срок результата не установлены.
     </p>
 
-    ${itemCards}
+    ${itemCards || "<p>Адресные действия: N/A — нет пригодных сохранённых доказательств дефекта страницы.</p>"}
 
     <div style="background:#f9fafb;border-radius:10px;padding:14px 16px;margin:16px 0">
-      <p style="margin:0 0 6px;font-size:13px;font-weight:600;color:#111827">Полный план 30/60/90 дней</p>
+      <p style="margin:0 0 6px;font-size:13px;font-weight:600;color:#111827">Исходные данные для проверки</p>
       <p style="margin:0;font-size:13px;color:#374151;line-height:1.6">
-        В вашем отчёте — пошаговый план с исполнителями (маркетолог / разработчик / контент-менеджер)
-        и ожидаемым результатом по каждому пункту.
+        В отчёте доступны сохранённые вопросы, ответы и условия измерения. Адресные действия публикуются только при наличии доказательства; эффект проверяется отдельным сопоставимым замером.
       </p>
     </div>
 

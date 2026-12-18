@@ -19,6 +19,7 @@ export interface YooKassaPayment {
   id: string
   status: "pending" | "waiting_for_capture" | "succeeded" | "canceled"
   paid: boolean
+  amount?: { value: string; currency: string }
   confirmation?: { confirmation_url?: string }
   payment_method?: { id: string; saved: boolean; type: string; card?: { last4: string } }
   cancellation_details?: { reason: string }
@@ -90,7 +91,7 @@ export async function chargeSavedMethod(params: {
 }): Promise<ChargeResult> {
   const { amount, currency = "RUB", paymentMethodId, description, metadata, idempotenceKey } = params
 
-  const { ok, data } = await post(
+  const { ok, data, status } = await post(
     "/payments",
     {
       amount: { value: toDecimal(amount), currency },
@@ -103,6 +104,7 @@ export async function chargeSavedMethod(params: {
   )
 
   if (!ok) {
+    if(status>=500||status===408||status===409)return {ok:false,uncertain:true}
     const err = (data as { description?: string })?.description ?? "YooKassa API error"
     return { ok: false, error: err }
   }
@@ -112,7 +114,10 @@ export async function chargeSavedMethod(params: {
     return { ok: false, error: payment.cancellation_details?.reason ?? "Payment canceled", providerOrderId: payment.id }
   }
 
-  return { ok: payment.paid || payment.status === "succeeded", providerOrderId: payment.id, amount }
+  if (!payment.id || !payment.paid || payment.status !== "succeeded" || payment.amount?.currency !== currency || payment.amount.value !== toDecimal(amount)) {
+    return { ok:false, uncertain:true, providerOrderId:payment.id }
+  }
+  return { ok:true, providerOrderId: payment.id, amount }
 }
 
 export async function getPayment(paymentId: string): Promise<YooKassaPayment | null> {

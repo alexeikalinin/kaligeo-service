@@ -53,12 +53,29 @@ export function factAppliesAt(a:FactualAudit,f:FactualAudit["facts"][number],dat
 }
 function claim(a:FactualAudit,id:string){const c=a.claims.find(c=>c.id===id);if(!c)throw Error("Claim not found");return c}
 function sameUrl(a:string,b:string){try{const x=new URL(a),y=new URL(b);x.hash="";y.hash="";return x.href===y.href}catch{return false}}
+/** Revalidate immutable captured evidence and review links when reading saved registries. */
+export function assertFactualEvidenceBindings(a:FactualAudit){
+ if(new Set(a.sources.map(source=>source.id)).size!==a.sources.length||new Set(a.facts.map(f=>JSON.stringify([f.id,f.version]))).size!==a.facts.length||new Set(a.claims.map(c=>c.id)).size!==a.claims.length)throw Error("Ambiguous factual evidence identity")
+ for(const source of a.sources)if(responseHash(source.text)!==source.textHash||!(/^[a-f0-9]{64}$/).test(source.rawHash)||source.status<200||source.status>=300||!/text\/(?:html|plain)|application\/xhtml\+xml/i.test(source.contentType))throw Error("Captured factual source changed or is invalid")
+ for(const f of a.facts){
+  const source=a.sources.find(source=>source.id===f.sourceId)
+  if(!source||!source.text.includes(f.sourceQuote)||f.validUntil&&Date.parse(f.validUntil)<=Date.parse(f.validFrom))throw Error("Fact source binding changed")
+ }
+ for(const approval of a.factApprovals)if(!a.facts.some(f=>f.id===approval.factId&&f.version===approval.factVersion))throw Error("Fact approval has no fact version")
+ for(const c of a.claims)if(!a.facts.some(f=>f.id===c.factId&&f.version===c.factVersion)||c.end<=c.start||c.end-c.start!==c.quote.length)throw Error("Claim fact or span binding changed")
+ for(const review of a.reviews)if(!a.claims.some(c=>c.id===review.claimId))throw Error("Review claim binding changed")
+ for(const review of a.sourceReviews){
+  const source=a.sources.find(source=>source.id===review.sourceId),c=a.claims.find(c=>c.id===review.claimId)
+  if(!source||!c||!source.text.includes(review.sourceQuote)||!c.answer.links.some(link=>sameUrl(link.url,review.linkUrl)&&link.origin===review.linkOrigin)||!sameUrl(source.url,review.linkUrl)&&!sameUrl(source.finalUrl,review.linkUrl))throw Error("Source support binding changed")
+ }
+}
 export function assertAnswerUnchanged(c:FactualAudit["claims"][number],answer:FactAnswer){
  const links=(values:FactAnswer["links"])=>JSON.stringify([...new Set(values.map(l=>JSON.stringify([l.url,l.origin])))].sort())
- if(c.answer.kind!==answer.kind||c.answer.id!==answer.id||c.answer.hash!==responseHash(answer.response)||answer.response.slice(c.start,c.end)!==c.quote||c.answer.platform!==answer.platform||c.answer.query!==answer.query||c.answer.recordedAt!==answer.recordedAt.toISOString()||c.answer.timeBasis!==answer.timeBasis||c.answer.runKey!==answer.runKey||c.answer.trial!==answer.trial||links(c.answer.links)!==links(answer.links))throw Error("Saved response changed; create a new claim")
+ if(c.end>answer.response.length||c.start>=c.end||c.answer.kind!==answer.kind||c.answer.id!==answer.id||c.answer.hash!==responseHash(answer.response)||answer.response.slice(c.start,c.end)!==c.quote||c.answer.platform!==answer.platform||c.answer.query!==answer.query||c.answer.recordedAt!==answer.recordedAt.toISOString()||c.answer.timeBasis!==answer.timeBasis||c.answer.runKey!==answer.runKey||c.answer.trial!==answer.trial||links(c.answer.links)!==links(answer.links))throw Error("Saved response changed; create a new claim")
 }
 export function applyFactOperation(a:FactualAudit,input:FactOperation,context:{actor:string;map:BusinessMap;answer?:FactAnswer;source?:FactualAudit["sources"][number];now?:Date}):FactualAudit {
  if(input.revision!==a.revision)throw Error("Revision conflict")
+ assertFactualEvidenceBindings(a)
  if(a.events.length>=1500)throw Error("Factual audit capacity reached")
  const now=context.now??new Date(),date=now.toISOString(),next=structuredClone(a)
  let reference=""
@@ -82,7 +99,7 @@ export function applyFactOperation(a:FactualAudit,input:FactOperation,context:{a
  }else if(input.operation==="register-claim"){
   const f=approvedFact(a,input.factId,input.factVersion),answer=context.answer
   if(!answer||answer.kind!==input.answerKind||answer.id!==input.answerId)throw Error("Saved answer required")
-  if(input.end<=input.start||answer.response.slice(input.start,input.end)!==input.quote)throw Error("Claim quote/span does not match saved response")
+  if(input.end<=input.start||input.end>answer.response.length||answer.response.slice(input.start,input.end)!==input.quote)throw Error("Claim quote/span does not match saved response")
   if(a.claims.some(c=>c.answer.kind===answer.kind&&c.answer.id===answer.id&&c.start===input.start&&c.end===input.end&&c.factId===input.factId&&c.factVersion===input.factVersion))throw Error("Claim already registered")
   if(!factAppliesAt(a,f,answer.recordedAt.toISOString()))throw Error("Fact version does not cover the saved answer date")
   const id=randomUUID()
@@ -105,5 +122,7 @@ export function applyFactOperation(a:FactualAudit,input:FactOperation,context:{a
   reference=c.id
  }
  next.revision++;next.events.push({id:randomUUID(),operation:input.operation,actor:context.actor,at:date,reference})
- return factualAuditSchema.parse(next)
+ const parsed=factualAuditSchema.parse(next)
+ assertFactualEvidenceBindings(parsed)
+ return parsed
 }

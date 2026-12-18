@@ -47,7 +47,8 @@ describe("calculateVisibilityScores", () => {
     const s = scores["CHATGPT"]
     expect(s.totalQueries).toBe(3)
     expect(s.mentionCount).toBe(2)
-    expect(s.citationRate).toBe(67)          // 2/3 * 100, rounded
+    expect(s.mentionRate).toBe(67)
+    expect(s.citationRate).toBeNull()          // 2/3 * 100, rounded
     expect(s.positiveCount).toBe(1)
     expect(s.score).toBeGreaterThan(0)
     expect(s.score).toBeLessThanOrEqual(100)
@@ -92,7 +93,8 @@ describe("calculateVisibilityScores", () => {
     const scores = calculateVisibilityScores(results)
     const s = scores["CHATGPT"]
     expect(s.score).toBeGreaterThan(50)    // high visibility
-    expect(s.citationRate).toBe(100)
+    expect(s.mentionRate).toBe(100)
+    expect(s.citationRate).toBeNull()
   })
 })
 

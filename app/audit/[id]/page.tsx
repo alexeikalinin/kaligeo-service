@@ -66,8 +66,13 @@ export default function AuditStatusPage() {
           const paymentResponse = await fetch(`/api/payment/status?jobId=${encodeURIComponent(id)}`)
           const payment = await paymentResponse.json()
           if (stopped) return
+          if (!payment.paid && payment.orderStatus === 6) {
+            setPaymentMessage("Банк отклонил оплату. Аудит не запущен. Для повторной оплаты сообщите номер заказа на hello@kaligeo.by.")
+            finished = true
+            return
+          }
           setPaymentMessage(payment.paid
-            ? "Оплата подтверждена. Аудит запускается…"
+            ? "Оплата подтверждена. Готовим данные для аудита…"
             : "Оплата пока не подтверждена. Проверяем автоматически. Если оплата не прошла, свяжитесь с поддержкой и укажите номер заказа ниже.")
         }
 

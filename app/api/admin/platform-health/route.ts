@@ -2,9 +2,10 @@ import {NextRequest,NextResponse} from "next/server"
 import {cookies} from "next/headers"
 import {configure,tasks,runs} from "@trigger.dev/sdk/v3"
 import {z} from "zod"
+import {productionDiagnosticsRuntime} from "@/lib/admin-auth"
 export const maxDuration=60
 async function authorized(){const token=process.env.ADMIN_SESSION_TOKEN;return !!token&&(await cookies()).get("admin_session")?.value===token}
-function configureProduction(){const key=process.env.TRIGGER_PROD_SECRET_KEY??process.env.TRIGGER_SECRET_KEY;if(!key?.startsWith("tr_prod_"))throw Error("Не настроена авторизация production Trigger.dev");configure({accessToken:key})}
+function configureProduction(){if(!productionDiagnosticsRuntime())throw Error("Production diagnostics unavailable in this environment");const key=process.env.TRIGGER_PROD_SECRET_KEY??process.env.TRIGGER_SECRET_KEY;if(!key?.startsWith("tr_prod_"))throw Error("Не настроена авторизация production Trigger.dev");configure({accessToken:key})}
 const input=z.object({platforms:z.array(z.enum(["CHATGPT","CLAUDE","GEMINI","PERPLEXITY","DEEPSEEK","YANDEXGPT","GIGACHAT","ALISA","GROK"])).min(1).max(9)})
 export async function POST(req:NextRequest){
  if(!await authorized())return NextResponse.json({error:"Unauthorized"},{status:401})

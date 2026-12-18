@@ -7,6 +7,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest"
 
 // ── Mocks ─────────────────────────────────────────────────────────────────────
 
+const trigger = vi.hoisted(()=>vi.fn().mockResolvedValue({id:"test"}))
+vi.mock("@trigger.dev/sdk/v3",()=>({tasks:{trigger}}))
 const mockResendSend = vi.fn().mockResolvedValue({ data: {}, error: null })
 vi.mock("resend", () => {
   class MockResend {
@@ -61,6 +63,13 @@ describe("POST /api/contact", () => {
     mockResendSend.mockResolvedValue({ data: {}, error: null })
     mockTgSend.mockResolvedValue(undefined)
     process.env.ADMIN_TELEGRAM_CHAT_ID = "12345"
+  })
+
+  it("distinguishes an accepted contact from a queued scan",async()=>{
+    trigger.mockRejectedValueOnce(new Error("offline"))
+    const res=await callContactJSON(validBody)
+    expect(res.status).toBe(202)
+    expect(await res.json()).toMatchObject({scanQueued:false})
   })
 
   it("returns 200 and sends 2 emails (admin + confirmation) for valid JSON", async () => {

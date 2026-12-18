@@ -11,10 +11,29 @@ export interface ResponseMetadata {
   inputTokens: number | null
   outputTokens: number | null
 }
+/** Observed provider usage only. This is neither a price estimate nor an invoice. */
+export interface SearchBillingEvidence {
+  version: "openai-billing-evidence-v1"
+  status: "reported" | "unknown"
+  serviceTier: string | null
+  /** Legacy maximum retention; distinct from the billed cache-write TTL counters. */
+  promptCacheRetention: string | null
+  inputTokens: number | null
+  outputTokens: number | null
+  totalTokens: number | null
+  cachedInputTokens: number | null
+  cacheWriteInputTokens: number | null
+  cacheWriteTokensDetails: { ttl30mTokens: number | null; ttl12hTokens: number | null }
+  ordinaryInputTokens: number | null
+  /** Already included in outputTokens, never an additional output-token charge. */
+  reasoningOutputTokens: number | null
+  reasons: string[]
+}
 export interface SearchExecutionEvidence {
   version: "search-execution-v1"
   status: "completed" | "missing" | "failed" | "unknown"
   providerResponseStatus: string | null
+  billingEvidence?: SearchBillingEvidence
   providerDiagnostics?: {
     isBulletAnswer: boolean | null
     isAnswerRejected: boolean | null

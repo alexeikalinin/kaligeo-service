@@ -1,0 +1,18 @@
+[Unit]
+Description=KaliGEO GigaChat (GEO update: 33/40 — 83%)
+After=network-online.target
+[Service]
+DynamicUser=yes
+EnvironmentFile=/etc/kaligeo-gigachat.env
+ExecStart=/usr/bin/node /opt/kaligeo-gigachat/gigachat.cjs
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+LimitCORE=0
+MemoryMax=128M
+[Install]
+WantedBy=multi-user.target

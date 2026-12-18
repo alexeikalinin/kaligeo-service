@@ -19,12 +19,14 @@ export function calculateCitationMetrics(panel: {platform:string;query:string}[]
       if(matching.length!==1){unknown++;continue}
       const e=matching[0].sourceEvidence as SourceEvidence|null
       if(e?.version!=="source-evidence-v1"||!Array.isArray(e.links)||typeof e.nativeSupported!=="boolean"){unknown++;continue}
-      if(e.responseMetadata?.resolvedModel)resolvedModels.add(e.responseMetadata.resolvedModel)
+      if(e.links.some(link=>!link||typeof link.url!=="string"||!["provider_citation","text_url"].includes(link.origin)||!host(link.url))){unknown++;continue}
+      if(typeof e.responseMetadata?.resolvedModel==="string"&&e.responseMetadata.resolvedModel.trim())resolvedModels.add(e.responseMetadata.resolvedModel.trim())
       if(e.nativeStatus==="missing"){unknown++;continue}
       if(!e.nativeSupported){unsupported++;continue}
-      if(e.responseMetadata?.truncated||e.responseMetadata?.completionStatus&&e.responseMetadata.completionStatus!=="normal"){excluded++;continue}
+      const metadata=e.responseMetadata
+      if(metadata?.truncated===true||metadata?.refusal===true||metadata?.filterReason||["truncated","refusal","filtered","tool_call"].includes(metadata?.completionStatus??"")){excluded++;continue}
       // v1 journals without finish metadata cannot establish a complete response.
-      if(e.responseMetadata?.truncated!==false||!own){unknown++;continue}
+      if(metadata?.completionStatus!=="normal"||metadata.truncated!==false||!own){unknown++;continue}
       eligible++
       const domains=new Set(e.links.filter(l=>l.origin==="provider_citation").map(l=>host(l.url)).filter((h):h is string=>h!==null))
       const owned=[...domains].filter(h=>h===own||h.endsWith(`.${own}`)).length

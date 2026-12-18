@@ -91,3 +91,13 @@ it("never uses a direct branded recognition question to close a discovery gap",(
  const audit=applyCoverageOperation(readPanelCoverage(j.analysisSnapshot,scope),{operation:"set-plan",revision:0,groups:coverageGroups,...coverageReview},scope,"admin")
  expect(()=>applyCoverageOperation(audit,{operation:"assign-question",revision:1,groupId:"delivery",query:branded.query,quote:branded.query,...coverageReview},scope,"admin")).toThrow("discovery")
 })
+
+it("does not claim source drift for an audit that never had an approved coverage plan",()=>{
+ const result=panelCoverageSummary({questionCards:[]},["Где купить приставку в Минске?"])
+ expect(result.state).toBe("unconfigured")
+ expect(result.groupCoverage).toBeNull()
+ expect(result.reason).toContain("ещё не утверждены")
+ expect(panelCoverageSummary({panelCoverage:{plans:"corrupt"}},[]).state).toBe("invalid")
+ const j=coverageJob(),audit=plannedCoverage()
+ expect(panelCoverageSummary({...j.analysisSnapshot,questionReview:{state:"pending"},panelCoverage:audit},j.generatedQueries).state).toBe("stale")
+})

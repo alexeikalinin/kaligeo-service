@@ -1,3 +1,5 @@
+import {settledMonitorOrder} from "@/lib/billing/monitor-price"
+import { confirmedByTestPayment, isByTestId } from "@/lib/billing/by-test"
 /**
  * POST /api/payment/callback
  *
@@ -19,7 +21,7 @@ import { prisma } from "@/lib/prisma"
 import { tasks } from "@trigger.dev/sdk/v3"
 import { auditPipeline } from "@/trigger/audit-pipeline"
 import { notifyAuditStarted } from "@/lib/notify"
-import { getBindings, merchantForMarket, bindingEnabled } from "@/lib/billing/alfabank"
+import { getOrderStatus, getBindings, merchantForMarket, bindingEnabled } from "@/lib/billing/alfabank"
 import { activateSubscriptionForJob } from "@/lib/billing/subscription"
 
 function verifyChecksum(params: Record<string, string>, token: string): boolean {
@@ -83,7 +85,7 @@ export async function POST(req: NextRequest) {
   try {
     const job = await prisma.auditJob.findUnique({
       where: { id: jobId },
-      select: { id: true, tier: true, companyName: true, paidAt: true, market: true, clientId: true },
+      select: { id: true, createdAt: true, tier: true, companyName: true, paidAt: true, alfaBankOrderId: true, quotedMinor:true, market: true, clientId: true },
     })
 
     if (!job) {
@@ -96,6 +98,16 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true, alreadyPaid: true })
     }
 
+    if (isByTestId(job.id) && !(await confirmedByTestPayment(job))) {
+      return NextResponse.json({ ok: false, error: "Unconfirmed test payment" }, { status: 409 })
+    }
+    if (job.tier.startsWith("MONITOR_")) {
+      const market = job.market === "ru" ? "ru" : "by"
+      if (!job.alfaBankOrderId || !settledMonitorOrder({...job,market},
+          await getOrderStatus(merchantForMarket(market),job.alfaBankOrderId))) {
+        return NextResponse.json({ok:false,error:"Subscription settlement not confirmed"},{status:409})
+      }
+    }
     const updated = await prisma.auditJob.updateMany({
       where: { id: jobId, paidAt: null },
       data: { paidAt: new Date(), status: "PENDING" },
@@ -103,7 +115,7 @@ export async function POST(req: NextRequest) {
 
     if (updated.count > 0) {
       await tasks.trigger<typeof auditPipeline>("audit-pipeline", { jobId })
-      notifyAuditStarted({market:job.market as "by"|"ru",
+      notifyAuditStarted({createdAt:job.createdAt,market:job.market as "by"|"ru",
         companyName: job.companyName,
         tier: job.tier,
         jobId,

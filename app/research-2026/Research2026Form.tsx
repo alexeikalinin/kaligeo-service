@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation"
 
 type State = "idle" | "loading" | "success" | "error"
 
-const PDF_BLOB_URL = process.env.NEXT_PUBLIC_RESEARCH_PDF_URL ?? ""
+const PDF_BLOB_URL = "/api/research-2026/guide"
 
 export default function Research2026Form() {
   const router = useRouter()
@@ -117,10 +117,10 @@ export default function Research2026Form() {
           </div>
           <div>
             <p style={{ fontFamily: "var(--font-serif)", fontSize: "18px", fontWeight: 400, margin: "0 0 6px", color: "var(--ink)" }}>
-              PDF отправлен на почту
+              Заявка на письмо принята
             </p>
             <p style={{ fontSize: "13px", color: "var(--ink-3)", margin: 0, lineHeight: 1.5 }}>
-              Письмо придёт в течение минуты. Если нет — проверьте «Спам».
+              Отправка выполняется в очереди. Руководство также можно скачать по ссылке ниже.
             </p>
             {PDF_BLOB_URL && (
               <a
@@ -141,10 +141,10 @@ export default function Research2026Form() {
         {/* Freemium scan CTA */}
         <div>
           <p style={{ fontSize: "14px", fontWeight: 600, color: "var(--ink)", margin: "0 0 4px" }}>
-            Пока PDF грузится — проверьте свою компанию
+            Проверьте свою компанию на короткой панели
           </p>
           <p style={{ fontSize: "13px", color: "var(--ink-3)", margin: "0 0 14px", lineHeight: 1.5 }}>
-            Введите URL сайта и узнайте свой AI Score прямо сейчас. Бесплатно, 2 минуты.
+            Введите URL сайта для бесплатной экспресс-проверки. Результат относится только к её вопросам и доступным API-режимам.
           </p>
           <form onSubmit={handleScan} style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             <input
@@ -182,7 +182,7 @@ export default function Research2026Form() {
                 fontFamily: "inherit",
               }}
             >
-              {scanLoading ? "Анализирую..." : "Узнать AI Score →"}
+              {scanLoading ? "Анализирую..." : "Проверить упоминания →"}
             </button>
             {scanError && (
               <p style={{ fontSize: "12px", color: "var(--danger)", margin: 0 }}>{scanError}</p>
@@ -289,7 +289,7 @@ export default function Research2026Form() {
         </button>
 
         <p style={{ fontSize: "11px", color: "var(--ink-3)", margin: 0, textAlign: "center", lineHeight: 1.5 }}>
-          Без спама. Только этот PDF и иногда — новые исследования KaliGEO.
+          Без спама. Только этот PDF и иногда — материалы по методике KaliGEO.
         </p>
       </form>
     </div>

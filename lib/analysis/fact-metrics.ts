@@ -1,5 +1,5 @@
 import { mapHash, validateBusinessMap } from "../questions/business-map"
-import { assertAnswerUnchanged, factAppliesAt, readFactualAudit, type FactAnswer, type FactualAudit } from "../facts/journal"
+import { assertFactualEvidenceBindings, assertAnswerUnchanged, factAppliesAt, readFactualAudit, type FactAnswer, type FactualAudit } from "../facts/journal"
 const percentage=(n:number,d:number)=>d?100*n/d:null
 /** Metrics describe explicitly registered claims only, never all factual statements in an answer. */
 export function factualMetrics(a:FactualAudit){
@@ -22,6 +22,7 @@ export function factualReadState(snapshot:unknown,answers?:readonly FactAnswer[]
  if(!(snapshot as {factualAudit?:unknown}|null)?.factualAudit)return{status:"absent",audit:null}
  let audit:FactualAudit
  try{audit=readFactualAudit(snapshot)}catch{return{status:"invalid-contract",audit:null}}
+ try{assertFactualEvidenceBindings(audit)}catch{return{status:"invalid-contract",audit}}
  try{
   const s=snapshot as {businessMap?:unknown;businessMapReview?:{state?:string;hash?:string}}
   const hash=mapHash(validateBusinessMap(s.businessMap))

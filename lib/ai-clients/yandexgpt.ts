@@ -1,3 +1,4 @@
+import { PLATFORM_NAMES } from "../report/platform-labels"
 import { parseRelayResponse } from "./relay-metadata"
 import { MEASUREMENT_CONFIG } from "./measurement-config"
 import { captureAiUsage } from "../analysis/ai-meter"
@@ -33,4 +34,4 @@ async function measured(prompt:string,systemPrompt=AUDIT_SYSTEM_PROMPT,options?:
     captureAiUsage({inputTokens:measured.metadata.inputTokens??undefined,outputTokens:measured.metadata.outputTokens??undefined})
     return measured
 }
-export const yandexgptClient:AIClient={name:"YandexGPT",isConfigured:()=>!!(process.env.YANDEX_RELAY_URL && process.env.YANDEX_RELAY_SECRET),queryMeasured:measured,async query(p,s,o){return(await measured(p,s,o)).response}}
+export const yandexgptClient:AIClient={name: PLATFORM_NAMES.YANDEXGPT,isConfigured:()=>!!(process.env.YANDEX_RELAY_URL && process.env.YANDEX_RELAY_SECRET),queryMeasured:measured,async query(p,s,o){return(await measured(p,s,o)).response}}

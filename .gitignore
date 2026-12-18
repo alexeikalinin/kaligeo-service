@@ -46,4 +46,6 @@ excalidraw.log
 
 # Local one-off audit investigation scripts and certificate material
 /scripts/.qa-*.mjs
+/.geo-pilot-local/
+/output/pdf/basic-2026-12-09/
 /Сертификаты доменов/
