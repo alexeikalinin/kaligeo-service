@@ -8,6 +8,7 @@ import { outcome } from "@/lib/implementation/outcome"
 import { config } from "@/lib/search/connect"
 import { readJournal, enabled } from "@/lib/implementation/journal"
 import { monthlyProgress } from "@/lib/report/monthly-progress"
+import type { Saved } from "./editor"
 import Workspace from "./workspace"
 export const metadata = {
   title: "Поиск и журнал внедрения | KaliGEO",
@@ -61,7 +62,14 @@ export default async function SearchPage({
       where: { clientId, market },
       select: { site: true, provider: true, property: true, snapshot: true, syncedAt: true },
     })
-    const selected = site || saved[0]?.site
+    const selected =
+      site ||
+      saved.find((r) => r.provider === "google" || r.provider === "yandex")?.site ||
+      saved.find((r) => r.provider === "site-journal")?.site
+    const records = saved.filter((r) => r.site === selected)
+    const verified = records.some(
+      (r) => (r.provider === "google" || r.provider === "yandex") && !(r.snapshot as Snapshot)?.manual,
+    )
     return (
       <>
         <form className="mb-6 flex flex-wrap gap-3" action="/my/search">
@@ -78,7 +86,19 @@ export default async function SearchPage({
             job={"site:" + selected}
             url={selected}
             sites={[]}
-            journals={[]}
+            saved={
+              records.find((r) => r.provider === "editor-draft")?.snapshot as unknown as Saved | undefined
+            }
+            journals={
+              verified && enabled()
+                ? [
+                    {
+                      job: "site:" + selected,
+                      journal: readJournal(records.find((r) => r.provider === "site-journal")?.snapshot),
+                    },
+                  ]
+                : []
+            }
             outcomes={{}}
             progress={null}
             status={status}
@@ -146,6 +166,7 @@ export default async function SearchPage({
   )
   return (
     <Workspace
+      saved={connections.find((r) => r.provider === "editor-draft")?.snapshot as unknown as Saved | undefined}
       outcomes={outcomes}
       key={current.id}
       job={current.id}
@@ -153,7 +174,17 @@ export default async function SearchPage({
       sites={sites}
       status={status}
       progress={progress}
-      journals={journals}
+      journals={
+        enabled() && connections.some((r) => r.provider === "site-journal")
+          ? [
+              ...journals,
+              {
+                job: "site:" + site,
+                journal: readJournal(connections.find((r) => r.provider === "site-journal")?.snapshot),
+              },
+            ]
+          : journals
+      }
       sources={(["google", "yandex"] as const).map((provider) => {
         const r = connections.find((x) => x.provider === provider)
         return {

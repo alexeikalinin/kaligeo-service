@@ -30,7 +30,7 @@ const unavailable = (url: string, reason: string): Reading => ({
   url,
   unavailable: reason,
 })
-export function readHtml(url: string, html: string, phrase = ""): Reading {
+export function readHtml(url: string, html: string, phrase = "", collect?: (text: string) => void): Reading {
   const $ = load(html)
   const title = trim($("title").first().text()).slice(0, 180)
   $("script,style,noscript,svg,template,nav,footer,aside,form,[hidden],[aria-hidden=true],[inert]").remove()
@@ -53,6 +53,7 @@ export function readHtml(url: string, html: string, phrase = ""): Reading {
   const body = trim(main.text())
   if (body.length < 60 || body.includes("�") || /captcha|just a moment|проверка браузера/i.test(title))
     return unavailable(url, "Не удалось выделить содержимое из HTML.")
+  collect?.(body.slice(0, 20000))
   const found: Reading["found"] = { title: title || undefined, h1: h1 || undefined, intro }
   function proof(re: RegExp) {
     for (const p of paragraphs) {
@@ -82,7 +83,12 @@ export function readHtml(url: string, html: string, phrase = ""): Reading {
       .digest("hex"),
   }
 }
-export async function inspectLanding(raw: string, site: string, phrase = ""): Promise<Reading> {
+export async function inspectLanding(
+  raw: string,
+  site: string,
+  phrase = "",
+  collect?: (text: string) => void,
+): Promise<Reading> {
   try {
     const u = new URL(raw),
       allowedOrigin = new URL(site).origin
@@ -112,7 +118,7 @@ export async function inspectLanding(raw: string, site: string, phrase = ""): Pr
       !/^text\/html/i.test(page.headers["content-type"] || "")
     )
       return unavailable(raw, "Нужен прямой адрес HTML-страницы с ответом 200.")
-    return readHtml(raw, page.body, phrase)
+    return readHtml(raw, page.body, phrase, collect)
   } catch {
     return unavailable(raw, "Не удалось получить страницу. Повторите проверку позже.")
   }

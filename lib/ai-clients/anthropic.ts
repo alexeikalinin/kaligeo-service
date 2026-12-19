@@ -6,17 +6,18 @@ import Anthropic from "@anthropic-ai/sdk"
 import type { AIClient, MeasuredResponse, QueryOptions } from "./types"
 import { AUDIT_SYSTEM_PROMPT } from "./types"
 
-async function measured(prompt: string, systemPrompt = AUDIT_SYSTEM_PROMPT, options?: QueryOptions): Promise<MeasuredResponse> {
+async function measured(prompt: string, systemPrompt = AUDIT_SYSTEM_PROMPT, options?: QueryOptions, outputLimit:number=MEASUREMENT_CONFIG.CLAUDE.maxOutputTokens): Promise<MeasuredResponse> {
     const client = new Anthropic({ maxRetries:0, apiKey: process.env.ANTHROPIC_API_KEY })
     const response = await client.messages.create({
       model: MEASUREMENT_CONFIG.CLAUDE.model,
-      max_tokens: MEASUREMENT_CONFIG.CLAUDE.maxOutputTokens,
+      max_tokens: outputLimit,
       system: systemPrompt,
       messages: [{ role: "user", content: prompt }],
     },{signal:options?.signal})
     captureAiUsage({inputTokens:response.usage.input_tokens,outputTokens:response.usage.output_tokens})
     return {response:response.content.filter(b=>b.type==="text").map(b=>b.text).join("\n"),metadata:responseMetadata({dialect:"anthropic",model:response.model,id:response._request_id,responseId:response.id,finishReason:response.stop_reason,inputTokens:response.usage.input_tokens,outputTokens:response.usage.output_tokens})}
 }
+export const generateEditorialResponse = (prompt:string,system:string,options:QueryOptions)=>measured(prompt,system,options,2200)
 export const anthropicClient: AIClient = {
   name: PLATFORM_NAMES.CLAUDE, isConfigured: () => !!process.env.ANTHROPIC_API_KEY,
   queryMeasured: measured,

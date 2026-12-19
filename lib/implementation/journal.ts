@@ -38,7 +38,7 @@ export const planSchema = z
     phrase: z.string().trim().min(4).max(160).optional(),
     revision: z.number().int().min(0),
     url: z.string().url().max(2048),
-    action: z.string().trim().min(4).max(1500),
+    action: z.string().trim().min(4).max(3200),
     owner: z.string().trim().min(1).max(100),
     title: z.string().trim().min(2).max(600),
     source: z.enum(["google", "yandex", "audit", "manual"]),

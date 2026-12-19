@@ -1,4 +1,5 @@
 "use client"
+import Editor, { type Saved } from "./editor"
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import type { ImplementationJournal, ImplementationTask } from "@/lib/implementation/journal"
@@ -50,6 +51,7 @@ export default function Workspace({
   status,
   journals,
   outcomes,
+  saved,
   progress,
 }: {
   job: string
@@ -59,6 +61,7 @@ export default function Workspace({
   status?: string
   journals: Journal[]
   outcomes: Record<string, string | null>
+  saved?: Saved
   progress: {
     query: string
     total: number
@@ -72,7 +75,10 @@ export default function Workspace({
   const [busy, setBusy] = useState(false),
     [notice, setNotice] = useState(messages[status || ""] || "")
   const active = journals.find((x) => x.job === job)
+  const [chosen, choose] = useState<{ url: string; source: Provider; title: string }>()
+  const [page, setPage] = useState(saved?.draft.url || url)
   const defaults = {
+    phrase: "",
     page: url,
     title: progress?.query.slice(0, 600) || "",
     action: progress?.task || "",
@@ -108,11 +114,16 @@ export default function Workspace({
     setBusy(true)
     setNotice("")
     try {
-      const res = await fetch("/api/report/" + record.job + "/implementation", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...body, revision: record.journal.revision }),
-      })
+      const siteMode = record.job.startsWith("site:")
+      const payload = { ...body, revision: record.journal.revision }
+      const res = await fetch(
+        siteMode ? "/api/client/editor" : "/api/report/" + record.job + "/implementation",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(siteMode ? { job: record.job, input: payload } : payload),
+        },
+      )
       const result = await res.json()
       setNotice(res.ok ? "Журнал обновлён." : result.error || "Ошибка сохранения")
       if (res.ok || res.status === 409) router.refresh()
@@ -129,7 +140,12 @@ export default function Workspace({
       </a>
       <h1 className="text-3xl font-bold mt-4">Поиск и журнал внедрения</h1>
       <p>
-        {url} {active ? "· Отчёт " + active.date : "· Журнал откроется после первого аудита."}
+        {url}{" "}
+        {active
+          ? active.date
+            ? "· Отчёт " + active.date
+            : "· Журнал сайта"
+          : "· Для журнала подключите подтверждённый сайт."}
       </p>
       {sites.length > 1 && (
         <select
@@ -233,11 +249,29 @@ export default function Workspace({
                           <p>{r.review.hash ? r.review.change : r.review.advice}</p>
                         </div>
                       )}
+                      {r.page && active && (
+                        <button
+                          className="underline mr-4"
+                          onClick={() => {
+                            setPage(r.page!)
+                            choose({ url: r.page!, source: p, title: r.query })
+                            document.getElementById("editor")?.scrollIntoView()
+                          }}
+                        >
+                          Разобрать страницу
+                        </button>
+                      )}
                       {active && (
                         <button
                           className={btn}
                           onClick={() => {
-                            setDraft({ page: r.page || url, title: r.query, action: r.action, source: p })
+                            setDraft({
+                              phrase: "",
+                              page: r.page || url,
+                              title: r.query,
+                              action: r.action,
+                              source: p,
+                            })
                             location.hash = "plan"
                             document.getElementById("plan")?.scrollIntoView()
                           }}
@@ -252,10 +286,7 @@ export default function Workspace({
             {ready && (!s || !s.manual) && (
               <div className="space-y-3">
                 {p === "google" && (
-                  <p>
-                    Пилотный доступ Google открыт для тестовых аккаунтов. После аудита можно также загрузить
-                    CSV.
-                  </p>
+                  <p>Выберите аккаунт с доступом к сайту. После аудита можно также загрузить CSV.</p>
                 )}
                 {p === "yandex" && (
                   <p>
@@ -342,6 +373,31 @@ export default function Workspace({
         ))}
       </div>
       {active && (
+        <Editor
+          job={job}
+          page={page}
+          saved={saved}
+          plan={(d) => {
+            const candidates = sources.flatMap((s) =>
+              s.stats
+                ? opportunities(s.stats)
+                    .filter((x) => x.page === d.url)
+                    .map((x) => ({ source: s.provider, title: x.query }))
+                : [],
+            )
+            const match = chosen?.url === d.url ? chosen : candidates.length === 1 ? candidates[0] : undefined
+            setDraft({
+              page: d.url,
+              title: match?.title || d.heading,
+              source: match?.source || "manual",
+              action: [d.placement, d.heading, d.copy, d.faq, d.metric].join("\n\n"),
+              phrase: d.copy.slice(0, 100).trim(),
+            })
+            document.getElementById("plan")?.scrollIntoView()
+          }}
+        />
+      )}
+      {active && (
         <form
           id="plan"
           className={box}
@@ -386,7 +442,7 @@ export default function Workspace({
               className={input}
               rows={4}
               required
-              maxLength={1500}
+              maxLength={3200}
               value={draft.action}
               onChange={(e) => setDraft({ ...draft, action: e.target.value })}
             />
@@ -407,7 +463,8 @@ export default function Workspace({
               Фраза для проверки (по желанию)
               <input
                 name="phrase"
-                key={draft.title}
+                key={draft.title + draft.phrase}
+                defaultValue={draft.phrase}
                 className={input}
                 minLength={4}
                 maxLength={160}
@@ -440,10 +497,11 @@ export default function Workspace({
         r.journal.tasks.map((t) => (
           <article key={t.id} className={box}>
             <p className="text-sm">
-              {labels[t.status]} · {t.owner} · Отчёт {r.date} {t.dueAt && " · Срок " + t.dueAt.slice(0, 10)}
+              {labels[t.status]} · {t.owner} · {r.date ? "Отчёт " + r.date : "Журнал сайта"}{" "}
+              {t.dueAt && " · Срок " + t.dueAt.slice(0, 10)}
             </p>
             <h3 className="font-semibold">{t.title}</h3>
-            <p>{t.action}</p>
+            <p className="whitespace-pre-line">{t.action}</p>
             <p>{t.url}</p>
             {t.content && (
               <div className="text-sm space-y-2 break-words">
@@ -475,7 +533,7 @@ export default function Workspace({
                     {t.content.summary}
                   </p>
                 )}
-                {t.status === "implemented" && (
+                {t.content && (
                   <button
                     className={btn}
                     disabled={busy}
@@ -492,7 +550,11 @@ export default function Workspace({
                 {t.baseline.clicks} кликов
               </p>
             )}
-            <p>{outcomes[t.id] ?? outcome(t, sources)}</p>
+            <p>
+              {r.job.startsWith("site:") && !t.baseline && t.implementedAt
+                ? "Сравните статистику страницы после полного периода."
+                : (outcomes[t.id] ?? outcome(t, sources))}
+            </p>
             <form
               onSubmit={(e) => {
                 e.preventDefault()
