@@ -4,7 +4,7 @@ import type { NextRequest } from 'next/server'
 export type Region = 'ru' | 'by' | 'default'
 
 // Keep account, report links, callbacks and API traffic on their original host.
-const publicAppPage = /^\/(?:pricing|order|research-2026|report\/demo|guides\/[^/]+|legal\/[^/]+)\/?$/
+const publicAppPage = /^\/(?:pricing|order|search-console|research-2026|report\/demo|guides\/[^/]+|legal\/[^/]+)\/?$/
 const landingPage = /^\/(?:index\.html|privacy\.html|blog\/[^/]+\.html|sitemap\.xml)?$/
 
 function detectRegion(host: string): Region {

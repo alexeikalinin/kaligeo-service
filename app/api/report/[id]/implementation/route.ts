@@ -5,6 +5,7 @@ import { getClientSession } from "@/lib/client-session"
 import { questionBaseline } from "@/lib/implementation/outcome"
 import { originOf, type Snapshot } from "@/lib/search/stats"
 import {
+  recheckSchema,
   planSchema,
   planTask,
   enabled,
@@ -19,6 +20,8 @@ import { assessImplementation, implementationBaselineFingerprint } from "@/lib/i
 import type { TechnicalSiteAudit } from "@/lib/analysis/technical-site-audit"
 import { Prisma } from "@prisma/client"
 import { randomUUID } from "node:crypto"
+import { inspectLanding, compare, recommend } from "@/lib/search/content"
+export const maxDuration = 60
 async function access(id: string) {
   const admin =
     !!process.env.ADMIN_SESSION_TOKEN &&
@@ -54,7 +57,12 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
     return NextResponse.json({ error: "Дождитесь завершения аудита." }, { status: 409 })
   try {
     const body = await req.json()
-    const input = planSchema.or(createTaskSchema).or(updateTaskSchema).or(verifyTaskSchema).parse(body)
+    const input = planSchema
+      .or(recheckSchema)
+      .or(createTaskSchema)
+      .or(updateTaskSchema)
+      .or(verifyTaskSchema)
+      .parse(body)
     const journal = readJournal(
       (await prisma.implementationJournal.findUnique({ where: { jobId: auth.job.id } }))?.data,
     )
@@ -94,6 +102,17 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
           throw Error("Для проверки нужны полные ответы на исходный вопрос. Можно создать ручную задачу.")
         next.tasks[next.tasks.length - 1].aiBaseline = ai
       }
+      const task = next.tasks[next.tasks.length - 1]
+      const before = await inspectLanding(task.url, auth.job.websiteUrl, input.phrase)
+      task.content = {
+        before,
+        phrase: input.phrase,
+        check: input.phrase
+          ? "phrase"
+          : input.source === "manual"
+            ? undefined
+            : recommend(before, task.title).check,
+      }
     } else if (input.operation === "create") {
       const audit = (auth.job.analysisSnapshot as { technicalAudit?: TechnicalSiteAudit } | null)
         ?.technicalAudit
@@ -106,8 +125,38 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
         throw new Error("Выберите платформу исходного аудита.")
       next = createTask(journal, input, audit, auth.actor)
       next.tasks[next.tasks.length - 1].baselineFingerprint = implementationBaselineFingerprint(auth.job)
-    } else if (input.operation === "update") next = updateTask(journal, input, auth.actor)
-    else {
+    } else if (input.operation === "update" || input.operation === "recheck") {
+      if (input.operation === "update") next = updateTask(journal, input, auth.actor)
+      const task = next.tasks.find((t) => t.id === input.taskId)
+      if (
+        input.operation === "recheck" &&
+        (!task?.content || task.status !== "implemented" || journal.events.length >= 1000)
+      )
+        throw Error("Проверка недоступна.")
+      if (task?.content && task.status === "implemented") {
+        const { before, phrase, check } = task.content
+        const after = await inspectLanding(task.url, auth.job.websiteUrl, phrase)
+        const summary = compare(before, after, check)
+        task.content = { before, phrase, check, after, summary }
+        if (input.operation === "recheck")
+          next = {
+            ...next,
+            revision: journal.revision + 1,
+            events: [
+              ...next.events,
+              {
+                id: randomUUID(),
+                actor: auth.actor,
+                at: after.at,
+                kind: "content",
+                note: summary,
+                taskId: task.id,
+              },
+            ],
+          }
+        else next.events[next.events.length - 1].note += " · " + summary
+      }
+    } else {
       if (journal.events.length >= 1000) throw new Error("Journal capacity reached")
       const task = journal.tasks.find((t) => t.id === input.taskId)
       if (!task) throw new Error("Task not found")

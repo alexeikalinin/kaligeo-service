@@ -1,5 +1,12 @@
 export type Provider = "google" | "yandex"
-export type Row = { page?: string; position?: number; query: string; clicks: number; impressions: number }
+export type Row = {
+  review?: import("./content").Review
+  page?: string
+  position?: number
+  query: string
+  clicks: number
+  impressions: number
+}
 export type Snapshot = {
   start: string
   end: string
@@ -156,7 +163,24 @@ export function opportunities(s: Snapshot) {
         old,
         ctr: now === null ? null : Math.round(now * 10) / 10,
         priority: thin ? 0 : lost ? 3 : !r.clicks ? 2 : 1,
-        action: evidence + " " + context + action,
+        action:
+          evidence +
+          " " +
+          context +
+          (r.review?.hash && !/[α-ωάέήίόύώ]/i.test(r.query)
+            ? (thin ? "Мало показов для вывода. Сначала подтвердите интерес целевой аудитории. " : "") +
+              (lost
+                ? visibility
+                  ? "В первую очередь проверьте падение показов. "
+                  : "Проверьте снижение CTR при сопоставимой позиции. "
+                : "") +
+              r.review.advice +
+              " " +
+              (r.position && r.position > 10 && r.position <= 20
+                ? "Проверьте, есть ли ссылка из близкого по теме раздела на эту страницу. "
+                : "") +
+              "После одной правки сравните клики, CTR и позицию по этому запросу и URL за два полных периода по 28 дней в одной стране."
+            : action),
       }
     })
     .sort(

@@ -4,6 +4,16 @@ import { GET, POST } from "@/app/api/client/search/[provider]/[action]/route"
 import { opportunities, csvRows } from "@/lib/search/stats"
 import { planTask, readJournal, updateTask } from "@/lib/implementation/journal"
 import { unlock } from "@/lib/search/connect"
+vi.mock("@/lib/analysis/public-page-fetch", () => ({
+  fetchPublicPage: async (url: string) => ({
+    url,
+    status: 200,
+    headers: { "content-type": "text/html" },
+    body: url.endsWith("robots.txt")
+      ? ""
+      : "<h1>GamePark</h1><p>Условия проведения праздника и подробные инструкции для наших посетителей.</p>",
+  }),
+}))
 const storage = vi.hoisted(() => ({ client: "gamepark", row: null as any }))
 vi.mock("@/lib/client-session", () => ({ getClientSession: async () => storage.client }))
 vi.mock("@/lib/prisma", () => ({
@@ -95,7 +105,9 @@ it.each(["google", "yandex"])("GamePark authorizes, refreshes and disconnects %s
   const res = await route(provider, "start"),
     link = new URL(res.headers.get("location")!)
   expect(link.searchParams.get("scope")).toBe(
-    provider === "google" ? "https://www.googleapis.com/auth/webmasters.readonly" : "webmaster:hostinfo webmaster:verify",
+    provider === "google"
+      ? "https://www.googleapis.com/auth/webmasters.readonly"
+      : "webmaster:hostinfo webmaster:verify",
   )
   expect(link.searchParams.has("code_challenge")).toBe(true)
   const cookie = res.headers.get("set-cookie")!.split(";")[0]
@@ -128,6 +140,7 @@ it.each(["google", "yandex"])("GamePark authorizes, refreshes and disconnects %s
   expect(storage.row.snapshot.rows[0]).toMatchObject({ clicks: 4, impressions: 100 })
   if (provider === "google") {
     expect(storage.row.snapshot.totals).toEqual({ impressions: 149, clicks: 1 })
+    expect(storage.row.snapshot.rows[0].review.proof).toContain("GamePark")
     expect(storage.row.snapshot.rows[0].page).toBe("https://gamepark.by/service")
   }
   expect(JSON.stringify(storage.row)).not.toContain("private-")

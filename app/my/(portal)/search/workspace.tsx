@@ -226,6 +226,13 @@ export default function Workspace({
                         </p>
                       )}
                       <p className="my-2">{r.action}</p>
+                      {r.review && (
+                        <div className="rounded-lg bg-stone-100 text-stone-900 p-3 text-sm break-words">
+                          <b>Проверка HTML · {r.review.at.slice(0, 10)}</b>
+                          <p>{r.review.proof}</p>
+                          <p>{r.review.hash ? r.review.change : r.review.advice}</p>
+                        </div>
+                      )}
                       {active && (
                         <button
                           className={btn}
@@ -252,7 +259,8 @@ export default function Workspace({
                 )}
                 {p === "yandex" && (
                   <p>
-                    Яндекс включает добавление сайтов в разрешение на просмотр статуса индексации. KaliGEO не добавляет и не меняет сайты. Подтвердите доступ и вставьте код Яндекса в течение 10 минут.
+                    Яндекс включает добавление сайтов в разрешение на просмотр статуса индексации. KaliGEO не
+                    добавляет и не меняет сайты. Подтвердите доступ и вставьте код Яндекса в течение 10 минут.
                   </p>
                 )}
                 <form
@@ -342,7 +350,10 @@ export default function Workspace({
             const f = new FormData(e.currentTarget)
             void send(active, {
               operation: "plan",
-              ...draft,
+              title: draft.title,
+              source: draft.source,
+              action: draft.action,
+              phrase: String(f.get("phrase") || "").trim() || undefined,
               url: f.get("url"),
               owner: f.get("owner"),
               dueAt: f.get("due") ? new Date(String(f.get("due")) + "T12:00Z").toISOString() : null,
@@ -393,6 +404,21 @@ export default function Workspace({
           </label>
           <div className="grid sm:grid-cols-2 gap-3">
             <label>
+              Фраза для проверки (по желанию)
+              <input
+                name="phrase"
+                key={draft.title}
+                className={input}
+                minLength={4}
+                maxLength={160}
+                placeholder="Фрагмент нового текста"
+              />
+              <small>
+                Сравним публичный HTML при создании и выполнении задачи. Для точной проверки укажите новую
+                фразу без личных данных.
+              </small>
+            </label>
+            <label>
               Ответственный
               <input name="owner" className={input} required defaultValue="Я" />
             </label>
@@ -419,6 +445,47 @@ export default function Workspace({
             <h3 className="font-semibold">{t.title}</h3>
             <p>{t.action}</p>
             <p>{t.url}</p>
+            {t.content && (
+              <div className="text-sm space-y-2 break-words">
+                <p>
+                  Исходный HTML · {t.content.before.at.slice(0, 10)} ·{" "}
+                  {t.content.before.unavailable ||
+                    t.content.before.h1 ||
+                    t.content.before.title ||
+                    "Снимок сохранён"}
+                </p>
+                <p>
+                  Что проверяем ·{" "}
+                  {t.content.phrase ||
+                    (t.content.check
+                      ? {
+                          title: "title",
+                          h1: "H1",
+                          intro: "развёрнутый абзац",
+                          price: "сумма с валютой",
+                          example: "признак примера",
+                          comparison: "таблица",
+                          phrase: "фраза",
+                        }[t.content.check]
+                      : "изменение текста и заголовков")}
+                </p>
+                {t.content.after && (
+                  <p>
+                    Проверено {t.content.after.at.slice(0, 10)} · {t.content.after.unavailable}{" "}
+                    {t.content.summary}
+                  </p>
+                )}
+                {t.status === "implemented" && (
+                  <button
+                    className={btn}
+                    disabled={busy}
+                    onClick={() => void send(r, { operation: "recheck", taskId: t.id })}
+                  >
+                    Проверить страницу ещё раз
+                  </button>
+                )}
+              </div>
+            )}
             {t.baseline && (
               <p>
                 До внедрения · {t.baseline.start} — {t.baseline.end} · {t.baseline.impressions} показов и{" "}

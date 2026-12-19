@@ -1,3 +1,4 @@
+import { enrich } from "@/lib/search/content"
 import { NextRequest, NextResponse } from "next/server"
 import { randomBytes } from "node:crypto"
 import { prisma } from "@/lib/prisma"
@@ -166,6 +167,7 @@ async function handle(req: NextRequest, ctx: Context) {
       if (existing) existing.credential = encrypted
     }
     const result = await loadStats(provider, site, grant, callback ? undefined : existing!.property)
+    await enrich(result.snapshot, site, existing?.snapshot as Snapshot | undefined)
     const data = { ...result, credential: lock(grant, aad, cfg.key), syncedAt: new Date() }
     if (callback) await prisma.searchConnection.upsert({ where, create: { ...key, ...data }, update: data })
     else if (

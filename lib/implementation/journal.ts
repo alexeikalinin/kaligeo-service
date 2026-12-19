@@ -35,6 +35,7 @@ export const verifyTaskSchema = z
 export const planSchema = z
   .object({
     operation: z.literal("plan"),
+    phrase: z.string().trim().min(4).max(160).optional(),
     revision: z.number().int().min(0),
     url: z.string().url().max(2048),
     action: z.string().trim().min(4).max(1500),
@@ -44,7 +45,18 @@ export const planSchema = z
     dueAt: z.string().datetime().nullable(),
   })
   .strict()
+export const recheckSchema = updateTaskSchema
+  .pick({ revision: true, taskId: true })
+  .extend({ operation: z.literal("recheck") })
+  .strict()
 export interface ImplementationTask {
+  content?: {
+    before: import("../search/content").Reading
+    check?: import("../search/content").Check
+    phrase?: string
+    after?: import("../search/content").Reading
+    summary?: string
+  }
   source?: "google" | "yandex" | "audit" | "manual"
   baseline?: { start: string; end: string; clicks: number; impressions: number; manual: boolean }
 
@@ -167,6 +179,7 @@ export function updateTask(
             status: input.status,
             implementedAt: input.status === "implemented" ? at : null,
             verification: undefined,
+            content: t.content ? { ...t.content, after: undefined, summary: undefined } : undefined,
           }
         : t,
     ),
