@@ -48,7 +48,7 @@ const draft = vi.hoisted(() => ({
 vi.mock("@/lib/ai-clients/anthropic", () => ({
   generateEditorialResponse: async () => ({
     metadata: { completionStatus: "normal" },
-    response: JSON.stringify(draft),
+    response: JSON.stringify({ ...draft, evidence: 0 }),
   }),
 }))
 vi.mock("@/lib/analysis/public-page-fetch", () => ({

@@ -122,6 +122,12 @@ export default function Editor({
             <p>{d.copy}</p>
             <p>{d.faq}</p>
           </div>
+          {d.evidence && (
+            <details>
+              <summary className="cursor-pointer">На какой фрагмент опирается текст</summary>
+              <blockquote className="border-l-2 pl-3 mt-2">{d.evidence}</blockquote>
+            </details>
+          )}
           <p>{d.metric}</p>
           <div className="flex flex-wrap gap-3">
             <button
