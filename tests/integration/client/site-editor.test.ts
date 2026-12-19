@@ -121,6 +121,7 @@ it("rejects invented anchors, numbers and copied text", () => {
   expect(() => check({ copy: draft.copy + " Стоимость 500 BYN." })).toThrow()
   own.lines = ["Срок 20 дней. В выборке 60 вопросов."]
   expect(() => check({ copy: draft.copy + " Компанию упоминают в 20% случаев, конкурента в 60%." })).toThrow()
+  expect(() => check({ faq: "What does our evaluation really measure today?" })).toThrow()
   peer.lines = [draft.copy]
   expect(() => check({})).toThrow()
 })

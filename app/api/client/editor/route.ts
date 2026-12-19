@@ -14,7 +14,7 @@ import {
   updateTaskSchema,
   recheckSchema,
 } from "@/lib/implementation/journal"
-export const maxDuration = 90
+export const maxDuration = 120
 const link = z.string().url().max(2048)
 const action = z
   .object({ operation: z.literal("analyse"), url: link, peers: z.array(link).max(2) })
