@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   })
   if (!audit && !connections.length) return fail("Подключите подтверждённый сайт.", 403)
   if (input.operation === "analyse") {
-    if (!process.env.ANTHROPIC_API_KEY) return fail("Анализ временно недоступен.", 503)
+    if (!process.env.ANTHROPIC_API_KEY && !process.env.OPENAI_API_KEY) return fail("Анализ временно недоступен.", 503)
     const pages = [input.url, ...input.peers].map((u) => new URL(u))
     if (
       pages[0].origin !== site ||

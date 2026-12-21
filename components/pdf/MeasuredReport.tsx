@@ -385,19 +385,23 @@ export function MeasuredReport({
             {itemsOf(overview).map(
               (row, i) =>
                 row.draft && (
-                  <View key={i} wrap={false} style={{ marginBottom: 14 }}>
-                    <Text style={{ fontFamily: prefix + "Heavy" }}>
+                  <View key={i} wrap={false} style={{ marginBottom: 10 }}>
+                    <Text style={{ fontFamily: prefix + "Heavy", fontSize: 12 }}>
                       {i + 1}. {row.draft.heading}
                     </Text>
                     <Text style={{ fontSize: 11 }}>{priorityOf(row)}</Text>
-                    <Text style={{ fontSize: 10, color: grey }}>{row.reason}</Text>
-                    <Link src={row.draft.url} style={{ fontSize: 10, color: grey }}>
-                      {new URL(row.draft.url).pathname.slice(0, 82)}
-                    </Link>
+                    <Text style={{ fontSize: 10, color: grey }}>
+                      {row.reason?.split(". ")[0]} ·{" "}
+                      <Link src={row.draft.url} style={{ color: grey }}>
+                        {new URL(row.draft.url).pathname === "/"
+                          ? "Главная"
+                          : new URL(row.draft.url).pathname.slice(0, 68)}
+                      </Link>
+                    </Text>
                   </View>
                 ),
             )}
-            <Text>
+            <Text style={{ fontSize: 11 }}>
               Сроки от даты отчёта. Сначала идут потери упоминаний, затем пробелы. При равенстве начинаем со
               стартовой страницы и коротких правок. К концу периода повторите вопросы и сверьте изменения с
               журналом. При ежемесячном замере обновите приоритеты до следующего этапа.
