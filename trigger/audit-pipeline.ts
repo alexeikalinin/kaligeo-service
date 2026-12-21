@@ -1,3 +1,5 @@
+import {automaticEditorial} from "../lib/analysis/automatic-editorial"
+import {editorialOf} from "../lib/report/editorial"
 import {canonicalReportMetrics} from "../lib/report/geo-payload"
 import {mentionDelta} from "../lib/analysis/mention-delta"
 import {candidatesForReview,reviewOf,type FinalReview} from "../lib/report/final-review"
@@ -85,7 +87,7 @@ export const auditPipeline = task({
     if (payload.resume && !payload.validation) throw new Error("Resume is restricted to validation runs")
     if (payload.validation && job.source !== "qa-acceptance") throw new Error("Validation requires a dedicated QA job")
     try {
-      if (payload.reuseReportFromJobId) return await reuseBaseline(jobId, payload.reuseReportFromJobId)
+      if (payload.reuseReportFromJobId) return await reusePaidBaseline(jobId, payload.reuseReportFromJobId)
       return await withInternalUsage(jobId,"pipeline",()=>runPipeline(job, payload.validation === true, !(payload.regenerateQuestions && (job.analysisSnapshot as { questionSetVersion?: string } | null)?.questionSetVersion !== METHODOLOGY_VERSION) && (payload.resume === true || (Array.isArray(job.generatedQueries) && job.generatedQueries.length === getTierConfig(job.tier as Tier).queryCount)), payload.validation ? (payload.excludedPlatforms ?? []) : []))
     } catch (err) {
       const failedJob = await prisma.auditJob.findUniqueOrThrow({where:{id:jobId}})
@@ -107,6 +109,14 @@ export const auditPipeline = task({
   },
 })
 
+async function reusePaidBaseline(id:string,source:string){
+ const result=await reuseBaseline(id,source)
+ const reused=await prisma.auditJob.findUniqueOrThrow({where:{id}})
+ if(!editorialOf(reused.analysisSnapshot)){
+   await automaticEditorial(reused,[]).catch(()=>console.warn("[editorial] legacy baseline unavailable",id))
+ }
+ return result
+}
 async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUniqueOrThrow>>, validation = false, resume = false, excludedPlatforms: string[] = []) {
     const jobId = job.id
     const tier = job.tier as Tier
@@ -128,7 +138,7 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
         && approvedMonitoringPanel(baseline.analysisSnapshot, baseline.generatedQueries)
         && readMeasurementPassport(baseline.analysisSnapshot)?.hash === createMeasurementPassport(
           baseline.selectedPlatforms, baseline.generatedQueries as string[]
-        ).hash) return reuseBaseline(jobId, baseline.id)
+        ).hash) return reusePaidBaseline(jobId, baseline.id)
     }
 
     // A recurring audit measures the approved baseline, without regenerating its scope.
@@ -549,6 +559,7 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     })
     /* eslint-enable @typescript-eslint/no-explicit-any */
 
+    await automaticEditorial({...job,competitors:[...new Set([...submittedCompetitors,...job.competitors])]}, allResults.flatMap(r=>r.sources), validation)
     if(config.hasRagSources && !validation){
       try{
         const {buildPdfData}=await import("../lib/report/pdf-data")

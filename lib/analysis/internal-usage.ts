@@ -13,7 +13,8 @@ export function withInternalUsage<T>(jobId: string, stage: string, work: () => P
 /** Standard text rates, USD per 1M tokens, checked 2026-10-27. */
 export function internalCost(model: string, input: number | undefined, output: number | undefined, cached = 0): number | null {
   if (input === undefined || output === undefined || ![input,output,cached].every(value=>Number.isSafeInteger(value)&&value>=0) || cached>input) return null
-  const prices = model === "gemini-3.1-flash-lite" ? [0.25, 1.5, 0.025]
+  const prices = model === "claude-sonnet-4-6" ? [3,15,0.3]
+    : model === "gemini-3.1-flash-lite" ? [0.25, 1.5, 0.025]
     : model === "gemini-3.5-flash-lite" ? [0.3, 2.5, 0.03]
     : model === "gemini-2.5-flash-lite" ? [0.1, 0.4, 0.01]
     : model === "gemini-2.5-flash" ? [0.3, 2.5, 0.03]

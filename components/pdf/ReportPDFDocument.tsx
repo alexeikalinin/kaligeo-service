@@ -57,6 +57,7 @@ interface ActionPlan {
 }
 
 export interface ReportData {
+  editorial?:import("@/lib/report/editorial").Editorial
   historical?:boolean
   measurementNotes?:string[]
   brief?:DecisionBrief

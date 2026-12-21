@@ -1,3 +1,4 @@
+import {editorialOf} from "./editorial"
 import {decisionBrief} from "./decision-brief"
 import type { GeoReportInput } from "./geo-payload"
 import type { Prisma } from "@prisma/client"
@@ -21,6 +22,7 @@ export function buildPdfData(job:PdfJob & {baselineJob?:PdfJob|null} & Pick<GeoR
 
   report.competitorMatrix = report.competitorMatrix.filter(competitor => !isCompetitorCategory(competitor.name))
   const data = {
+    editorial:editorialOf(job.analysisSnapshot),
     brief:decisionBrief(job,delivery.payload,{current:job,previous:job.baselineJob}),
     historical:delivery.payload.state==="historical",
     measurementNotes:delivery.notes,

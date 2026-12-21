@@ -1,4 +1,6 @@
 "use client"
+import {EditorialPanel} from "@/components/report/EditorialPanel"
+import {editorialAction,type Editorial} from "@/lib/report/editorial"
 import Editor, { type Saved } from "./editor"
 import { useEffect, useRef, useState } from "react"
 import { useRouter } from "next/navigation"
@@ -51,7 +53,7 @@ export default function Workspace({
   status,
   journals,
   outcomes,
-  saved,
+  editorial,saved,
   progress,
 }: {
   job: string
@@ -61,6 +63,7 @@ export default function Workspace({
   status?: string
   journals: Journal[]
   outcomes: Record<string, string | null>
+  editorial?: Editorial
   saved?: Saved
   progress: {
     query: string
@@ -372,6 +375,14 @@ export default function Workspace({
           </section>
         ))}
       </div>
+      {editorial&&<div id="audit-copy">
+        <EditorialPanel item={editorial}/>
+        {active&&editorial.draft&&<button className={btn} onClick={()=>{
+          const d=editorial.draft!
+          setDraft({page:d.url,title:editorial.focus?.query||d.heading,source:editorial.focus?"audit":"manual",action:editorialAction(d),phrase:d.copy.slice(0,100).trim()})
+          document.getElementById("plan")?.scrollIntoView()
+        }}>Перенести текст аудита в план</button>}
+      </div>}
       {active && (
         <Editor
           job={job}
@@ -390,7 +401,7 @@ export default function Workspace({
               page: d.url,
               title: match?.title || d.heading,
               source: match?.source || "manual",
-              action: [d.placement, d.heading, d.copy, d.faq, d.metric].join("\n\n"),
+              action: editorialAction(d),
               phrase: d.copy.slice(0, 100).trim(),
             })
             document.getElementById("plan")?.scrollIntoView()

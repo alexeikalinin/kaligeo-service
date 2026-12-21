@@ -8,6 +8,7 @@ import { outcome } from "@/lib/implementation/outcome"
 import { config } from "@/lib/search/connect"
 import { readJournal, enabled } from "@/lib/implementation/journal"
 import { monthlyProgress } from "@/lib/report/monthly-progress"
+import {editorialOf} from "@/lib/report/editorial"
 import type { Saved } from "./editor"
 import Workspace from "./workspace"
 export const metadata = {
@@ -166,6 +167,7 @@ export default async function SearchPage({
   )
   return (
     <Workspace
+      editorial={editorialOf(current.analysisSnapshot)}
       saved={connections.find((r) => r.provider === "editor-draft")?.snapshot as unknown as Saved | undefined}
       outcomes={outcomes}
       key={current.id}

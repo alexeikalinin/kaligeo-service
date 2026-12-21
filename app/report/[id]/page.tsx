@@ -1,3 +1,5 @@
+import {EditorialPanel} from "@/components/report/EditorialPanel"
+import {editorialOf} from "@/lib/report/editorial"
 import {decisionBrief} from "@/lib/report/decision-brief"
 import {DecisionBrief} from "@/components/report/DecisionBrief"
 import {reviewOf} from "@/lib/report/final-review"
@@ -180,6 +182,7 @@ export default async function ReportPage({ params, searchParams }: PageProps) {
       {brief&&<><h1 className="mx-auto max-w-6xl px-6 pt-6 font-semibold text-2xl">{job.companyName} · результаты аудита</h1><DecisionBrief brief={brief}/></>}
       <GeoMetricSummary payload={delivery.payload}/>
       <GeoRecommendations summary={delivery.payload.addressedRecommendations}/>
+      <EditorialPanel item={editorialOf(job.analysisSnapshot)} job={id}/>
       <details className="mx-auto max-w-6xl px-6 py-3">
         <summary className="cursor-pointer font-semibold">Как считали результат · ограничения, покрытие и версии моделей</summary>
         <PanelCoverageSummary summary={delivery.payload.questionCoverage}/>

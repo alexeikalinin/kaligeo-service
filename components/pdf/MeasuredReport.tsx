@@ -107,6 +107,7 @@ export function MeasuredReport({
       />
     </Page>
   )
+  const edit = data.editorial, draft=edit?.draft
   const tasks = sections.filter((s) => s.id.startsWith("work-"))
   return (
     <Document title={data.companyName + " – KaliGEO"} author="KaliGEO">
@@ -371,6 +372,33 @@ export function MeasuredReport({
             ))}
           </>,
         )}
+      {edit&&page("Разбор страницы",<>
+        <Text style={heading}>Что стоит уточнить</Text>
+        {edit.focus&&<Text style={{marginBottom:12,fontFamily:prefix+"Heavy"}}>{edit.focus.evidence}</Text>}
+        {edit.check&&<View style={{marginBottom:15}}><Text style={{fontFamily:prefix+"Heavy"}}>Повторная проверка · {edit.previous||"прошлый период"}</Text><Text>{edit.check}</Text></View>}
+        {draft&&<>
+          <Link src={draft.url} style={{color:ink,marginBottom:10}}>{draft.url}</Link>
+          <Text style={{fontFamily:prefix+"Heavy",marginBottom:6}}>{draft.intent}</Text>
+          <Text style={{marginBottom:10}}>{draft.strength}</Text>
+          <Text style={{marginBottom:16}}>{draft.gap}</Text>
+          {draft.peers.map(p=><View key={p.url} style={{marginBottom:14}}>
+            <Link style={{color:ink,fontFamily:prefix+"Heavy",marginBottom:5}} src={p.url}>{new URL(p.url).hostname}</Link>
+            <Text>{p.difference}</Text><Text style={{fontSize:10,color:grey,marginTop:5}}>«{p.quote}»</Text>
+          </View>)}
+        </>}
+        {edit.note&&<Text style={{color:grey,fontSize:10}}>{edit.note}</Text>}
+      </>)}
+      {draft&&page("Редактор",<>
+        <Text style={heading}>Текст для публикации</Text>
+        <Text style={{marginBottom:16}}>{draft.placement}</Text>
+        <View style={{backgroundColor:"#ffffff",padding:16,marginBottom:16}}>
+          <Text style={{fontSize:16,fontFamily:prefix+"Heavy",marginBottom:10}}>{draft.heading}</Text>
+          <Text style={{marginBottom:12}}>{draft.copy}</Text><Text>{draft.faq}</Text>
+        </View>
+        <Text style={{fontFamily:prefix+"Heavy",marginBottom:6}}>Как проверить результат</Text>
+        <Text>{draft.metric}</Text>
+        <Text style={{fontSize:10,color:grey,marginTop:14}}>Сверьте факты перед публикацией. Добавьте текст в план через журнал внедрения в кабинете.</Text>
+      </>)}
       {!!by("content").length && page("Контент", group("content"))}
       {page(
         "Методика",
