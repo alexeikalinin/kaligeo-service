@@ -1,3 +1,4 @@
+import {scopeLabel} from "@/lib/report/editorial"
 import { Metadata } from "next"
 import { redirect } from "next/navigation"
 import { headers } from "next/headers"
@@ -131,6 +132,7 @@ export default async function BillingPage() {
               </div>
               <div style={{ fontSize: "13px", color: "var(--ink-3)", display: "flex", flexDirection: "column", gap: "3px" }}>
                 <span>{tierConfig.platforms.length} платформ · {tierConfig.queryCount} запросов</span>
+                {!isTrial && currentTier && <span>{scopeLabel(currentTier)}</span>}
                 {latestPaid && !isTrial && <span>Последняя оплата: {formatDate(latestPaid.paidAt)}</span>}
                 {isTrial && <span>Бесплатный пробный аудит</span>}
               </div>

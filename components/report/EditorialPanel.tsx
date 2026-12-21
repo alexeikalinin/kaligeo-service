@@ -1,10 +1,62 @@
-import type { Editorial } from "@/lib/report/editorial"
-export function EditorialPanel({ item, job }: { item?: Editorial; job?: string }) {
+import { type Editorial, itemsOf, summaryOf, priorityOf } from "@/lib/report/editorial"
+export function EditorialPanel({
+  item,
+  job,
+  onPlan,
+}: {
+  item?: Editorial
+  job?: string
+  onPlan?: (row: Editorial) => void
+}) {
   if (!item) return null
+  return (
+    <>
+      {item.plan && (
+        <div className="mx-auto max-w-6xl rounded-2xl bg-stone-900 text-white p-6">
+          <h2 className="font-semibold">{summaryOf(item)}</h2>
+          <p className="mt-2 text-sm">
+            Сроки от даты отчёта. В конце периода повторите контрольные вопросы и сверьте журнал внедрения.
+          </p>
+          {itemsOf(item).map(
+            (row, i) =>
+              row.draft && (
+                <a key={i} className="block mt-3 underline" href={"#editorial-" + i}>
+                  {row.timing} · {row.draft.heading}
+                </a>
+              ),
+          )}
+        </div>
+      )}
+      {itemsOf(item).map((row, i) => (
+        <div id={"editorial-" + i} key={i}>
+          <Card item={row} job={job} index={i} />
+          {row.draft && onPlan && (
+            <button
+              type="button"
+              className="mb-6 rounded-xl bg-stone-900 px-4 py-3 text-white"
+              id={"audit-copy-" + i}
+              onClick={() => onPlan(row)}
+            >
+              В план · {row.timing || "Текст аудита"}
+            </button>
+          )}
+        </div>
+      ))}
+    </>
+  )
+}
+function Card({ item, job, index }: { item: Editorial; job?: string; index: number }) {
   const d = item.draft
   return (
     <section className="mx-auto my-6 max-w-6xl rounded-2xl border border-stone-200 bg-stone-50 p-6 space-y-4 text-stone-900 break-words">
       <h2 className="text-xl font-semibold">Что изменить на странице</h2>
+      {item.timing && (
+        <p>
+          <b>{priorityOf(item)}</b>
+          <br />
+          {item.reason}
+        </p>
+      )}
       {item.focus && (
         <p>
           <b>Контрольный вопрос аудита. </b>
@@ -56,7 +108,7 @@ export function EditorialPanel({ item, job }: { item?: Editorial; job?: string }
       {job && (
         <a
           className="inline-block rounded-xl bg-stone-900 text-white px-4 py-2"
-          href={"/my/search?job=" + encodeURIComponent(job) + "#audit-copy"}
+          href={"/my/search?job=" + encodeURIComponent(job) + "#audit-copy-" + index}
         >
           Открыть в журнале внедрения →
         </a>

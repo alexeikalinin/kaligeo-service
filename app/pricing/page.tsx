@@ -1,3 +1,4 @@
+import {scopeLabel} from "@/lib/report/editorial"
 import {BY_PRICES} from "@/lib/billing/prices"
 import { Metadata } from "next"
 import Link from "next/link"
@@ -190,6 +191,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
                   </div>
 
                   <ul style={{ flex: 1, listStyle: "none", padding: 0, margin: "0 0 24px", display: "flex", flexDirection: "column", gap: "10px" }}>
+                    <li style={{fontSize:13,lineHeight:1.55,fontWeight:600}}>{scopeLabel(tier)}</li>
                     {ONE_TIME_FEATURES.map(({ key, label }) => {
                       const val = cfg[key as keyof typeof cfg]
                       const active = key==="fullAnswerJournal"||key==="addressedActions"||isTicked(val)
@@ -323,6 +325,7 @@ export default async function PricingPage({ searchParams }: { searchParams: Prom
 
                   <ul style={{ flex: 1, listStyle: "none", padding: 0, margin: "0 0 24px", display: "flex", flexDirection: "column", gap: "10px" }}>
                     <li>Чат по каждому отчёту · {cfg.chatMessageLimit} вопросов на 30 дней</li>
+                    <li style={{fontSize:13,lineHeight:1.55,fontWeight:600}}>{scopeLabel(tier)}</li>
                     {SUB_FEATURES.map(({ key, label }) => {
                       const val = cfg[key as keyof typeof cfg]
                       const active = isTicked(val)

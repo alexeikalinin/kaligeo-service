@@ -54,7 +54,12 @@ export function panel(j: Period) {
     }
   return { cells, expected: questions.length * platforms.length }
 }
-export function monthlyProgress(j: Period, older?: Period) {
+export function monthlyProgress(
+  j: Period,
+  older?: Period,
+  skip: ReadonlySet<string> = new Set(),
+  topic = "",
+) {
   const now = panel(j),
     past = older && panel(older)
   if (!now?.cells.size) return null
@@ -87,9 +92,29 @@ export function monthlyProgress(j: Period, older?: Period) {
       (comparable ? b.lost - a.lost : 0) || a.hits / a.n - b.hits / b.n || a.query.localeCompare(b.query),
   )
   // When several questions tie, rotate the priority across reporting months.
-  const first = ranked[0]
-  const ties = ranked.filter(
-    (x) => x.hits * first.n === first.hits * x.n && (!comparable || x.lost === first.lost),
+  const remaining = ranked.filter((x) => !skip.has(x.query))
+  if (!remaining.length) return null
+  const words = new Set(
+    topic
+      .toLowerCase()
+      .match(/[\p{L}]{5,}/gu)
+      ?.map((w) => w.slice(0, 5)),
+  )
+  const relevance = (s: string) =>
+    new Set(
+      s
+        .toLowerCase()
+        .match(/[\p{L}]{5,}/gu)
+        ?.map((w) => w.slice(0, 5))
+        .filter((w) => words.has(w)),
+    ).size
+  if (words.size) remaining.sort((a, b) => relevance(b.query) - relevance(a.query))
+  const first = remaining[0]
+  const ties = remaining.filter(
+    (x) =>
+      relevance(x.query) === relevance(first.query) &&
+      x.hits * first.n === first.hits * x.n &&
+      (!comparable || x.lost === first.lost),
   )
   const month = j.completedAt ? j.completedAt.getUTCFullYear() * 12 + j.completedAt.getUTCMonth() : 0
   const focus = ties[month % ties.length] ?? first
@@ -162,6 +187,9 @@ export function monthlyProgress(j: Period, older?: Period) {
     "."
   return {
     query: focus.query,
+    missed: focus.n - focus.hits,
+    dropped: comparable ? focus.lost : 0,
+    platforms: focus.n,
     hits,
     total: now.cells.size,
     expected: now.expected,

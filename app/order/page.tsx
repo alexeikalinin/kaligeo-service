@@ -1,3 +1,4 @@
+import {scopeLabel} from "@/lib/report/editorial"
 import Link from "next/link"
 import { headers } from "next/headers"
 import { prisma } from "@/lib/prisma"
@@ -27,6 +28,7 @@ export default async function OrderPage({ searchParams }: {
       <h1 className="text-3xl font-bold mt-8 mb-3">Оформление аудита: {config.displayName}</h1>
       <p className="mb-3">{market === "by" ? config.priceLabelByn : config.priceLabel}</p>
       <p className="text-sm mb-6">{config.queryCount} вопросов · {config.platforms.length} платформ. {config.isSubscription ? (market==="by"?"Первые 3 периода оплачиваются вместе. Дальше оплата каждые 30 дней.":"Подписка с ежемесячной оплатой. Управление и отмена — в личном кабинете.") : "Разовая оплата."}</p>
+      <p className="text-sm mb-5">{scopeLabel(tier)}. Объём зависит от доступности уникальных публичных страниц. Перед публикацией проверьте факты.</p>
       <OrderForm tier={tier} market={market} initialCompany={initialCompany}
         initialWebsite={scan?.websiteUrl ?? ""} initialNiche={initialNiche} />
     </main>

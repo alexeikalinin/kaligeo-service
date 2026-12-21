@@ -30,8 +30,20 @@ const unavailable = (url: string, reason: string): Reading => ({
   url,
   unavailable: reason,
 })
-export function readHtml(url: string, html: string, phrase = "", collect?: (text: string) => void): Reading {
+export function readHtml(
+  url: string,
+  html: string,
+  phrase = "",
+  collect?: (text: string) => void,
+  links?: string[],
+): Reading {
   const $ = load(html)
+  if (links)
+    $("a[href]")
+      .slice(0, 500)
+      .each((_, el) => {
+        links.push($(el).attr("href") || "")
+      })
   const title = trim($("title").first().text()).slice(0, 180)
   $("script,style,noscript,svg,template,nav,footer,aside,form,[hidden],[aria-hidden=true],[inert]").remove()
   $("[style]").each((_, el) => {
@@ -88,6 +100,7 @@ export async function inspectLanding(
   site: string,
   phrase = "",
   collect?: (text: string) => void,
+  links?: string[],
 ): Promise<Reading> {
   try {
     const u = new URL(raw),
@@ -118,7 +131,7 @@ export async function inspectLanding(
       !/^text\/html/i.test(page.headers["content-type"] || "")
     )
       return unavailable(raw, "Нужен прямой адрес HTML-страницы с ответом 200.")
-    return readHtml(raw, page.body, phrase, collect)
+    return readHtml(raw, page.body, phrase, collect, links)
   } catch {
     return unavailable(raw, "Не удалось получить страницу. Повторите проверку позже.")
   }

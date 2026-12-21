@@ -1,3 +1,4 @@
+import { itemsOf, priorityOf, summaryOf } from "../../lib/report/editorial"
 import React from "react"
 import { Document, Page, View, Text, Font, Link } from "@react-pdf/renderer"
 import path from "node:path"
@@ -107,7 +108,7 @@ export function MeasuredReport({
       />
     </Page>
   )
-  const edit = data.editorial, draft=edit?.draft
+  const overview = data.editorial
   const tasks = sections.filter((s) => s.id.startsWith("work-"))
   return (
     <Document title={data.companyName + " – KaliGEO"} author="KaliGEO">
@@ -372,33 +373,116 @@ export function MeasuredReport({
             ))}
           </>,
         )}
-      {edit&&page("Разбор страницы",<>
-        <Text style={heading}>Что стоит уточнить</Text>
-        {edit.focus&&<Text style={{marginBottom:12,fontFamily:prefix+"Heavy"}}>{edit.focus.evidence}</Text>}
-        {edit.check&&<View style={{marginBottom:15}}><Text style={{fontFamily:prefix+"Heavy"}}>Повторная проверка · {edit.previous||"прошлый период"}</Text><Text>{edit.check}</Text></View>}
-        {draft&&<>
-          <Link src={draft.url} style={{color:ink,marginBottom:10}}>{draft.url}</Link>
-          <Text style={{fontFamily:prefix+"Heavy",marginBottom:6}}>{draft.intent}</Text>
-          <Text style={{marginBottom:10}}>{draft.strength}</Text>
-          <Text style={{marginBottom:16}}>{draft.gap}</Text>
-          {draft.peers.map(p=><View key={p.url} style={{marginBottom:14}}>
-            <Link style={{color:ink,fontFamily:prefix+"Heavy",marginBottom:5}} src={p.url}>{new URL(p.url).hostname}</Link>
-            <Text>{p.difference}</Text><Text style={{fontSize:10,color:grey,marginTop:5}}>«{p.quote}»</Text>
-          </View>)}
-        </>}
-        {edit.note&&<Text style={{color:grey,fontSize:10}}>{edit.note}</Text>}
-      </>)}
-      {draft&&page("Редактор",<>
-        <Text style={heading}>Текст для публикации</Text>
-        <Text style={{marginBottom:16}}>{draft.placement}</Text>
-        <View style={{backgroundColor:"#ffffff",padding:16,marginBottom:16}}>
-          <Text style={{fontSize:16,fontFamily:prefix+"Heavy",marginBottom:10}}>{draft.heading}</Text>
-          <Text style={{marginBottom:12}}>{draft.copy}</Text><Text>{draft.faq}</Text>
-        </View>
-        <Text style={{fontFamily:prefix+"Heavy",marginBottom:6}}>Как проверить результат</Text>
-        <Text>{draft.metric}</Text>
-        <Text style={{fontSize:10,color:grey,marginTop:14}}>Сверьте факты перед публикацией. Добавьте текст в план через журнал внедрения в кабинете.</Text>
-      </>)}
+      {overview?.plan &&
+        page(
+          "План внедрения",
+          <>
+            <Text style={heading}>Что сделать в первую очередь</Text>
+            <Text style={{ marginBottom: 15 }}>{summaryOf(overview)}</Text>
+            {overview.note && (
+              <Text style={{ color: grey, fontSize: 10, marginBottom: 14 }}>{overview.note}</Text>
+            )}
+            {itemsOf(overview).map(
+              (row, i) =>
+                row.draft && (
+                  <View key={i} wrap={false} style={{ marginBottom: 14 }}>
+                    <Text style={{ fontFamily: prefix + "Heavy" }}>
+                      {i + 1}. {row.draft.heading}
+                    </Text>
+                    <Text style={{ fontSize: 11 }}>{priorityOf(row)}</Text>
+                    <Text style={{ fontSize: 10, color: grey }}>{row.reason}</Text>
+                    <Link src={row.draft.url} style={{ fontSize: 10, color: grey }}>
+                      {new URL(row.draft.url).pathname.slice(0, 82)}
+                    </Link>
+                  </View>
+                ),
+            )}
+            <Text>
+              Сроки от даты отчёта. Сначала идут потери упоминаний, затем пробелы. При равенстве начинаем со
+              стартовой страницы и коротких правок. К концу периода повторите вопросы и сверьте изменения с
+              журналом. При ежемесячном замере обновите приоритеты до следующего этапа.
+            </Text>
+          </>,
+        )}
+      {overview &&
+        itemsOf(overview).flatMap((edit, i) => {
+          const draft = edit.draft
+          return [
+            page(
+              "Разбор страницы",
+              <>
+                {edit.timing && (
+                  <Text style={{ fontSize: 10, marginBottom: 8 }}>
+                    {i + 1}. {priorityOf(edit)}
+                  </Text>
+                )}
+                <Text style={heading}>Что стоит уточнить</Text>
+                {edit.focus && (
+                  <Text style={{ marginBottom: 12, fontFamily: prefix + "Heavy" }}>
+                    {edit.focus.evidence}
+                  </Text>
+                )}
+                {edit.check && (
+                  <View style={{ marginBottom: 15 }}>
+                    <Text style={{ fontFamily: prefix + "Heavy" }}>
+                      Повторная проверка · {edit.previous || "прошлый период"}
+                    </Text>
+                    <Text>{edit.check}</Text>
+                  </View>
+                )}
+                {draft && (
+                  <>
+                    <Link src={draft.url} style={{ color: ink, marginBottom: 10 }}>
+                      {draft.url}
+                    </Link>
+                    <Text style={{ fontFamily: prefix + "Heavy", marginBottom: 6 }}>{draft.intent}</Text>
+                    <Text style={{ marginBottom: 10 }}>{draft.strength}</Text>
+                    <Text style={{ marginBottom: 16 }}>{draft.gap}</Text>
+                    {draft.peers.map((p) => (
+                      <View key={p.url} style={{ marginBottom: 14 }}>
+                        <Link
+                          style={{ color: ink, fontFamily: prefix + "Heavy", marginBottom: 5 }}
+                          src={p.url}
+                        >
+                          {new URL(p.url).hostname}
+                        </Link>
+                        <Text>{p.difference}</Text>
+                        <Text style={{ fontSize: 10, color: grey, marginTop: 5 }}>«{p.quote}»</Text>
+                      </View>
+                    ))}
+                  </>
+                )}
+                {!overview.plan && edit.note && (
+                  <Text style={{ color: grey, fontSize: 10 }}>{edit.note}</Text>
+                )}
+              </>,
+              "analysis-" + i,
+            ),
+            draft &&
+              page(
+                "Редактор",
+                <>
+                  <Text style={heading}>Текст для публикации</Text>
+                  <Text style={{ marginBottom: 16 }}>{draft.placement}</Text>
+                  <View style={{ backgroundColor: "#ffffff", padding: 16, marginBottom: 16 }}>
+                    <Text style={{ fontSize: 16, fontFamily: prefix + "Heavy", marginBottom: 10 }}>
+                      {draft.heading}
+                    </Text>
+                    <Text style={{ marginBottom: 12 }}>{draft.copy}</Text>
+                    <Text>{draft.faq}</Text>
+                  </View>
+                  <Text style={{ fontFamily: prefix + "Heavy", marginBottom: 6 }}>
+                    Как проверить результат
+                  </Text>
+                  <Text>{draft.metric}</Text>
+                  <Text style={{ fontSize: 10, color: grey, marginTop: 14 }}>
+                    Сверьте факты перед публикацией. Добавьте текст в план через журнал внедрения в кабинете.
+                  </Text>
+                </>,
+                "text-" + i,
+              ),
+          ]
+        })}
       {!!by("content").length && page("Контент", group("content"))}
       {page(
         "Методика",

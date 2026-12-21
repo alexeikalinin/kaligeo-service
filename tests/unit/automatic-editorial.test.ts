@@ -54,3 +54,49 @@ describe("automatic editorial", () => {
     expect(editorialOf(null)).toBeUndefined()
   })
 })
+
+import { localPages } from "../../lib/analysis/automatic-editorial"
+import { scopeFor, schedule, itemsOf, summaryOf } from "../../lib/report/editorial"
+describe("paid page plans", () => {
+  it.each([
+    ["BASIC", "MONITOR_START", 1, 2, 7],
+    ["STANDARD", "MONITOR_PRO", 3, 3, 30],
+    ["ADVANCED", "MONITOR_AGENT", 7, 5, 90],
+  ] as const)("keeps %s in sync with %s", (tier, sub, pages, peers, days) => {
+    expect(scopeFor(tier)).toEqual({ pages, peers, days })
+    expect(scopeFor(sub)).toEqual(scopeFor(tier))
+    const rows: Editorial[] = Array.from({ length: pages }, () => ({ version: 1, weight: 1 }))
+    schedule(rows, url, new Date("2026-12-21T12:00Z"), days)
+    expect(rows.at(-1)?.timing).toContain(String(days))
+    expect(rows[0].due).toBe("2026-12-28")
+  })
+  it("excludes unrelated, duplicate and private URLs", () => {
+    expect(
+      localPages(new URL(url), [
+        "#home",
+        "/services",
+        "/services#prices",
+        "/privacy.html",
+        "/cart",
+        "/checkout",
+        "/file.png",
+        "https://user@site.by/unsafe",
+        "https://external.com",
+        "?token=a",
+        "/статья",
+      ]),
+    ).toEqual([url + "services", new URL("/статья", url).href])
+  })
+  it("puts lost mentions before coverage gaps", () => {
+    const rows: Editorial[] = [
+      { version: 1, weight: 0.9 },
+      { version: 1, weight: 10.1 },
+    ]
+    schedule(rows, url, new Date(), 30)
+    expect(rows[0].priority).toBe("Срочно")
+    expect(itemsOf(rows[0])).toHaveLength(1)
+    expect(
+      summaryOf({ ...rows[0], plan: { pages: 3, days: 30, peers: 3, compared: 1, reviewed: 2 } }),
+    ).toContain("Тексты 0/3")
+  })
+})

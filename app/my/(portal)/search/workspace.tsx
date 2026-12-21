@@ -88,7 +88,7 @@ export default function Workspace({
     source:
       progress && progress.total === progress.expected && progress.query.length <= 600 ? "audit" : "manual",
   }
-  const [draft, setDraft] = useState(defaults)
+  const [draft, setDraft] = useState<typeof defaults & {due?:string}>(defaults)
   const synced = useRef(new Set<string>())
   const endpoint = (p: Provider, a: string) => "/api/client/search/" + p + "/" + a
   useEffect(() => {
@@ -376,12 +376,11 @@ export default function Workspace({
         ))}
       </div>
       {editorial&&<div id="audit-copy">
-        <EditorialPanel item={editorial}/>
-        {active&&editorial.draft&&<button className={btn} onClick={()=>{
-          const d=editorial.draft!
-          setDraft({page:d.url,title:editorial.focus?.query||d.heading,source:editorial.focus?"audit":"manual",action:editorialAction(d),phrase:d.copy.slice(0,100).trim()})
+        <EditorialPanel item={editorial} onPlan={active?(row)=>{
+          const d=row.draft!
+          setDraft({page:d.url,title:row.focus?.query||d.heading,source:row.focus?"audit":"manual",action:editorialAction(d),phrase:d.copy.slice(0,100).trim(),due:row.due})
           document.getElementById("plan")?.scrollIntoView()
-        }}>Перенести текст аудита в план</button>}
+        }:undefined}/>
       </div>}
       {active && (
         <Editor
@@ -492,7 +491,7 @@ export default function Workspace({
             </label>
             <label>
               Срок при необходимости
-              <input type="date" name="due" className={input} />
+              <input type="date" name="due" key={draft.title+draft.page} defaultValue={draft.due||""} className={input} />
             </label>
           </div>
           <button disabled={busy} className={btn}>
