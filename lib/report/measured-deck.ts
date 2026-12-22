@@ -247,7 +247,7 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
         "repeat",
         "versions",
       ]
-  const alternatives = brief.sections.filter(s=>s.id.startsWith("alternative-") || s.id==="comparison-limit").map(s=>s.id)
+  const alternatives = brief.sections.filter(s=>s.id.startsWith("publication-") || s.id.startsWith("alternative-") || s.id==="comparison-limit").map(s=>s.id)
   order.splice(order.indexOf(brief.month ? "plan" : "decisions"),0,...alternatives)
   for (const key of order) {
     const section = brief.sections.find((s) => s.id === key)

@@ -13,6 +13,7 @@ import { pageWork } from "./page-work"
 import { completedPanel } from "../analysis/monitoring-cadence"
 import { followupBaselineScore } from "./followup-score"
 import type { SeriesJob } from "../analysis/measurement-series"
+import { publicationSections } from "../analysis/external-publications"
 import type { CitationMetrics } from "../analysis/citation-metrics"
 import { TIER_CONFIG, type Tier } from "../gates"
 import { literalMention } from "../analysis/entity-visibility"
@@ -442,6 +443,12 @@ export function decisionBrief(
   }))
   const ranked = config.hasAnalysisAgent ? rankNeeds(samples, commercial) : []
   const reviewed = editorialOf(snapshot)
+  if ((tier === "ADVANCED" || tier === "MONITOR_AGENT") && reviewed?.publications && job.id) {
+    const prior = month ? series?.previous : undefined
+    const baseline = prior?.queryResults ? {id: prior.id, analysisSnapshot:prior.analysisSnapshot, queryResults:prior.queryResults} : undefined
+    for (const section of publicationSections({id:job.id,analysisSnapshot:job.analysisSnapshot,queryResults:rows},reviewed.publications,job.companyName,baseline))
+      add(section.id,section.title,section.lines)
+  }
   const comparisons = reviewed ? itemsOf(reviewed).slice(0,scopeFor(tier).pages) : []
   const contrasted = new Set<string>()
   for (const edit of comparisons) {

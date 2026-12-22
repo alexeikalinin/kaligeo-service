@@ -1,6 +1,7 @@
 import type { Draft } from "../search/editor"
 export type Editorial = {
   version: 1
+  publications?: import("../analysis/external-publications").Findings
   more?: Editorial[]
   plan?: { days: number; pages: number; peers: number; compared: number; reviewed: number }
   weight?: number

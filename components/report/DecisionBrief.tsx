@@ -15,7 +15,9 @@ export function DecisionBrief({ brief }: { brief: Brief }) {
           <h2 className="font-bold text-lg">{title}</h2>
           {lines.map((text, i) => (
             <p key={i} className="leading-relaxed">
-              {text}
+              {id.startsWith("publication-") && text.startsWith("https://") ? (
+                <a className="underline" href={text} target="_blank" rel="noopener noreferrer">{text}</a>
+              ) : text}
             </p>
           ))}
         </article>

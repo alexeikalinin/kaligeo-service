@@ -11,7 +11,7 @@ export function briefHtml(brief?: DecisionBrief) {
   return (brief?.sections ?? [])
     .map(
       (section) =>
-        `<section class="card" style="overflow-wrap:anywhere;line-height:1.55${section.id === "priority" ? ";background:#edf6d9" : ""}"><h2>${escapeHtml(section.title)}</h2>${section.id === "result" ? table : ""}${section.lines.map((line) => `<p>${escapeHtml(line)}</p>`).join("")}</section>`,
+        `<section class="card" style="overflow-wrap:anywhere;line-height:1.55${section.id === "priority" ? ";background:#edf6d9" : ""}"><h2>${escapeHtml(section.title)}</h2>${section.id === "result" ? table : ""}${section.lines.map((line) => section.id.startsWith("publication-") && line.startsWith("https://") ? `<p><a rel="noreferrer" href="${escapeHtml(line)}">${escapeHtml(line)}</a></p>` : `<p>${escapeHtml(line)}</p>`).join("")}</section>`,
     )
     .join("")
 }

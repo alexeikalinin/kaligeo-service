@@ -1,3 +1,4 @@
+import { research } from "./external-publications"
 import { peerSignals } from "../report/peer-evidence"
 import type { AuditJob } from "@prisma/client"
 import { prisma } from "../prisma"
@@ -85,7 +86,7 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
     !["BASIC", "STANDARD", "ADVANCED", "MONITOR_START", "MONITOR_PRO", "MONITOR_AGENT"].includes(job.tier)
   )
     return
-  const fingerprint = analysisFingerprint([4, job.tier, job.id, job.websiteUrl, job.baselineJobId])
+  const fingerprint = analysisFingerprint([5, job.tier, job.id, job.websiteUrl, job.baselineJobId])
   return cachedAnalysisStage<Editorial>(job.id, "editorial", fingerprint, async () => {
     const recurring = job.tier.startsWith("MONITOR_") && !!job.baselineJobId
     const select = {
@@ -93,7 +94,7 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
       generatedQueries: true,
       selectedPlatforms: true,
       completedAt: true,
-      queryResults: { select: { query: true, platform: true, response: true } },
+      queryResults: { select: { id: true, createdAt: true, query: true, platform: true, response: true } },
     }
     const current = await prisma.auditJob.findUniqueOrThrow({ where: { id: job.id }, select })
     const prior = recurring
@@ -132,6 +133,10 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
         version: 1,
         note: "Не удалось прочитать HTML страницы. Проверьте адрес и разрешение обхода в robots.txt.",
       }
+    const publications = job.tier === "ADVANCED" || job.tier === "MONITOR_AGENT"
+      ? research({ ...current, id: job.id }, site.href, job.competitors, job.companyName)
+          .catch(() => undefined)
+      : undefined
     const pages = [own],
       seen = new Set([own.hash]),
       visited = new Set([site.href])
@@ -327,6 +332,6 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
     ]
       .filter(Boolean)
       .join(" ")
-    return { ...results[0], version: 1, more: results.slice(1), plan, note }
+    return { ...results[0], ...(publications ? { publications: await publications } : {}), version: 1, more: results.slice(1), plan, note }
   })
 }
