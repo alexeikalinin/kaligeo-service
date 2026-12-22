@@ -3,7 +3,7 @@
   "completedCriteria": 33,
   "totalCriteria": 40,
   "displayPercent": 83,
-  "releaseTag": "geo-update-33-of-40-83pct-by-method-2026-12-22",
+  "releaseTag": "geo-update-33-of-40-83pct-actions-2026-12-22",
   "rollbackTag": "backup/geo-before-update-2026-11-21",
   "rollbackCommit": "94c0eeb9fa1428ebe834602b29506da75afd102d",
   "roadmap": "docs/quality/measurement-and-audit-roadmap-2026-11-19.md",
@@ -19,24 +19,27 @@
     },
     "web": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-editorial-quotes-2026-12-22",
-      "commit": "e3d73bb2af0f6cf4d8d6a2f616ce5fbc56209135",
-      "deploymentId": "dpl_3xtxcGo9QojwwvDDSkwhN4nvhaSB",
-      "previousDeployment": "dpl_1y2WmC6Zd4MJ2dRdt41HXApLfyGz",
-      "beforeRelease": "dpl_1y2WmC6Zd4MJ2dRdt41HXApLfyGz",
+      "releaseTag": "geo-update-33-of-40-83pct-actions-2026-12-22",
+      "commit": "2907ccb94f17403fd393532ba318f280c9ce42f7",
+      "deploymentId": "dpl_AeA6enRsxH2aqcneN2JuiEjivxQX",
+      "previousDeployment": "dpl_3xtxcGo9QojwwvDDSkwhN4nvhaSB",
+      "beforeRelease": "dpl_3xtxcGo9QojwwvDDSkwhN4nvhaSB",
       "deploymentChanged": true,
-      "deployedVersionReverified": true
+      "deployedVersionReverified": true,
+      "articleRouteId": "f80f461f-5433-417e-b2bd-78f115bc60e5",
+      "articleRouteVersion": "156bebae-5e4c-46f5-b61d-d3a3cbc0e875"
     },
     "worker": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-advanced-eight-2026-12-22",
-      "commit": "959729474aca853a43da8e140ba4a37bca9c8a54",
-      "version": "20261222.2",
-      "previousVersion": "20261222.1",
-      "deploymentId": "3sbmdcbk",
+      "releaseTag": "geo-update-33-of-40-83pct-actions-2026-12-22",
+      "commit": "2907ccb94f17403fd393532ba318f280c9ce42f7",
+      "version": "20261222.3",
+      "previousVersion": "20261222.2",
+      "deploymentId": "f544utng",
       "deploymentChanged": true,
       "deployedVersionReverified": true,
-      "previousDeployment": "y1mug28v"
+      "previousDeployment": "3sbmdcbk",
+      "verificationRun": "run_06h9umucu6hf5ogo2q4e3sqea2"
     },
     "gigachatRelay": {
       "label": "GEO update: 33/40 — 83%",
