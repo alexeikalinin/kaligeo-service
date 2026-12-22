@@ -100,3 +100,14 @@ it("explains zero mentions without treating missing responses as negative eviden
   expect(incomplete.check).toContain("Не считайте пропуски")
   expect(monthlyProgress(sample("GamePark"))!.check).toContain("первоисточником")
 })
+it("prefers evidence on an exact tie but still prioritizes lost mentions",()=>{
+ const j=sample("Конкурент")
+ const other="Что проверить перед заказом?"
+ j.generatedQueries.push(other)
+ j.analysisSnapshot.questionCards.push({...j.analysisSnapshot.questionCards[0],query:other})
+ j.queryResults.push({...j.queryResults[0],query:other})
+ const prefer=(q:string)=>Number(q===other)
+ expect(monthlyProgress(j,undefined,new Set(),"",prefer)?.query).toBe(other)
+ const older={...j,queryResults:[{...j.queryResults[0],response:"GamePark"},j.queryResults[1]]}
+ expect(monthlyProgress(j,older,new Set(),"",prefer)?.query).toBe(query)
+})

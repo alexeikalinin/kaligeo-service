@@ -63,9 +63,9 @@ export function pageWork(
     const example = draft.copy.match(/^.{60,240}?[.!?](?=\s|$)/u)?.[0] ?? draft.heading
     task(
       question, doc, draft.heading, draft.evidence,
-      "Редактор · до " + edit.due + ". Подготовьте блок «" + draft.heading + "». " + actionFor(question.query),
+      "Редактор · до " + edit.due + ". " + (draft.comparison?.action ?? ("Подготовьте блок «" + draft.heading + "». " + actionFor(question.query))),
       example + " Полный текст и FAQ — в разделе разбора этой страницы.",
-      "Проверьте на странице заголовок «" + draft.heading +
+      draft.comparison?.verify ?? "Проверьте на странице заголовок «" + draft.heading +
         "» и ответ на вопрос клиента. Сохраните дату и первую фразу опубликованного блока в журнале.",
     )
   }

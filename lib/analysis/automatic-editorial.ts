@@ -1,3 +1,4 @@
+import { peerSignals } from "../report/peer-evidence"
 import type { AuditJob } from "@prisma/client"
 import { prisma } from "../prisma"
 import { analysisFingerprint, cachedAnalysisStage } from "./stage-cache"
@@ -84,7 +85,7 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
     !["BASIC", "STANDARD", "ADVANCED", "MONITOR_START", "MONITOR_PRO", "MONITOR_AGENT"].includes(job.tier)
   )
     return
-  const fingerprint = analysisFingerprint([3, job.tier, job.id, job.websiteUrl, job.baselineJobId])
+  const fingerprint = analysisFingerprint([4, job.tier, job.id, job.websiteUrl, job.baselineJobId])
   return cachedAnalysisStage<Editorial>(job.id, "editorial", fingerprint, async () => {
     const recurring = job.tier.startsWith("MONITOR_") && !!job.baselineJobId
     const select = {
@@ -151,7 +152,22 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
       }
     }
     const collecting = collect()
-    let peers = await candidates(selectPeers(site.href, job.competitors, sources), scope.peers)
+    const peerUrls = selectPeers(site.href, job.competitors, sources)
+    // Prefer a supplied site that is actually mentioned over a rotated example.
+    const counts = new Map<string, number>()
+    const byQuestion = new Map<string, typeof current.queryResults>()
+    for (const row of current.queryResults ?? []) {
+      const bucket = byQuestion.get(row.query) ?? []
+      bucket.push(row)
+      byQuestion.set(row.query, bucket)
+    }
+    for (const [query, answers] of byQuestion) {
+      for (const signal of peerSignals(query, answers, job.competitors, peerUrls, job.companyName)) {
+        if (signal.url) counts.set(signal.url, (counts.get(signal.url) ?? 0) + 1)
+      }
+    }
+    peerUrls.sort((a, b) => (counts.get(b) ?? 0) - (counts.get(a) ?? 0))
+    let peers = await candidates(peerUrls, scope.peers)
     let discovered = false
     if (peers.length < scope.peers && perplexityClient.isConfigured()) {
       try {
@@ -185,27 +201,52 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
       "Что подготовить до обращения и как сверить исходные данные.",
       "Пример интерпретации результата и следующего решения.",
     ]
+    const available = new Map(
+      [...byQuestion].map(([query, answers]) => [
+        query,
+        peerSignals(
+          query,
+          answers,
+          job.competitors,
+          peers.map((p) => p.url),
+          job.companyName,
+        ),
+      ]),
+    )
     const tasks = pages.map((doc, i) => {
+      const before = old.find((x) => x.draft?.url === doc.url)
       const progress = monthlyProgress(
         { ...current, completedAt: current.completedAt ?? job.createdAt },
         prior ?? undefined,
         used,
         doc.lines.slice(0, 3).join(" "),
+        (query) => {
+          if (before?.focus?.query === query) return 3
+          const signals = available.get(query)
+          return signals?.some((s) => s.url) ? 2 : signals?.length ? 1 : 0
+        },
       )
       const focus =
         progress && progress.total === progress.expected && progress.query.length <= 600
           ? { query: progress.query, evidence: progress.evidence, check: progress.check }
           : undefined
       if (focus) used.add(focus.query)
-      const before = old.find((x) => x.draft?.url === doc.url)
-      const selected = peers.slice(0, 2).map((_, k) => peers[(i * 2 + k) % peers.length])
+      const candidates = focus ? (available.get(focus.query) ?? []) : []
+      const rotated = peers.map((_, k) => peers[(i * 2 + k) % peers.length])
+      const rank = (url: string) => candidates.findIndex((s) => s.url === url)
+      const selected = rotated
+        .sort(
+          (a, b) => (rank(a.url) < 0 ? Infinity : rank(a.url)) - (rank(b.url) < 0 ? Infinity : rank(b.url)),
+        )
+        .slice(0, 2)
+      const signals = candidates.filter((s) => !s.url || selected.some((doc) => doc.url === s.url))
       const weight = focus && progress ? progress.dropped * 10 + progress.missed / progress.platforms : 0
       const format = formats[(i + (recurring ? 3 : 0)) % formats.length]
-      return { doc, focus, before, selected, weight, progress, format }
+      return { doc, focus, before, selected, weight, progress, format, signals }
     })
     const results: Editorial[] = []
     async function generate(
-      { doc, focus, before, selected, progress, weight, format }: (typeof tasks)[number],
+      { doc, focus, before, selected, progress, weight, format, signals }: (typeof tasks)[number],
       retry = false,
     ) {
       try {
@@ -215,17 +256,24 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
           before?.draft?.heading,
           focus?.query,
           format,
+          signals,
+          recurring ? monthlyCheck(doc, before) + " " + (progress?.evidence ?? "") : undefined,
         )
         if (old.some((x) => x.draft?.copy === draft.copy)) return
         if (focus)
           draft.metric =
+            (draft.comparison ? draft.comparison.verify + " " : "") +
             focus.check +
             " Сверьте клики и показы по странице за равные периоды по 28 дней. Совпадение по времени не устанавливает причину изменения."
         const reason =
           focus && progress
             ? (progress.missed === progress.platforms
                 ? "По этому вопросу ни один ответ не содержит названия бренда."
-                : "Ответов с упоминанием бренда — " + (progress.platforms - progress.missed) + " из " + progress.platforms + ".") +
+                : "Ответов с упоминанием бренда — " +
+                  (progress.platforms - progress.missed) +
+                  " из " +
+                  progress.platforms +
+                  ".") +
               (progress.dropped
                 ? " Потеряно упоминаний при повторном замере — " + progress.dropped + "."
                 : "")

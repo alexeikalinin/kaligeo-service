@@ -24,7 +24,10 @@ export function publicationText(d: Draft) {
   return [d.heading, d.copy, d.faq].join("\n\n")
 }
 export function editorialAction(d: Draft) {
-  return ["Что сделать — " + d.placement, publicationText(d), "Как проверить — " + d.metric].join("\n\n")
+  const action = [d.comparison?.action,d.placement].filter(Boolean).join(" ")
+  const task = ["Что сделать — " + action, publicationText(d), "Как проверить — " + d.metric].join("\n\n")
+  if (task.length <= 3200) return task
+  return ["Что сделать — " + action,d.heading,d.copy,"Как проверить — " + d.metric].join("\n\n")
 }
 
 export function itemsOf(e: Editorial) {

@@ -62,6 +62,7 @@ export function monthlyProgress(
   older?: Period,
   skip: ReadonlySet<string> = new Set(),
   topic = "",
+  prefer?: (query:string) => number,
 ) {
   const now = panel(j),
     past = older && panel(older)
@@ -124,7 +125,10 @@ export function monthlyProgress(
       (!comparable || x.lost === first.lost),
   )
   const month = j.completedAt ? j.completedAt.getUTCFullYear() * 12 + j.completedAt.getUTCMonth() : 0
-  const focus = ties[month % ties.length] ?? first
+  // Only break equal relevance, coverage and loss ties. Never hide a decline.
+  const best = prefer ? Math.max(...ties.map(x=>prefer(x.query))) : 0
+  const pool = prefer ? ties.filter(x=>prefer(x.query)===best) : ties
+  const focus = pool[month % pool.length] ?? first
   const repeatedGap = comparable && focus.hits === 0 && focus.lost === 0
   const q = focus.query.toLowerCase()
   const baseAction =

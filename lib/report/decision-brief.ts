@@ -1,3 +1,4 @@
+import { evidenceLines, peerCounts } from "./peer-evidence"
 import { actionFor, followUp, observation } from "./recommendation-guide"
 import { editorialOf, itemsOf, scopeFor } from "./editorial"
 import { mentionDelta } from "../analysis/mention-delta"
@@ -441,12 +442,44 @@ export function decisionBrief(
   }))
   const ranked = config.hasAnalysisAgent ? rankNeeds(samples, commercial) : []
   const reviewed = editorialOf(snapshot)
+  const comparisons = reviewed ? itemsOf(reviewed).slice(0,scopeFor(tier).pages) : []
+  const contrasted = new Set<string>()
+  for (const edit of comparisons) {
+    const draft = edit.draft
+    const detail = draft?.comparison
+    const query = edit.focus?.query
+    const group = groups.find(g=>g.card.query===query)
+    if (!detail || !draft || !group || !query || contrasted.has(query)) continue
+    const counts = peerCounts(detail,query,rows,month ? series?.previous?.queryResults : undefined)
+    if (!counts) continue
+    const [answer,hypothesis,action,verify]=evidenceLines(detail)
+    const page = draft.peers.find(p=>p.url===detail.signal.url)
+    const previousAnswers = month ? series?.previous?.queryResults?.filter(a=>a.query===query) : undefined
+    const then = previousAnswers?.filter(a=>group.card.mentionRule.names.some(name=>literalMention(a.response,name)>=0))
+    const baseline = then && previousAnswers?.length===group.answers.length ? then.length+"/"+previousAnswers.length+" → " : ""
+    add("alternative-"+contrasted.size, "Что важно при выборе · "+detail.signal.name, [
+      "«"+query+"» Ответов с вашим брендом — "+baseline+group.hits.length+"/"+group.answers.length+". "+counts,
+      answer,
+      ...(page && detail.quote ? ["Фрагмент по теме на сайте альтернативы · «"+detail.quote+"»", page.url] :
+        ["Свойство из ответа не подтверждено цитатой с сайта альтернативы. Проверьте его перед сравнением."]),
+      "У вас · «"+detail.ownQuote+"»", draft.url,
+      hypothesis, action, verify,
+      "При повторе задайте тот же вопрос в тех же режимах. Сравните упоминания обоих брендов и отдельно ссылки на изменённую страницу.",
+      "Сравнение не доказывает, что модель использовала эту страницу.",
+    ])
+    contrasted.add(query)
+  }
+  if(reviewed && !contrasted.size && groups.length)
+    add("comparison-limit", "Что проверить у альтернатив", [
+      "Нет достаточно точной связи между формулировкой вопроса, ответом и предложением другой компании. Нельзя назвать причину выбора.",
+      "Откройте ответ по приоритетному вопросу. Сверьте условие выбора на официальном сайте названной компании и на своей странице. Уточните адреса конкурентов в кабинете.",
+    ])
   const work = pageWork(
     job.websiteUrl ?? "",
     (snapshot as { sourceDocuments?: { url: string; text: string }[] }).sourceDocuments ?? [],
     ranked.length ? ranked.flatMap((g) => g.items) : samples,
     config.hasAnalysisAgent ? 3 : config.hasActionPlan ? 2 : 1,
-    reviewed ? itemsOf(reviewed).slice(0, scopeFor(tier).pages) : [],
+    comparisons,
   )
   const workPriority = (t: BriefSection) =>
     ranked.findIndex((g) => g.items.some((q) => t.lines[0].startsWith("«" + q.query + "»")))
@@ -733,7 +766,7 @@ export function decisionBrief(
       ...gaps,
       "Для каждой компании выбран вопрос с наибольшим разрывом по числу ответов. Проверьте предложение по этой модели, наличие, условия получения и гарантию. Повторите вопрос после правок. Измерение не доказывает превосходства товара или сервиса.",
     ])
-  if (config.hasActionPlan || alternatives.length) {
+  if (config.hasActionPlan || alternatives.length || contrasted.size) {
     add(
       "competitors",
       "Кого ещё называют",
@@ -742,7 +775,9 @@ export function decisionBrief(
             ...alternatives,
             "Частоты могут пересекаться. Ссылки проверены отдельно. Это не доля рынка. Сравните условия по указанному вопросу, прежде чем менять своё предложение.",
           ]
-        : [
+        : contrasted.size
+          ? ["Выше разобраны конкретные ответы. Для общего рейтинга конкурентов нужна отдельная проверка сопоставимости услуг и региона."]
+          : [
             "Нет подтверждённых сопоставимых предложений. Для сравнения нужны продавцы той же услуги в целевом регионе и ссылки на их предложения.",
           ],
     )

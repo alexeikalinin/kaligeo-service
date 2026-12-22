@@ -1,3 +1,4 @@
+import { evidenceLines } from "@/lib/report/peer-evidence"
 import { type Editorial, itemsOf, summaryOf, priorityOf } from "@/lib/report/editorial"
 export function EditorialPanel({
   item,
@@ -83,6 +84,17 @@ function Card({ item, job, index }: { item: Editorial; job?: string; index: numb
             <b>Что стоит уточнить. </b>
             {d.gap}
           </p>
+          {d.comparison && (
+            <div className="rounded-xl border-l-4 border-amber-500 bg-white p-4 space-y-3">
+              <strong>Что покупатель мог заметить · {d.comparison.signal.name}</strong>
+              {evidenceLines(d.comparison).map((text,i)=><p key={i}>{text}</p>)}
+              <p>Ваш фрагмент · «{d.comparison.ownQuote}»</p>
+              {d.comparison.quote && d.comparison.signal.url
+                ? <p><a className="underline" href={d.comparison.signal.url} target="_blank" rel="noreferrer">Страница альтернативы</a> · «{d.comparison.quote}»</p>
+                : <p>Подтверждения на странице альтернативы нет в выборке.</p>}
+              <small>Упоминание не доказывает рекомендацию или причину выбора.</small>
+            </div>
+          )}
           <div className="grid gap-3 md:grid-cols-2">
             {d.peers.map((p) => (
               <article key={p.url} className="rounded-xl border bg-white p-4 space-y-2">

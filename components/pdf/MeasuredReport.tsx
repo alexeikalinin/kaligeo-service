@@ -236,6 +236,9 @@ export function MeasuredReport({
       {sections
         .filter((s) => s.id.startsWith("landing-"))
         .map((s) => page("Техническое задание", group(s.id), s.id))}
+      {sections.filter(s=>s.id.startsWith("alternative-") || s.id==="comparison-limit").map(s=>
+        page("Сравнение предложений",group(s.id),s.id)
+      )}
       {!!by("decisions").length && page("Решения", group("decisions", "plan"))}
       {!!by("benchmark").length && page("Сопоставление страниц", group("benchmark"))}
 
@@ -480,7 +483,7 @@ export function MeasuredReport({
                   <Text style={{ fontFamily: prefix + "Heavy", marginBottom: 6 }}>
                     Как проверить результат
                   </Text>
-                  <Text>Как проверить результат · {draft.metric}</Text>
+                  <Text>{draft.metric}</Text>
                   <Text style={{ fontSize: 10, color: grey, marginTop: 14 }}>
                     Сверьте факты перед публикацией. Добавьте текст в план через журнал внедрения в кабинете.
                   </Text>
