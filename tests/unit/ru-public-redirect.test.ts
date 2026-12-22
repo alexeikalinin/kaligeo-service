@@ -13,7 +13,7 @@ it.each([
   ...["/pricing", "/order", "/report/demo", "/legal/privacy", "/research-2026"]
     .map(path => ["app.kaligeo.ru", "app.kaligeo.by", path]),
   ["kaligeo.ru", "kaligeo.by", "/"],
-  ["www.kaligeo.ru", "kaligeo.by", "/blog/geo-vs-seo.html"],
+  ["www.kaligeo.ru", "kaligeo.by", "/blog/index.html"],
 ])("redirects %s to %s at %s without a loop", (from, to, path) => {
   const full = path + "?utm_source=google&x=a%2Fb&x=2"
   for (const method of ["GET", "HEAD"]) {
@@ -47,4 +47,21 @@ it("keeps the checker on BY even when RU reopens", () => {
   }
   expect(request("app.kaligeo.ru", "/pricing").headers.get("x-region")).toBe("ru")
   expect(request("kaligeo.ru", "/").headers.has("location")).toBe(false)
+})
+
+it.each(["kaligeo.ru", "www.kaligeo.ru"])("moves only public articles permanently from %s", host => {
+  const path = "/blog/geo-vs-seo.html?utm_source=google&x=a%2Fb&x=2"
+  for (const enabled of ["false", "true"]) {
+    vi.stubEnv("RU_PUBLIC_ENABLED", enabled)
+    for (const method of ["GET","HEAD"]) {
+      const result = request(host, path, method)
+      expect(result.status).toBe(301)
+      expect(result.headers.get("location")).toBe("https://kaligeo.by" + path)
+    }
+    expect(request(host,path,"POST").headers.has("location")).toBe(false)
+    for (const other of ["app.kaligeo.ru","kaligeo.by","kaligeo.ru.example"])
+      expect(request(other,path).headers.has("location")).toBe(false)
+    for (const other of ["/blog/","/blog/photo.jpg","/blog/a/b.html"])
+      expect(request(host,other).headers.has("location")).toBe(false)
+  }
 })

@@ -1,4 +1,5 @@
-import { editorialOf, itemsOf } from "./editorial"
+import { actionFor, followUp, observation } from "./recommendation-guide"
+import { editorialOf, itemsOf, scopeFor } from "./editorial"
 import { mentionDelta } from "../analysis/mention-delta"
 import { monthlyDetails, movement, pairMonthlyAnswers, signed, type Movement } from "./monthly-comparison"
 import { advancedPlan, bestHeading, rankNeeds, type CommercialInput } from "./advanced-plan"
@@ -439,13 +440,13 @@ export function decisionBrief(
     total: g.answers.length,
   }))
   const ranked = config.hasAnalysisAgent ? rankNeeds(samples, commercial) : []
-  const reviewed = tier === "ADVANCED" || tier === "MONITOR_AGENT" ? editorialOf(snapshot) : undefined
+  const reviewed = editorialOf(snapshot)
   const work = pageWork(
     job.websiteUrl ?? "",
     (snapshot as { sourceDocuments?: { url: string; text: string }[] }).sourceDocuments ?? [],
     ranked.length ? ranked.flatMap((g) => g.items) : samples,
     config.hasAnalysisAgent ? 3 : config.hasActionPlan ? 2 : 1,
-    reviewed ? itemsOf(reviewed) : [],
+    reviewed ? itemsOf(reviewed).slice(0, scopeFor(tier).pages) : [],
   )
   const workPriority = (t: BriefSection) =>
     ranked.findIndex((g) => g.items.some((q) => t.lines[0].startsWith("«" + q.query + "»")))
@@ -481,8 +482,11 @@ export function decisionBrief(
         ? p.addressedRecommendations.recommendations[0]
         : undefined
     add("priority", gap ? "Пример ответа без бренда" : "Что проверить в первую очередь", [
-      `«${target}» · упоминания в ${example.hits.length} из ${example.answers.length} ответов.`,
+      `«${target}» ` + observation(example.hits.length, example.answers.length),
       `${mode(first.platform)} · «${excerpt.slice(0, 200)}${excerpt.length > 200 ? "…" : ""}»`,
+      "Что сделать — " + (example.hits.length === example.answers.length
+        ? "Сверьте описание компании и условия с официальной страницей. Исправляйте только подтверждённые расхождения."
+        : actionFor(target)),
       ...(reference && !work.length
         ? [
             "На сайте · " +
@@ -505,7 +509,7 @@ export function decisionBrief(
           : [
               "Редактору стоит найти на сайте ответ на этот вопрос и проверить, видны ли условия выбора и следующий шаг покупателя. Если сведений не хватает, добавить их на подходящую страницу. Причина результата пока не установлена.",
             ]),
-      `При повторе сравните число упоминаний по этому же вопросу с исходным значением ${example.hits.length}/${example.answers.length}. Сохраните ссылку и дату изменения страницы.`,
+      "Как проверить — " + followUp(example.hits.length, example.answers.length),
     ])
   }
   if (work.length)

@@ -1,3 +1,4 @@
+import { actionFor, followUp, observation } from "./recommendation-guide"
 import type { Editorial } from "./editorial"
 import type { BriefSection } from "./decision-brief"
 
@@ -43,17 +44,13 @@ export function pageWork(
       id: "work-" + (result.length + 1),
       title,
       lines: [
-        "«" + q.query + "»  " + q.hits + "/" + q.total + " ответов с упоминанием.",
+        "«" + q.query + "» " + observation(q.hits, q.total),
         doc.url,
         "На странице есть фрагмент «" + quote.replace(/[.]+$/, "") + "».",
-        action,
+        "Что сделать — " + action,
         example,
-        check,
-        "Через 30 дней повторите этот же вопрос в тех же режимах. Исходная частота " +
-          q.hits +
-          "/" +
-          q.total +
-          ".",
+        "Как проверить правку — " + check,
+        followUp(q.hits, q.total),
       ],
     })
   }
@@ -66,7 +63,7 @@ export function pageWork(
     const example = draft.copy.match(/^.{60,240}?[.!?](?=\s|$)/u)?.[0] ?? draft.heading
     task(
       question, doc, draft.heading, draft.evidence,
-      "Редактор · до " + edit.due + ". " + draft.gap,
+      "Редактор · до " + edit.due + ". Подготовьте блок «" + draft.heading + "». " + actionFor(question.query),
       example + " Полный текст и FAQ — в разделе разбора этой страницы.",
       "Проверьте на странице заголовок «" + draft.heading +
         "» и ответ на вопрос клиента. Сохраните дату и первую фразу опубликованного блока в журнале.",
@@ -177,7 +174,7 @@ export function pageWork(
         ". Согласуйте единое правило на странице и при оформлении."
       : price
         ? "Сверьте стоимость и состав предложения. Разместите их под одним заголовком и укажите, в каких случаях сумма изменится."
-        : "Подтвердите условия с ответственным за предложение. Вынесите ключевое условие в начало страницы, рядом добавьте способ обращения."
+        : actionFor(q.query)
     const draft = threshold
       ? "Если порог включён и условия подтверждены. «При заказе от " +
         threshold +

@@ -59,7 +59,7 @@ function Card({ item, job, index }: { item: Editorial; job?: string; index: numb
       )}
       {item.focus && (
         <p>
-          <b>Контрольный вопрос аудита. </b>
+          <b>Что обнаружили. </b>
           {item.focus.evidence}
         </p>
       )}
@@ -94,14 +94,14 @@ function Card({ item, job, index }: { item: Editorial; job?: string; index: numb
               </article>
             ))}
           </div>
-          <p>{d.placement}</p>
+          <p><b>Что сделать. </b>{d.placement}</p>
           <article className="space-y-3 rounded-xl bg-white p-5">
             <p className="text-sm">Текст для публикации · проверьте факты перед размещением</p>
             <h3 className="font-bold">{d.heading}</h3>
             <p>{d.copy}</p>
             <p>{d.faq}</p>
           </article>
-          <p>{d.metric}</p>
+          <p><b>Как проверить результат. </b>{d.metric}</p>
         </>
       )}
       {item.note && <p className="text-sm">{item.note}</p>}

@@ -84,7 +84,7 @@ export default function Workspace({
     phrase: "",
     page: url,
     title: progress?.query.slice(0, 600) || "",
-    action: progress?.task || "",
+    action: progress ? progress.task + "\n\nКак проверить — " + progress.check : "",
     source:
       progress && progress.total === progress.expected && progress.query.length <= 600 ? "audit" : "manual",
   }
@@ -427,14 +427,17 @@ export default function Workspace({
           }}
         >
           <h2 className="font-bold text-xl">Что внедрить</h2>
-          {progress && (
+          {progress && draft.source === "audit" && draft.title === progress.query && (
             <>
-              <p>{progress.evidence}</p>
-              <p>{progress.check}</p>
+              <p><strong>Что обнаружили · </strong>{progress.evidence}</p>
+              <p><strong>Что сделать · </strong>{progress.task}</p>
+              <p><strong>Как проверить · </strong>{progress.check}</p>
+            </>
+          )}
+          {progress && (
               <button type="button" className="underline" onClick={() => setDraft(defaults)}>
                 Подставить рекомендацию аудита
               </button>
-            </>
           )}
           <label className="block">
             Вопрос или задача

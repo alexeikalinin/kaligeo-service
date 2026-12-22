@@ -425,7 +425,7 @@ export function MeasuredReport({
                 <Text style={heading}>Что стоит уточнить</Text>
                 {edit.focus && (
                   <Text style={{ marginBottom: 12, fontFamily: prefix + "Heavy" }}>
-                    {edit.focus.evidence}
+                    Что обнаружили · {edit.focus.evidence}
                   </Text>
                 )}
                 {edit.check && (
@@ -469,7 +469,7 @@ export function MeasuredReport({
                 "Редактор",
                 <>
                   <Text style={heading}>Текст для публикации</Text>
-                  <Text style={{ marginBottom: 16 }}>{draft.placement}</Text>
+                  <Text style={{ marginBottom: 16 }}>Что сделать · {draft.placement}</Text>
                   <View style={{ backgroundColor: "#ffffff", padding: 16, marginBottom: 16 }}>
                     <Text style={{ fontSize: 16, fontFamily: prefix + "Heavy", marginBottom: 10 }}>
                       {draft.heading}
@@ -480,7 +480,7 @@ export function MeasuredReport({
                   <Text style={{ fontFamily: prefix + "Heavy", marginBottom: 6 }}>
                     Как проверить результат
                   </Text>
-                  <Text>{draft.metric}</Text>
+                  <Text>Как проверить результат · {draft.metric}</Text>
                   <Text style={{ fontSize: 10, color: grey, marginTop: 14 }}>
                     Сверьте факты перед публикацией. Добавьте текст в план через журнал внедрения в кабинете.
                   </Text>

@@ -5,7 +5,7 @@ export type Region = 'ru' | 'by' | 'default'
 
 // Keep account, report links, callbacks and API traffic on their original host.
 const publicAppPage = /^\/(?:pricing|order|search-console|research-2026|report\/demo|guides\/[^/]+|legal\/[^/]+)\/?$/
-const landingPage = /^\/(?:index\.html|privacy\.html|blog\/[^/]+\.html|sitemap\.xml)?$/
+const landingPage = /^\/(?:index\.html|privacy\.html|blog\/index\.html|sitemap\.xml)?$/
 
 function detectRegion(host: string): Region {
   if (host.includes('kaligeo.ru')) return 'ru'
@@ -20,6 +20,13 @@ export function proxy(request: NextRequest) {
   const response = NextResponse.next()
   const hostname = host.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
   const path = request.nextUrl.pathname
+  if ((hostname === 'kaligeo.ru' || hostname === 'www.kaligeo.ru') &&
+      /^\/blog\/(?!index\.html$)[^/]+\.html$/.test(path) && ['GET', 'HEAD'].includes(request.method)) {
+    const target = new URL('https://kaligeo.by')
+    target.pathname = path
+    target.search = request.nextUrl.search
+    return NextResponse.redirect(target, 301)
+  }
   if (hostname === 'app.kaligeo.ru' && /^\/tools\/domain-check\/?$/.test(path) && ['GET', 'HEAD'].includes(request.method)) {
     const target = new URL('https://app.kaligeo.by/tools/domain-check')
     target.search = request.nextUrl.search

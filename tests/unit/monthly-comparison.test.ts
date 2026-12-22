@@ -47,3 +47,18 @@ it("keeps stable or declining results actionable without attributing causality",
     expect(result.sections.some((s) => s.id === "next-month")).toBe(true)
   }
 })
+
+it.each(["MONITOR_START","MONITOR_PRO","MONITOR_AGENT"] as const)("gives a specific next step and measurement for %s", tier => {
+  const absent = previous.map(row => ({...row,response:"Другой"}))
+  for (const [before, after, step] of [
+    [previous, absent, "прежний и новый"],
+    [absent, absent, "видел ли робот"],
+    [absent, previous, "верно ли описаны"],
+  ] as const) {
+    const pairs = pairMonthlyAnswers([{...group,answers:after}], before, 2)!
+    const plan = monthlyDetails(pairs,tier,[],[]).sections.find(s => s.id === "next-month")!.lines.join(" ")
+    expect(plan).toContain(step)
+    expect(plan).toContain("Как проверить")
+    expect(plan).toContain(group.card.query)
+  }
+})

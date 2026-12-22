@@ -223,11 +223,9 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
             " Сверьте клики и показы по странице за равные периоды по 28 дней. Совпадение по времени не устанавливает причину изменения."
         const reason =
           focus && progress
-            ? "Нет упоминания в " +
-              progress.missed +
-              " из " +
-              progress.platforms +
-              " ответов." +
+            ? (progress.missed === progress.platforms
+                ? "По этому вопросу ни один ответ не содержит названия бренда."
+                : "Ответов с упоминанием бренда — " + (progress.platforms - progress.missed) + " из " + progress.platforms + ".") +
               (progress.dropped
                 ? " Потеряно упоминаний при повторном замере — " + progress.dropped + "."
                 : "")

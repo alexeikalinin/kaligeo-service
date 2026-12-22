@@ -1,3 +1,4 @@
+import { actionFor, observation } from "./recommendation-guide"
 import { literalMention } from "../analysis/entity-visibility"
 import { PLATFORM_NAMES } from "./platform-labels"
 import type { BriefSection } from "./decision-brief"
@@ -216,9 +217,13 @@ export function monthlyDetails(
           " по вопросу «" +
           focus.name +
           "».",
-        "Системы для проверки — " + targets.join(", ") + ".",
-        "В первую неделю аналитик сверяет оба ответа и указанные в них ссылки. Редактор проверяет, можно ли найти ответ на странице компании. Сохраните адрес, текст и дату каждой правки.",
-        "При следующем полном замере повторите вопрос в тех же режимах. Текущая частота — " +
+        observation(focus.after, focus.total) + " Системы для проверки — " + targets.join(", ") + ".",
+        "Что сделать — " + (losses.length
+          ? "Сопоставьте прежний и новый ответы и их источники. Если условия устарели, исправьте их на указанной странице."
+          : gaps.length
+            ? "Проверьте, видел ли робот прошлую правку. Если да, изучите источники вместо повторной публикации. " + actionFor(focus.name)
+            : "Проверьте, верно ли описаны услуги и куда ведут ссылки. Сохраните удачный пример и дату."),
+        "Как проверить — повторите вопрос в тех же режимах. Ответов с брендом сейчас — " +
           focus.after +
           "/" +
           focus.total +

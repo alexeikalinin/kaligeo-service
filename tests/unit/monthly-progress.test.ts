@@ -89,3 +89,14 @@ it("shows both directions at equal totals and rejects a different measurement pa
   expect(result?.evidence).toContain("Начали упоминать — Grok")
   expect(monthlyProgress(period("Grok"), period("Gemini","changed"))?.comparable).toBe(false)
 })
+
+it("explains zero mentions without treating missing responses as negative evidence", () => {
+  const j = sample("Конкурент")
+  const full = monthlyProgress(j)!
+  expect(full.evidence).toContain("Бренд не назван ни в одном ответе (0/1)")
+  expect(full.check).toContain("впервые")
+  const incomplete = monthlyProgress({...j, selectedPlatforms: [...j.selectedPlatforms, "OTHER"]})!
+  expect(incomplete.task).toContain("пропущенные запросы")
+  expect(incomplete.check).toContain("Не считайте пропуски")
+  expect(monthlyProgress(sample("GamePark"))!.check).toContain("первоисточником")
+})

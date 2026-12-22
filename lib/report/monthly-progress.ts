@@ -1,3 +1,4 @@
+import { followUp, observation, actionFor } from "./recommendation-guide"
 import { literalMention } from "../analysis/entity-visibility"
 import { isBrandQuestion } from "../analysis/query-methodology"
 import type { QuestionCard } from "../questions/question-cards"
@@ -162,11 +163,7 @@ export function monthlyProgress(
   const evidence =
     "«" +
     focus.query +
-    "» — " +
-    focus.hits +
-    " из " +
-    focus.n +
-    " ответов содержат упоминание." +
+    "» " + observation(focus.hits, focus.n) +
     (priorHits !== null ? " В прошлом замере — " + priorHits + " из " + focus.n + "." : "") +
     (comparable && focus.lost ? " Перестали упоминать — " + focus.lostOn.join(", ") + "." : "") +
     (comparable && focus.gainedOn.length ? " Начали упоминать — " + focus.gainedOn.join(", ") + "." : "") +
@@ -183,13 +180,11 @@ export function monthlyProgress(
         : (repeatedGap
             ? "В двух замерах подряд нет упоминаний по этому вопросу. Если уже меняли страницу, проверьте дату последнего обхода и канонический URL. Если робот видел правку, сопоставьте ответ на странице с формулировкой вопроса. "
             : "Проверьте в Вебмастере, какую страницу видят по этому запросу. Если на ней нет ответа, доработайте её. ") +
-          experiment
+          (/пример|образец|мониторинг|ежемесяч/i.test(q) ? actionFor(q) : experiment)
   const check =
-    "После обновления проверьте индексацию URL. В следующем замере повторите этот вопрос на тех же платформах и сравните долю упоминаний с " +
-    focus.hits +
-    "/" +
-    focus.n +
-    "."
+    now.cells.size < now.expected
+      ? "Сначала восстановите полноту ответов. Не считайте пропуски отсутствием бренда."
+      : "После правки проверьте индексацию страницы. " + followUp(focus.hits, focus.n)
   return {
     query: focus.query,
     missed: focus.n - focus.hits,

@@ -24,7 +24,7 @@ export function publicationText(d: Draft) {
   return [d.heading, d.copy, d.faq].join("\n\n")
 }
 export function editorialAction(d: Draft) {
-  return [d.placement, publicationText(d), d.metric].join("\n\n")
+  return ["Что сделать — " + d.placement, publicationText(d), "Как проверить — " + d.metric].join("\n\n")
 }
 
 export function itemsOf(e: Editorial) {
