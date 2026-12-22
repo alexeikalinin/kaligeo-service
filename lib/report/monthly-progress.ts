@@ -14,6 +14,7 @@ export function panel(j: Period) {
     entityMeasurementVersion?: string
     questionCards?: QuestionCard[]
     methodologyVersion?: string
+    measurementPassport?: { hash?: string }
   } | null
   const queries = j.generatedQueries
   if (
@@ -40,6 +41,7 @@ export function panel(j: Period) {
       if (rows?.length !== 1 || !rows[0].response.trim()) continue
       const key = JSON.stringify([
         s.methodologyVersion,
+        s.measurementPassport?.hash,
         s.entityMeasurementVersion,
         c.query,
         c.mentionRule.metric,
@@ -63,14 +65,14 @@ export function monthlyProgress(
   const now = panel(j),
     past = older && panel(older)
   if (!now?.cells.size) return null
-  const groups = new Map<string, { query: string; hits: number; n: number; lost: number; absent: string[] }>()
+  const groups = new Map<string, { query: string; hits: number; n: number; lost: number; absent: string[]; lostOn: string[]; gainedOn: string[] }>()
   let hits = 0,
     gains = 0,
     losses = 0,
     pairs = 0
   for (const [key, c] of now.cells) {
     const previous = past?.cells.get(key)
-    const group = groups.get(c.query) ?? { query: c.query, hits: 0, n: 0, lost: 0, absent: [] }
+    const group = groups.get(c.query) ?? { query: c.query, hits: 0, n: 0, lost: 0, absent: [], lostOn: [], gainedOn: [] }
     group.n++
     if (c.hit) {
       hits++
@@ -81,8 +83,12 @@ export function monthlyProgress(
       if (previous.hit && !c.hit) {
         losses++
         group.lost++
+        group.lostOn.push(c.platform)
       }
-      if (!previous.hit && c.hit) gains++
+      if (!previous.hit && c.hit) {
+        gains++
+        group.gainedOn.push(c.platform)
+      }
     }
     groups.set(c.query, group)
   }
@@ -162,10 +168,9 @@ export function monthlyProgress(
     focus.n +
     " ответов содержат упоминание." +
     (priorHits !== null ? " В прошлом замере — " + priorHits + " из " + focus.n + "." : "") +
-    (comparable && focus.lost
-      ? " По сравнению с предыдущим замером потеряно упоминаний — " + focus.lost + "."
-      : "") +
-    (focus.absent.length ? " Пропуск есть у " + focus.absent.slice(0, 3).join(", ") + "." : "")
+    (comparable && focus.lost ? " Перестали упоминать — " + focus.lostOn.join(", ") + "." : "") +
+    (comparable && focus.gainedOn.length ? " Начали упоминать — " + focus.gainedOn.join(", ") + "." : "") +
+    (!focus.lost || !comparable ? (focus.absent.length ? " Без упоминания — " + focus.absent.join(", ") + "." : "") : "")
   const task =
     now.cells.size < now.expected
       ? "Получено " +

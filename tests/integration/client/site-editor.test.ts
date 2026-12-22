@@ -125,3 +125,9 @@ it("rejects invented anchors, numbers and copied text", () => {
   peer.lines = [draft.copy]
   expect(() => check({})).toThrow()
 })
+
+it("keeps editorial anchors inside visible blocks", async () => {
+  const {excerptLines} = await import("@/lib/search/editor")
+  const blocks = ["Первый абзац с условиями покупки. ".repeat(6).trim(), "Отдельный заголовок"]
+  expect(excerptLines("Каталог",blocks,blocks.join(" "))).toEqual(["Каталог", ...blocks])
+})

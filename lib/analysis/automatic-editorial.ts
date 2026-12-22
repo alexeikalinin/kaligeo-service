@@ -84,7 +84,7 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
     !["BASIC", "STANDARD", "ADVANCED", "MONITOR_START", "MONITOR_PRO", "MONITOR_AGENT"].includes(job.tier)
   )
     return
-  const fingerprint = analysisFingerprint([2, job.tier, job.id, job.websiteUrl, job.baselineJobId])
+  const fingerprint = analysisFingerprint([3, job.tier, job.id, job.websiteUrl, job.baselineJobId])
   return cachedAnalysisStage<Editorial>(job.id, "editorial", fingerprint, async () => {
     const recurring = job.tier.startsWith("MONITOR_") && !!job.baselineJobId
     const select = {
@@ -190,7 +190,7 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
         { ...current, completedAt: current.completedAt ?? job.createdAt },
         prior ?? undefined,
         used,
-        i ? doc.lines.slice(0, 3).join(" ") : "",
+        doc.lines.slice(0, 3).join(" "),
       )
       const focus =
         progress && progress.total === progress.expected && progress.query.length <= 600

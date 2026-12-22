@@ -143,6 +143,7 @@ export function MeasuredReport({
         <Text style={{ ...tag, color: bone, marginTop: 36 }}>{by("result")[0]?.lines[0]}</Text>
         <Text style={{ position: "absolute", bottom: 44, left: 46, right: 46 }}>{data.websiteUrl}</Text>
       </Page>
+      {!!by("baseline").length && page("Мониторинг", group("baseline"))}
       {!!by("change").length && page("Итоги месяца", group("change", "balance", "prior-check"))}
       {brief.month &&
         page(
@@ -238,6 +239,7 @@ export function MeasuredReport({
       {!!by("decisions").length && page("Решения", group("decisions", "plan"))}
       {!!by("benchmark").length && page("Сопоставление страниц", group("benchmark"))}
 
+      {!!by("brand-review").length && page("Прямые ответы", group("brand-review"))}
       {!!by("identity", "hypothesis").length && page("Проверка бренда", group("identity", "hypothesis"))}
       {tasks.map((s, i) =>
         page(

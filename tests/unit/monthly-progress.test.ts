@@ -76,3 +76,16 @@ it("distinguishes service provision from delivery", () => {
   expect(monthlyProgress(j)?.task).toContain("поддерживаемые модели")
   expect(monthlyProgress(j)?.task).not.toContain("самовывоза")
 })
+
+it("shows both directions at equal totals and rejects a different measurement passport", () => {
+  function period(hit: string, hash = "same") {
+    const j = sample("")
+    const selectedPlatforms = ["Gemini", "Grok"]
+    return { ...j, selectedPlatforms, analysisSnapshot: { ...j.analysisSnapshot, measurementPassport: { hash } },
+      queryResults: selectedPlatforms.map(platform => ({query,platform,response:platform===hit?"GamePark":"Другой"})) }
+  }
+  const result = monthlyProgress(period("Grok"), period("Gemini"))
+  expect(result?.evidence).toContain("Перестали упоминать — Gemini")
+  expect(result?.evidence).toContain("Начали упоминать — Grok")
+  expect(monthlyProgress(period("Grok"), period("Gemini","changed"))?.comparable).toBe(false)
+})

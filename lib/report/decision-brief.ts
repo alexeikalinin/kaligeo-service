@@ -134,6 +134,9 @@ export function decisionBrief(
   const volume = `Вопросов — ${questions.length} · режимов API — ${platforms.length} · ответов — ${d.denominator + r.denominator}`
   add("result", "Что показала проверка", [
     volume,
+    ...(shortfall && config.platforms.some(name => !platforms.includes(name))
+      ? ["Вне замера — " + config.platforms.filter(name => !platforms.includes(name)).map(mode).join(", ") + ". Пропущенные платформы не входят в расчёт."]
+      : []),
     ...(analyst
       ? [analyst]
       : weakest
@@ -163,6 +166,30 @@ export function decisionBrief(
     (job.queryResults ?? []).filter((row) => directIds.has(row.id)),
   )
   if (identityCheck) sections.push(identityCheck)
+  if (tier === "ADVANCED" || tier === "MONITOR_AGENT") {
+    const direct = (job.queryResults ?? []).filter(row => directIds.has(row.id))
+    const checks = questions.flatMap(query => {
+      const answers = direct.filter(row => row.query === query).sort((a,b) => a.platform.localeCompare(b.platform))
+      if (!answers.length) return []
+      const examples = answers.filter(row => !/к сожалению|нет (?:подробной |достоверной )?информации|не могу/i.test(row.response.slice(0,120)))
+      return [query, ...(examples.length >= 2 ? examples : answers).slice(0,2).map(row => {
+        const cleaned = row.response.replace(/[*#_]/g,"").replace(/\s+/g," ").trim()
+        return mode(row.platform) + " · «" + (cleaned.length > 175 ? cleaned.slice(0,175).replace(/\s+\S*$/, "") + "…" : cleaned) + "»"
+      })]
+    })
+    if (checks.length) add("brand-review", "Совпадает ли описание с вашим бизнесом", [
+      "Фрагменты прямых ответов. Модель может описать одноимённую компанию. Сверьте отрасль, регион и услуги с вашим сайтом.",
+      ...checks,
+      "Если есть расхождения, укажите в первом абзаце главной страницы название, домен, услугу и регион. Обновите эти сведения в профилях компании. Повторите оба вопроса после переобхода сайта.",
+    ])
+    if (tier === "MONITOR_AGENT" && !series?.previous && !(series?.current && "baselineJobId" in series.current && series.current.baselineJobId))
+      add("baseline", "Первый замер · что проверить через 30 дней", [
+        "Зафиксируйте исходную долю без подсказки — " + d.numerator + "/" + d.denominator + ". Динамика появится после второго сопоставимого замера.",
+        "В первую неделю выберите одну приоритетную страницу. В журнале укажите адрес, ответственного, дату публикации и фразу для проверки.",
+        "После индексации проверьте, осталась ли фраза на странице. Через 30 дней сравните те же вопросы и платформы. Отдельно запишите, где бренд появился и где исчез.",
+        "Если текст доступен, а упоминаний нет, проверьте точность описания и источники в ответах. Если текст недоступен, сначала проверьте публикацию и индексацию URL.",
+      ])
+  }
   if (segments.length > 1) {
     add("audiences", "Где вас находят чаще", [
       ...segments

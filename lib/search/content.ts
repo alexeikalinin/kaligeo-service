@@ -34,7 +34,7 @@ export function readHtml(
   url: string,
   html: string,
   phrase = "",
-  collect?: (text: string) => void,
+  collect?: (text: string, blocks?: string[]) => void,
   links?: string[],
 ): Reading {
   const $ = load(html)
@@ -61,11 +61,15 @@ export function readHtml(
     .slice(0, 3)
     .find((s) => s.length >= 65)
     ?.slice(0, 220)
+  const blocks = collect ? main.find("h2,h3,p,li,dd,blockquote,td")
+    .slice(0, 500).toArray()
+    .filter(el => !$(el).find("p,li,dd,blockquote,td").length)
+    .map(el => trim($(el).text())).filter(Boolean) : []
   main.find("p,li,td,div,section,h1,h2,h3,br").after(" ")
   const body = trim(main.text())
   if (body.length < 60 || body.includes("�") || /captcha|just a moment|проверка браузера/i.test(title))
     return unavailable(url, "Не удалось выделить содержимое из HTML.")
-  collect?.(body.slice(0, 20000))
+  collect?.(body.slice(0, 20000), blocks)
   const found: Reading["found"] = { title: title || undefined, h1: h1 || undefined, intro }
   function proof(re: RegExp) {
     for (const p of paragraphs) {
@@ -99,7 +103,7 @@ export async function inspectLanding(
   raw: string,
   site: string,
   phrase = "",
-  collect?: (text: string) => void,
+  collect?: (text: string, blocks?: string[]) => void,
   links?: string[],
 ): Promise<Reading> {
   try {

@@ -81,7 +81,7 @@ it.each(["by","ru"] as const)("keeps %s landing BASIC entitlements while clarify
  expect(basic).toContain("15 вопросов × 3 API-платформы")
  expect(basic).toContain("до трёх альтернатив из AI-ответов")
  expect(basic).toContain("Полный журнал вопросов и ответов")
- expect(basic).toContain("PDF-отчёт на 6 страниц")
+ expect(basic).toContain(market==="by" ? "PDF, текст для одной страницы и план на 7 дней" : "PDF-отчёт на 6 страниц")
  expect(basic).not.toContain("топ-3 конкурента")
  expect(basic).not.toMatch(/(?:топ-3|три|3) проблем/iu)
  const scripts=[...html.matchAll(/<script[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(match=>JSON.parse(match[1]))
