@@ -3,7 +3,7 @@
   "completedCriteria": 33,
   "totalCriteria": 40,
   "displayPercent": 83,
-  "releaseTag": "geo-update-33-of-40-83pct-agent-reserve-2026-12-22",
+  "releaseTag": "geo-update-33-of-40-83pct-advanced-eight-2026-12-22",
   "rollbackTag": "backup/geo-before-update-2026-11-21",
   "rollbackCommit": "94c0eeb9fa1428ebe834602b29506da75afd102d",
   "roadmap": "docs/quality/measurement-and-audit-roadmap-2026-11-19.md",
@@ -19,24 +19,24 @@
     },
     "web": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-agent-reserve-2026-12-22",
-      "commit": "cd6c320e4ca858d27d81afc913d304a3f64c2b4e",
-      "deploymentId": "dpl_68NemUs8Xh5WEjQLvHbKiTa44b1s",
-      "previousDeployment": "dpl_5BSxFuzPErFU5FSC3h4QKojm8qds",
-      "beforeRelease": "dpl_5BSxFuzPErFU5FSC3h4QKojm8qds",
+      "releaseTag": "geo-update-33-of-40-83pct-advanced-eight-2026-12-22",
+      "commit": "959729474aca853a43da8e140ba4a37bca9c8a54",
+      "deploymentId": "dpl_1y2WmC6Zd4MJ2dRdt41HXApLfyGz",
+      "previousDeployment": "dpl_68NemUs8Xh5WEjQLvHbKiTa44b1s",
+      "beforeRelease": "dpl_68NemUs8Xh5WEjQLvHbKiTa44b1s",
       "deploymentChanged": true,
       "deployedVersionReverified": true
     },
     "worker": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-agent-reserve-2026-12-22",
-      "commit": "cd6c320e4ca858d27d81afc913d304a3f64c2b4e",
-      "version": "20261222.1",
-      "previousVersion": "20261221.2",
-      "deploymentId": "y1mug28v",
+      "releaseTag": "geo-update-33-of-40-83pct-advanced-eight-2026-12-22",
+      "commit": "959729474aca853a43da8e140ba4a37bca9c8a54",
+      "version": "20261222.2",
+      "previousVersion": "20261222.1",
+      "deploymentId": "3sbmdcbk",
       "deploymentChanged": true,
       "deployedVersionReverified": true,
-      "previousDeployment": "r18920ka"
+      "previousDeployment": "y1mug28v"
     },
     "gigachatRelay": {
       "label": "GEO update: 33/40 — 83%",
@@ -48,12 +48,12 @@
     },
     "landing": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-search-2026-12-19",
-      "commit": "75e29cbbf152e05a6a4c10dd0d967d1a0bddf0de",
+      "releaseTag": "geo-update-33-of-40-83pct-advanced-eight-2026-12-22",
+      "commit": "959729474aca853a43da8e140ba4a37bca9c8a54",
       "service": "217638",
       "path": "www/kaligeo.by/index.html",
-      "sha256": "c3c60447f7bdfd6dec754fe687bf632ec454e212dcfc646a65731c7d91d47916",
-      "previousSha256": "ff71b2bffa691a1a0cbd7e5d08fc2551c350d345410ebc19f24b98e286cb6a88"
+      "sha256": "94c7342dc32349b4a643c6040031a129c0669317f01213251631f1670f46f088",
+      "previousSha256": "c3c60447f7bdfd6dec754fe687bf632ec454e212dcfc646a65731c7d91d47916"
     }
   }
 }
