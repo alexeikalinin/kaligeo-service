@@ -1,3 +1,4 @@
+import {asBackup,providerUnavailable} from "../analysis/provider-fallback"
 import { PLATFORM_NAMES } from "../report/platform-labels"
 import { responseMetadata } from "./response-metadata"
 import { MEASUREMENT_CONFIG } from "./measurement-config"
@@ -20,25 +21,29 @@ async function measured(prompt: string, systemPrompt = AUDIT_SYSTEM_PROMPT, opti
 }
 let retryEditorialAfter=0
 export async function generateEditorialResponse(prompt:string,system:string,options:QueryOptions){
-  const backup=openaiClient.isConfigured()
-  if(!backup||(process.env.ANTHROPIC_API_KEY&&Date.now()>=retryEditorialAfter)){
-    try{
-      return await meteredAiCall("CLAUDE","claude-sonnet-4-6",0.15,async()=>{
-        try{return await measured(prompt,system,options,2200,"claude-sonnet-4-6")}
-        catch(error){
-          if(error instanceof Error&&/credit balance is too low/i.test(error.message)){
-            captureAiUsage({estimatedUsd:0})
-            retryEditorialAfter=Date.now()+5*60000
-          }
-          throw error
-        }
-      })
-    }catch(error){
-      if(!backup||options.signal?.aborted||!(error instanceof Anthropic.APIError))throw error
-      console.warn("[editorial] switching provider",error.status)
+  const openai=()=>meteredAiCall("CHATGPT",MEASUREMENT_CONFIG.CHATGPT.model,0.12,()=>openaiClient.queryMeasured!(prompt,system,options))
+  const claude=()=>meteredAiCall("CLAUDE","claude-sonnet-4-6",0.15,async()=>{
+    try{return await measured(prompt,system,options,2200,"claude-sonnet-4-6")}
+    catch(error){
+      if(error instanceof Error&&/credit balance is too low/i.test(error.message)){
+        captureAiUsage({estimatedUsd:0})
+        retryEditorialAfter=Date.now()+5*60000
+      }
+      throw error
     }
+  })
+  const preferClaude=process.env.EDITORIAL_PRIMARY==="claude"
+  const canClaude=!!process.env.ANTHROPIC_API_KEY&&Date.now()>=retryEditorialAfter
+  const canOpenAI=openaiClient.isConfigured()
+  if(!canClaude&&!canOpenAI)throw Error("Редактор временно недоступен")
+  const source=preferClaude?"claude-sonnet-4-6":MEASUREMENT_CONFIG.CHATGPT.model
+  const alternate=()=>asBackup(source,preferClaude?openai:claude)
+  if(preferClaude?!canClaude:!canOpenAI)return alternate()
+  try{return await (preferClaude?claude():openai())}
+  catch(error){
+    if(options.signal?.aborted||!providerUnavailable(error)||(preferClaude?!canOpenAI:!canClaude))throw error
+    return alternate()
   }
-  return meteredAiCall("CHATGPT",MEASUREMENT_CONFIG.CHATGPT.model,0.12,()=>openaiClient.queryMeasured!(prompt,system,options))
 }
 export const anthropicClient: AIClient = {
   name: PLATFORM_NAMES.CLAUDE, isConfigured: () => !!process.env.ANTHROPIC_API_KEY,

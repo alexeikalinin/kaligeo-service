@@ -20,6 +20,7 @@ vi.mock("@/lib/analysis/ai-meter", () => ({
 import Anthropic from "@anthropic-ai/sdk"
 import { generateEditorialResponse } from "@/lib/ai-clients/anthropic"
 it("honors the audit budget and pauses rejected requests without replacing survey measurements", async () => {
+  vi.stubEnv("EDITORIAL_PRIMARY", "claude")
   vi.stubEnv("ANTHROPIC_API_KEY", "test")
   calls.blocked = true
   await expect(generateEditorialResponse("page", "system", {})).rejects.toThrow("budget")
@@ -37,5 +38,14 @@ it("honors the audit budget and pauses rejected requests without replacing surve
   expect(calls.capture).toHaveBeenCalledWith({ estimatedUsd: 0 })
   expect(calls.primary).toHaveBeenCalledTimes(1)
   expect(calls.backup).toHaveBeenCalledTimes(2)
+  vi.unstubAllEnvs()
+})
+
+it("uses OpenAI directly by default without polling Claude", async () => {
+  vi.stubEnv("EDITORIAL_PRIMARY", "openai")
+  calls.primary.mockClear()
+  calls.backup.mockResolvedValue({ response: "ok" })
+  expect((await generateEditorialResponse("page", "system", {})).response).toBe("ok")
+  expect(calls.primary).not.toHaveBeenCalled()
   vi.unstubAllEnvs()
 })

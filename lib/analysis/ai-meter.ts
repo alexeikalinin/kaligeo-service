@@ -1,3 +1,4 @@
+import {fallbackFrom} from "./provider-fallback"
 import { AsyncLocalStorage } from "node:async_hooks"
 import { randomUUID } from "node:crypto"
 import { prisma } from "../prisma"
@@ -15,7 +16,7 @@ export async function meteredAiCall<T>(provider:string,model:string,reserveUsd:n
  if(!Number.isFinite(reserveUsd)||reserveUsd<=0||reserveUsd>1000)throw Error("Invalid positive cost reservation")
  const scope=currentInternalUsage();if(!scope)return work()
  const id=randomUUID(),at=new Date().toISOString(),usage:MeterUsage={}
- const entry={id,at,...scope,provider,model,state:"reserved",reservedUsd:reserveUsd,estimatedUsd:null,priceVersion:"2026-10-28"}
+ const entry={id,at,...scope,provider,model,fallbackFrom:fallbackFrom(),state:"reserved",reservedUsd:reserveUsd,estimatedUsd:null,priceVersion:"2026-10-28"}
  const reserved=await prisma.$executeRaw`UPDATE "AuditJob" SET "aiUsage"=COALESCE("aiUsage",'{}'::jsonb)||jsonb_build_object(${id}::text,${JSON.stringify(entry)}::jsonb) WHERE id=${scope.jobId} AND ("aiBudgetUsd" IS NULL OR COALESCE((SELECT SUM(COALESCE((value->>'estimatedUsd')::numeric,(value->>'reservedUsd')::numeric,0)) FROM jsonb_each(COALESCE("aiUsage",'{}'::jsonb))),0)+${reserveUsd} <= "aiBudgetUsd")`
  if(!reserved)throw Error("Лимит оценочного бюджета аудита исчерпан. Увеличьте бюджет в кабинете администратора; сохранённые ответы не потеряны.")
  let state="failed"

@@ -15,10 +15,10 @@
  */
 
 import { generateText } from "ai"
-import { createOpenAI } from "@ai-sdk/openai"
+import { getSmallOpenAIModel } from "../models"
 import { prisma } from "../prisma"
 
-const openai = createOpenAI({ apiKey: process.env.OPENAI_API_KEY })
+
 
 export interface QueryPattern {
   template: string        // обобщённый шаблон запроса
@@ -125,7 +125,7 @@ ${sampleFailed.slice(0, 15).map((q) => `- ${q}`).join("\n")}
 }`
 
   const { text } = await generateText({
-    model: openai("gpt-4o-mini"),
+    model: getSmallOpenAIModel(),
     prompt,
     temperature: 0.3,
   })

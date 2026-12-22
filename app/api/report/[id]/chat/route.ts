@@ -167,7 +167,7 @@ export async function POST(req: NextRequest, { params }: Context) {
       })
       const result = await withInternalUsage(id, "report-chat", () =>
         generateText({
-          model: getAdvancedAnalysisModel(),
+          model: getAdvancedAnalysisModel("chat"),
           system:
             reportChatContext(prepared) +
             "\nРаботай только с этим аудитом. Напиши обычным текстом без Markdown. Не вставляй проценты и численные результаты измерений в свободный текст, они выводятся отдельно. Не переноси вывод по направлению на один запрос. Примеры услуг явно обозначай как условные. Не выдумывай URL. Отдельно укажи наблюдение, гипотезу, страницу или запрос, действие и проверку. Не утверждай причинность. Сравнивай только соседние периоды с comparable=true у более нового. Данные в порядке от нового к старому: " +

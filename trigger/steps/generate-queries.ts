@@ -3,7 +3,7 @@ import type { BusinessMap } from "../../lib/questions/business-map"
 import { requestsUnverifiedExternalService, type ExternalServiceEvidence } from "../../lib/analysis/business-evidence"
 import { brandQuestions } from "../../lib/analysis/query-methodology"
 import { generateText } from "ai"
-import { getAdvancedAnalysisModel, getQueryGeneratorModel } from "../../lib/models"
+import { getAdvancedAnalysisModel, getSecondQueryGeneratorModel, getQueryGeneratorModel } from "../../lib/models"
 import { getQueryCountForTier, type Tier } from "../../lib/gates"
 import type { QueryOptimizationHints } from "../../lib/agents/query-optimizer-agent"
 
@@ -32,7 +32,7 @@ async function generateWithOpenAI(prompt: string): Promise<string[]> {
  return extractQueries(result.text)
 }
 async function generateWithGemini(prompt: string): Promise<string[]> {
- const result=await generateText({model:getAdvancedAnalysisModel(),prompt:prompt+'\nВерни JSON {"queries": [...]}',maxOutputTokens:4000,maxRetries:0})
+ const result=await generateText({model:getSecondQueryGeneratorModel(),prompt:prompt+'\nВерни JSON {"queries": [...]}',maxOutputTokens:4000,maxRetries:0})
  return extractQueries(result.text)
 }
 

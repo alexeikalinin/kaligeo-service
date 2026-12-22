@@ -1,3 +1,4 @@
+import {usageSummary,type UsageLine} from "@/lib/analysis/usage-summary"
 import Reserves from "./reserves"
 import { PLATFORM_NAMES } from "@/lib/report/platform-labels"
 import { prisma } from "@/lib/prisma"
@@ -74,10 +75,10 @@ export default async function UsagePage({searchParams}:{searchParams:Promise<{sy
       </div>
       <Reserves syncResult={(await searchParams).sync} />
 
-      <section className="mb-8 space-y-3"><h2 className="text-xl">Расходы по аудитам</h2><p className="text-sm text-[#6A6D75]">Оценки по токенам не заменяют счёт провайдера. Неизвестные суммы не считаются нулевыми. При заданном бюджете до вызова резервируется оценка: 0,10 USD для внутренних моделей и 0,05 USD для опроса платформ.</p>{recentUsage.map(job=>{
-        const entries=Object.values((job.aiUsage??{}) as Record<string,{stage:string;model:string;state:string;estimatedUsd:number|null;reservedUsd:number;inputTokens?:number;outputTokens?:number}>)
-        const known=entries.reduce((n,e)=>n+(e.estimatedUsd??0),0),unknown=entries.filter(e=>e.estimatedUsd==null).length
-        return <details key={job.id} className="border p-3"><summary>{job.companyName}: {entries.length} вызовов · известная оценка ${known.toFixed(4)} · без суммы: {unknown} · бюджет: {job.aiBudgetUsd??"не задан"}</summary><table className="w-full text-sm"><thead><tr><th>Этап</th><th>Модель</th><th>Вход / выход</th><th>USD</th><th>Состояние</th></tr></thead><tbody>{entries.map((e,i)=><tr key={i}><td>{e.stage}</td><td>{e.model}</td><td>{e.inputTokens??"?"} / {e.outputTokens??"?"}</td><td>{e.estimatedUsd==null?"Неизвестно":e.estimatedUsd.toFixed(5)}</td><td>{e.state}</td></tr>)}</tbody></table></details>
+      <section className="mb-8 space-y-3"><h2 className="text-xl">Расходы по аудитам</h2><p className="text-sm text-[#6A6D75]">Оценки по токенам не заменяют счёт провайдера. Неизвестные суммы не считаются нулевыми. Резерв влияет на доступный бюджет до уточнения суммы. Учитываются основная и резервная модели.</p>{recentUsage.map(job=>{
+        const entries=Object.values((job.aiUsage??{}) as Record<string,UsageLine>)
+        const {known,unknown,held,remaining,backups,failed,warning}=usageSummary(entries,job.aiBudgetUsd)
+        return <details key={job.id} className="border p-3"><summary>{job.companyName}: {entries.length} вызовов · известная оценка ${known.toFixed(4)} · без суммы: {unknown} · резерв ${held.toFixed(4)} · бюджет {job.aiBudgetUsd??"не задан"} {remaining!==null&&<>· остаток ${remaining.toFixed(4)}</>} · переключений {backups} · ошибок {failed} <strong className="text-amber-800">{warning}</strong></summary><table className="w-full text-sm"><thead><tr><th>Этап</th><th>Модель</th><th>Вход / выход</th><th>USD</th><th>Состояние</th></tr></thead><tbody>{entries.map((e,i)=><tr key={i}><td>{e.stage}</td><td>{e.fallbackFrom&&<>{e.fallbackFrom} → </>}{e.model}</td><td>{e.inputTokens??"?"} / {e.outputTokens??"?"}</td><td>{e.estimatedUsd==null?"Неизвестно":e.estimatedUsd.toFixed(5)}</td><td>{e.state}</td></tr>)}</tbody></table></details>
       })}</section>
       {/* Risk Agent banner */}
       {(() => {
