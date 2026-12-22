@@ -1,3 +1,4 @@
+import { readerSummary, type ReaderSummary } from "./reader-summary"
 import { evidenceLines, peerCounts } from "./peer-evidence"
 import { actionFor, followUp, observation } from "./recommendation-guide"
 import { editorialOf, itemsOf, scopeFor } from "./editorial"
@@ -28,6 +29,8 @@ import { answerExcerpt } from "./answer-excerpt"
 
 export type BriefSection = { id: string; title: string; lines: string[] }
 export type DecisionBrief = {
+  simulation?: boolean
+  summary?: ReaderSummary
   month?: { total: Movement; platforms: Movement[]; from: string; delta: string }
   label: string
   sections: BriefSection[]
@@ -912,6 +915,7 @@ export function decisionBrief(
   }
   matrix.unshift(["Система", "Упоминания", "Доля", ...segments.slice(0, 2).map((e) => e.audienceName)])
   return {
+    summary: readerSummary(job.companyName, job.competitors ?? [], groups, p, reviewed, month, sections),
     audiences: segments
       .slice(0, 6)
       .map((e) => ({ name: e.name + " / " + e.audienceName, hits: e.mentions, total: e.answers })),

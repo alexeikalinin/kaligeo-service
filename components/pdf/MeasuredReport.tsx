@@ -47,9 +47,14 @@ export function MeasuredReport({
           {s.title}
         </Text>
         {s.lines.map((line, i) =>
-          /^https:\/\/\S+$/.test(line) ? (
+          (s.id.startsWith("publication-") && i === 1) || (s.id.startsWith("alternative-") && i === 1) ? (
+            <View key={i} wrap={false} style={{ backgroundColor: ink, padding: 14, marginBottom: 14 }}>
+              <Text style={{ ...tag, color: lime, marginBottom: 5 }}>ОТВЕТ СИСТЕМЫ</Text>
+              <Text style={{ ...body, color: bone }}>{line}</Text>
+            </View>
+          ) : /^https:\/\/\S+$/.test(line) ? (
             <Link key={i} src={line} style={{ ...body, color: ink, marginBottom: 12 }}>
-              {line}
+              {s.id.startsWith("publication-") ? "Открыть публикацию на " + new URL(line).hostname : line}
             </Link>
           ) : (
             <Text
@@ -59,7 +64,10 @@ export function MeasuredReport({
               style={{
                 ...body,
                 marginBottom: 9,
-                ...(s.id.startsWith("work-") && i === 0
+                ...((s.id.startsWith("work-") ||
+                  s.id.startsWith("publication-") ||
+                  s.id.startsWith("alternative-")) &&
+                i === 0
                   ? { fontSize: 16, fontFamily: prefix + "Heavy" }
                   : {}),
                 ...(s.id === "paired-examples" && line.startsWith("Стало —")
@@ -90,7 +98,7 @@ export function MeasuredReport({
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
-          borderBottom: "1 solid " + rule,
+          borderBottom: "1 solid " + ink,
           paddingBottom: 7,
         }}
       >
@@ -99,7 +107,8 @@ export function MeasuredReport({
       </View>
       {children}
       <Text fixed style={{ ...tag, position: "absolute", left: 44, bottom: 26 }}>
-        {brief.label} / {date}
+        {brief.simulation ? "СИМУЛЯЦИЯ   /   " : ""}
+        {brief.label.split(" · ").at(-1)} / {date}
       </Text>
       <Text
         fixed
@@ -108,6 +117,8 @@ export function MeasuredReport({
       />
     </Page>
   )
+  const summary = brief.summary,
+    example = summary?.example
   const overview = data.editorial
   const tasks = sections.filter((s) => s.id.startsWith("work-"))
   return (
@@ -118,11 +129,11 @@ export function MeasuredReport({
       >
         <Text style={{ fontFamily: prefix + "Instrument", fontSize: 36, color: lime }}>KaliGEO</Text>
         <Text style={{ ...tag, color: bone, marginTop: 94 }}>
-          — {brief.label.toUpperCase()} / {date}
+          — {brief.label.split(" · ").at(-1)?.toUpperCase()} / {date}
         </Text>
         <Text
           style={{
-            fontSize: data.companyName.length > 22 ? 30 : 49,
+            fontSize: data.companyName.length > 14 ? 30 : 49,
             fontFamily: prefix + "Heavy",
             marginTop: 14,
           }}
@@ -133,7 +144,11 @@ export function MeasuredReport({
         <Text style={{ fontFamily: prefix + "Heavy", fontSize: 94, color: lime, marginTop: 52 }}>
           {brief.metric}
         </Text>
-        <Text style={{ fontSize: 17 }}>ответов содержат название бренда, хотя в вопросе его нет</Text>
+        <Text style={{ fontSize: 17 }}>
+          {summary
+            ? summary.hits + " из " + summary.total + " ответов с упоминанием без подсказки"
+            : "ответов содержат название бренда, хотя в вопросе его нет"}
+        </Text>
         {brief.month && (
           <Text style={{ fontSize: 21, marginTop: 20, color: lime }}>
             {brief.month.delta} с {brief.month.from} · {brief.month.total.before}/{brief.month.total.total} →{" "}
@@ -141,8 +156,140 @@ export function MeasuredReport({
           </Text>
         )}
         <Text style={{ ...tag, color: bone, marginTop: 36 }}>{by("result")[0]?.lines[0]}</Text>
+        {brief.simulation && (
+          <Text style={{ color: lime, marginTop: 21, fontSize: 13 }}>
+            Оба периода используют один набор ответов. Изменения показаны только для проверки работы отчёта.
+          </Text>
+        )}
         <Text style={{ position: "absolute", bottom: 44, left: 46, right: 46 }}>{data.websiteUrl}</Text>
       </Page>
+      {summary &&
+        page(
+          "Для руководителя",
+          <>
+            <Text style={{ ...heading, fontSize: 30, marginBottom: 20 }}>{summary.headline}</Text>
+            <Text style={{ ...body, fontSize: 15, marginBottom: 22 }}>{summary.takeaway}</Text>
+            <View style={{ backgroundColor: ink, color: bone, padding: 20, marginBottom: 22 }}>
+              <Text style={{ ...tag, color: lime }}>ВОПРОСЫ БЕЗ НАЗВАНИЯ БРЕНДА</Text>
+              <Text
+                style={{
+                  fontFamily: prefix + "Heavy",
+                  fontSize: 43,
+                  lineHeight: 1.2,
+                  marginTop: 7,
+                  marginBottom: 6,
+                }}
+              >
+                {summary.hits} из {summary.total}
+              </Text>
+              <Text style={{ fontSize: 13 }}>
+                ответов с названием · вопросов — {summary.questions} · систем — {summary.platforms}
+              </Text>
+            </View>
+            <Text style={{ ...heading, fontSize: 17, marginBottom: 6 }}>Если о вас спрашивают напрямую</Text>
+            <Text style={{ ...body, fontSize: 14, marginBottom: 16 }}>{summary.direct}</Text>
+            <View style={{ borderTop: "1 solid " + rule, paddingTop: 16 }}>
+              <Text style={{ ...tag, marginBottom: 8 }}>
+                ПЕРВЫЙ ШАГ / {summary.steps[0].owner.toUpperCase()}
+              </Text>
+              <Text style={{ ...body, fontSize: 14 }}>{summary.steps[0].text}</Text>
+            </View>
+            <Text style={{ ...tag, marginTop: 24 }}>КАК ЧИТАТЬ ОТЧЁТ</Text>
+            <Text style={{ ...body, marginTop: 6 }}>
+              {example ? "Сначала изучите пример ответа и план на месяц." : "Начните с плана на месяц."} Затем
+              выберите задание для своей страницы. В приложении можно проверить цифры, источники и состав
+              замера.
+            </Text>
+            {brief.shortfall && (
+              <Text style={{ ...body, color: grey, marginTop: 10 }}>
+                {by("result")[0]?.lines.find((l) => l.includes("Вне замера")) ?? brief.limitations[0]}
+              </Text>
+            )}
+          </>,
+        )}
+      {example &&
+        page(
+          "Пример из ответов",
+          <>
+            <Text style={{ ...heading, fontSize: 26 }}>Кого назвали в ответах на один вопрос</Text>
+            <Text style={{ ...body, fontSize: 17, lineHeight: 1.26, marginBottom: 18 }}>
+              «{example.query}»
+            </Text>
+            <Text style={{ ...tag, marginBottom: 12 }}>
+              ЧИСЛО ОТВЕТОВ С НАЗВАНИЕМ / ВСЕГО {example.total}
+            </Text>
+            {example.values.map((v, i) => (
+              <View key={i} style={{ marginBottom: 12 }}>
+                <View style={{ flexDirection: "row", justifyContent: "space-between", marginBottom: 5 }}>
+                  <Text style={{ fontSize: 13, fontFamily: prefix + "Heavy", width: 400 }}>
+                    {v.name}
+                    {!i ? "   ·   ваш бренд" : ""}
+                  </Text>
+                  <Text style={{ ...tag, color: ink, fontSize: 11 }}>
+                    {v.hits} из {example.total}
+                  </Text>
+                </View>
+                <View style={{ height: 9, backgroundColor: rule }}>
+                  {v.hits > 0 && (
+                    <View
+                      style={{
+                        height: 9,
+                        width: (100 * v.hits) / example.total + "%",
+                        backgroundColor: !i ? lime : ink,
+                      }}
+                    />
+                  )}
+                </View>
+              </View>
+            ))}
+            <Text style={{ ...body, fontSize: 11, color: grey, marginBottom: 18 }}>
+              Один ответ может содержать несколько названий. Здесь учитываются и нейтральные упоминания. По
+              одному вопросу нельзя судить о доле рынка.
+            </Text>
+            <View wrap={false} style={{ padding: 18, backgroundColor: "#F2F1EB" }}>
+              <Text style={{ ...tag, marginBottom: 9 }}>ФРАГМЕНТ ОТВЕТА / {example.source}</Text>
+              <Text style={{ fontSize: 14, lineHeight: 1.35 }}>«{example.excerpt}»</Text>
+            </View>
+            <Text style={{ ...body, marginTop: 14 }}>
+              Сверьте, какое условие выбора названо в ответе. Если оно относится к вашему предложению,
+              покажите на сайте подтверждение и ограничения.
+            </Text>
+          </>,
+        )}
+      {summary &&
+        page(
+          "План на месяц",
+          <>
+            <Text style={{ ...heading, fontSize: 30 }}>Кто и что делает дальше</Text>
+            <Text style={{ ...body, fontSize: 14, marginBottom: 22 }}>
+              Предлагаемое распределение задач. Назначьте исполнителей и внесите даты в журнал внедрения.
+            </Text>
+            {summary.steps.map((s, i) => (
+              <View
+                key={i}
+                wrap={false}
+                style={{ flexDirection: "row", borderTop: "1 solid " + rule, paddingVertical: 16 }}
+              >
+                <Text style={{ fontSize: 29, lineHeight: 1.2, fontFamily: prefix + "Heavy", width: 64 }}>
+                  0{i + 1}
+                </Text>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ ...tag, marginBottom: 6 }}>
+                    {s.when.toUpperCase()} / {s.owner.toUpperCase()}
+                  </Text>
+                  <Text style={{ ...heading, fontSize: 17, marginBottom: 6 }}>{s.title}</Text>
+                  <Text style={{ ...body, fontSize: 13 }}>{s.text}</Text>
+                </View>
+              </View>
+            ))}
+            <View wrap={false} style={{ backgroundColor: lime, padding: 14, marginTop: 10 }}>
+              <Text style={{ ...body, fontFamily: prefix + "Heavy" }}>
+                Сохраните адрес страницы, старый и новый текст, дату публикации. Это поможет проверить, что
+                изменилось к следующему замеру.
+              </Text>
+            </View>
+          </>,
+        )}
       {!!by("baseline").length && page("Мониторинг", group("baseline"))}
       {!!by("change").length && page("Итоги месяца", group("change", "balance", "prior-check"))}
       {brief.month &&
@@ -196,15 +343,15 @@ export function MeasuredReport({
           </>,
         )}
       {!!by("next-month").length && page("План на месяц", group("next-month", "recheck"))}
-      {!!by("paired-examples", "citation-change").length &&
-        page("Сверка ответов", group("paired-examples", "citation-change"))}
+      {!!by("paired-examples").length && page("Сверка ответов", group("paired-examples", "citation-change"))}
       {page(
         "Результаты",
         <>
           {group("result", "midpoint")}
+          {!by("paired-examples").length && group("citation-change")}
           {brief.audiences && brief.audiences.length > 1 && (
             <View wrap={false}>
-              <Text style={heading}>Где вас находят чаще</Text>
+              <Text style={heading}>Как часто вас называют по группам вопросов</Text>
               {brief.audiences.map((e, i) => (
                 <View key={i} style={{ marginBottom: 15 }}>
                   <View
@@ -230,26 +377,14 @@ export function MeasuredReport({
         </>,
       )}
 
-      {!!by("economics").length && page("Приоритеты", group("economics"))}
-      {!!by("peers").length && page("Сравнение", group("peers"))}
-      {!!by("peer-links").length && page("Источники сравнения", group("peer-links"))}
-      {sections
-        .filter((s) => s.id.startsWith("landing-"))
-        .map((s) => page("Техническое задание", group(s.id), s.id))}
-      {sections.filter(s=>s.id.startsWith("publication-") || s.id.startsWith("alternative-") || s.id==="comparison-limit").map(s=>
-        page(s.id.startsWith("publication-") ? "Внешние публикации" : "Сравнение предложений",group(s.id),s.id)
-      )}
-      {!!by("decisions").length && page("Решения", group("decisions", "plan"))}
-      {!!by("benchmark").length && page("Сопоставление страниц", group("benchmark"))}
-
-      {!!by("brand-review").length && page("Прямые ответы", group("brand-review"))}
-      {!!by("identity", "hypothesis").length && page("Проверка бренда", group("identity", "hypothesis"))}
       {tasks.map((s, i) =>
         page(
           "Задача " + (i + 1),
           <>
             <Text style={heading}>{s.title}</Text>
-            <Text style={{ fontFamily: prefix + "Heavy", fontSize: 16, marginBottom: 12 }}>{s.lines[0]}</Text>
+            <Text style={{ fontFamily: prefix + "Heavy", fontSize: 16, lineHeight: 1.22, marginBottom: 12 }}>
+              {s.lines[0]}
+            </Text>
             <Link src={s.lines[1]} style={{ color: ink, marginBottom: 18 }}>
               {s.lines[1]}
             </Link>
@@ -290,94 +425,6 @@ export function MeasuredReport({
           s.id,
         ),
       )}
-      {page(
-        "Системы",
-        <>
-          <Text style={heading}>Как часто системы называют бренд</Text>
-          <Text style={{ ...body, marginBottom: 12 }}>
-            В каждой ячейке указано число ответов с упоминанием и общее число ответов без подсказки бренда.
-          </Text>
-          {brief.matrix?.map((row, i) => (
-            <View
-              key={i}
-              wrap={false}
-              style={{
-                flexDirection: "row",
-                backgroundColor: i === 0 ? lime : bone,
-                borderBottom: "1 solid " + rule,
-                paddingVertical: 7,
-              }}
-            >
-              {row.map((v, j) => (
-                <Text
-                  key={j}
-                  style={{
-                    fontFamily: !i || !j ? prefix + "Heavy" : prefix + "Tight",
-                    fontSize: 10,
-                    width: j === 0 ? "24%" : j === 1 ? "17%" : j === 2 ? "11%" : "24%",
-                    paddingHorizontal: 4,
-                    textAlign: j ? "right" : "left",
-                  }}
-                >
-                  {v}
-                </Text>
-              ))}
-            </View>
-          ))}
-          <View style={{ marginTop: 22 }}>{group("contrast")}</View>
-        </>,
-      )}
-      {!!by("source-pages").length && page("Источники", group("source-pages"))}
-      {page("Доказательства", group("priority", "competitors", "sources"))}
-      {!!by("segments", "plan").length &&
-        page(
-          "Внедрение",
-          by("decisions").length ? group("gaps", "segments") : group("gaps", "segments", "plan"),
-        )}
-      {data.basicAnalysis &&
-        page(
-          "Вопросы",
-          <>
-            <Text style={heading}>Вопросы без подсказки бренда</Text>
-            {data.basicAnalysis.questions.map((q) => (
-              <View
-                wrap={false}
-                key={q.query}
-                style={{ flexDirection: "row", paddingVertical: 6, borderBottom: "1 solid " + rule }}
-              >
-                <Text style={{ width: "88%", fontSize: 11 }}>{q.query}</Text>
-                <Text style={{ width: "12%", textAlign: "right", fontFamily: prefix + "Heavy" }}>
-                  {q.mentions}/{q.answers}
-                </Text>
-              </View>
-            ))}
-          </>,
-        )}
-      {data.basicAnalysis &&
-        page(
-          "Примеры",
-          <>
-            <Text style={heading}>Подтверждения и альтернативы</Text>
-            <Text style={{ marginBottom: 15 }}>
-              Ниже приведены фрагменты ответов. Утверждения систем требуют отдельной проверки.
-            </Text>
-            {data.basicAnalysis.evidence.slice(0, 2).map((e) => (
-              <Text key={e.id} style={{ marginBottom: 16 }}>
-                {e.query} «{e.quote.replace(/\*\*/g, "")}»
-              </Text>
-            ))}
-            {data.basicAnalysis.competitors.slice(0, 3).map((c) => (
-              <View wrap={false} key={c.name} style={{ marginBottom: 12 }}>
-                <Text style={{ fontFamily: prefix + "Heavy" }}>
-                  {c.name} {c.mentions}/{data.basicAnalysis!.answerCount}
-                </Text>
-                <Text>
-                  {c.query} «{c.quote}»
-                </Text>
-              </View>
-            ))}
-          </>,
-        )}
       {overview?.plan &&
         page(
           "План внедрения",
@@ -473,7 +520,7 @@ export function MeasuredReport({
                 <>
                   <Text style={heading}>Текст для публикации</Text>
                   <Text style={{ marginBottom: 16 }}>Что сделать · {draft.placement}</Text>
-                  <View style={{ backgroundColor: "#ffffff", padding: 16, marginBottom: 16 }}>
+                  <View style={{ backgroundColor: "#F2F1EB", padding: 16, marginBottom: 16 }}>
                     <Text style={{ fontSize: 16, fontFamily: prefix + "Heavy", marginBottom: 10 }}>
                       {draft.heading}
                     </Text>
@@ -492,6 +539,128 @@ export function MeasuredReport({
               ),
           ]
         })}
+      {page(
+        "Приложение   /   Данные и методика",
+        <>
+          <Text style={{ ...heading, fontSize: 29 }}>Как проверить выводы</Text>
+          <Text style={{ ...body, fontSize: 15, marginBottom: 18 }}>
+            Ниже приведены результаты по системам, примеры ответов и источники. Сверяйте цифры по одной группе
+            вопросов и учитывайте ограничения замера.
+          </Text>
+          {group("priority", "competitors", "sources")}
+        </>,
+      )}
+      {!!by("economics").length && page("Приоритеты", group("economics"))}
+      {!!by("peers").length && page("Сравнение", group("peers"))}
+      {!!by("peer-links").length && page("Источники сравнения", group("peer-links"))}
+      {sections
+        .filter((s) => s.id.startsWith("landing-"))
+        .map((s) => page("Техническое задание", group(s.id), s.id))}
+      {sections
+        .filter(
+          (s) =>
+            s.id.startsWith("publication-") || s.id.startsWith("alternative-") || s.id === "comparison-limit",
+        )
+        .map((s) =>
+          page(
+            s.id.startsWith("publication-") ? "Внешние публикации" : "Сравнение предложений",
+            group(s.id),
+            s.id,
+          ),
+        )}
+      {!!by("decisions").length && page("Решения", group("decisions", "plan"))}
+      {!!by("benchmark").length && page("Сопоставление страниц", group("benchmark"))}
+
+      {!!by("brand-review").length && page("Прямые ответы", group("brand-review"))}
+      {!!by("identity", "hypothesis").length && page("Проверка бренда", group("identity", "hypothesis"))}
+      {page(
+        "Системы",
+        <>
+          <Text style={heading}>Как часто системы называют бренд</Text>
+          <Text style={{ ...body, marginBottom: 12 }}>
+            В каждой ячейке указано число ответов с упоминанием и общее число ответов без подсказки бренда.
+          </Text>
+          {brief.matrix?.map((row, i) => (
+            <View
+              key={i}
+              wrap={false}
+              style={{
+                flexDirection: "row",
+                backgroundColor: i === 0 ? lime : bone,
+                borderBottom: "1 solid " + ink,
+                paddingVertical: 7,
+              }}
+            >
+              {row.map((v, j) => (
+                <Text
+                  key={j}
+                  style={{
+                    fontFamily: !i || !j ? prefix + "Heavy" : prefix + "Tight",
+                    fontSize: 10,
+                    width: j === 0 ? "24%" : j === 1 ? "17%" : j === 2 ? "11%" : "24%",
+                    paddingHorizontal: 4,
+                    textAlign: j ? "right" : "left",
+                  }}
+                >
+                  {v}
+                </Text>
+              ))}
+            </View>
+          ))}
+          <View style={{ marginTop: 22 }}>{group("contrast")}</View>
+        </>,
+      )}
+      {!!by("source-pages").length && page("Источники", group("source-pages"))}
+
+      {!!by("segments", "plan").length &&
+        page(
+          "Внедрение",
+          by("decisions").length ? group("gaps", "segments") : group("gaps", "segments", "plan"),
+        )}
+      {data.basicAnalysis &&
+        page(
+          "Вопросы",
+          <>
+            <Text style={heading}>Вопросы без подсказки бренда</Text>
+            {data.basicAnalysis.questions.map((q) => (
+              <View
+                wrap={false}
+                key={q.query}
+                style={{ flexDirection: "row", paddingVertical: 6, borderBottom: "1 solid " + ink }}
+              >
+                <Text style={{ width: "88%", fontSize: 11 }}>{q.query}</Text>
+                <Text style={{ width: "12%", textAlign: "right", fontFamily: prefix + "Heavy" }}>
+                  {q.mentions}/{q.answers}
+                </Text>
+              </View>
+            ))}
+          </>,
+        )}
+      {data.basicAnalysis &&
+        page(
+          "Примеры",
+          <>
+            <Text style={heading}>Подтверждения и альтернативы</Text>
+            <Text style={{ marginBottom: 15 }}>
+              Ниже приведены фрагменты ответов. Утверждения систем требуют отдельной проверки.
+            </Text>
+            {data.basicAnalysis.evidence.slice(0, 2).map((e) => (
+              <Text key={e.id} style={{ marginBottom: 16 }}>
+                {e.query} «{e.quote.replace(/\*\*/g, "")}»
+              </Text>
+            ))}
+            {data.basicAnalysis.competitors.slice(0, 3).map((c) => (
+              <View wrap={false} key={c.name} style={{ marginBottom: 12 }}>
+                <Text style={{ fontFamily: prefix + "Heavy" }}>
+                  {c.name} {c.mentions}/{data.basicAnalysis!.answerCount}
+                </Text>
+                <Text>
+                  {c.query} «{c.quote}»
+                </Text>
+              </View>
+            ))}
+          </>,
+        )}
       {!!by("content").length && page("Контент", group("content"))}
       {page(
         "Методика",

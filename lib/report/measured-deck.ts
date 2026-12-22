@@ -38,7 +38,11 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
       },
       {
         text: {
-          text: brief.label + "     /     " + date,
+          text:
+            (brief.simulation ? "СИМУЛЯЦИЯ   /   " : "") +
+            brief.label.split(" · ").at(-1) +
+            "     /     " +
+            date,
           options: { x: 3, y: 6.84, w: 7, h: 0.31, fontFace: mono, fontSize: 10, margin: 0, color: grey },
         },
       },
@@ -98,7 +102,9 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
           brief.month.total.after +
           " упоминаний из " +
           brief.month.total.total
-      : headline,
+      : brief.summary
+        ? brief.summary.hits + " из " + brief.summary.total + " ответов с упоминанием без подсказки"
+        : headline,
     {
       x: 0.8,
       y: 3.6,
@@ -204,54 +210,324 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
     })
     s.addNotes(notes)
   }
-  const order = brief.month
-    ? [
-        "change",
-        "balance",
-        "movement",
-        "needs-change",
-        "prior-check",
-        "paired-examples",
-        "citation-change",
-        "recheck",
-        "next-month",
-        "plan",
-        "repeat",
-        "versions",
-      ]
-    : [
-        "change",
-        "balance",
-        "prior-check",
-        "movement",
-        "needs-change",
-        "next-month",
-        "recheck",
-        "result",
-        "audiences",
-        "economics",
-        "decisions",
-        "identity",
-        "competitors",
-        "gaps",
-        "priority",
-        "benchmark",
-        "peers",
-
-        "midpoint",
-        ...brief.sections.filter((s) => s.id.startsWith("work-")).map((s) => s.id),
-        "landing-0",
-        "content",
-        "plan",
-        "sources",
-        "repeat",
-        "versions",
-      ]
-  const alternatives = brief.sections.filter(s=>s.id.startsWith("publication-") || s.id.startsWith("alternative-") || s.id==="comparison-limit").map(s=>s.id)
-  order.splice(order.indexOf(brief.month ? "plan" : "decisions"),0,...alternatives)
-  for (const key of order) {
+  const reader = brief.summary
+  if (reader) {
+    const summary = slide(reader.headline)
+    summary.addText(reader.hits + " из " + reader.total, {
+      x: 0.65,
+      y: 1.55,
+      w: 5.35,
+      h: 1.32,
+      fontSize: 61,
+      fontFace: sans,
+      color: ink,
+      bold: true,
+      fit: "shrink",
+      margin: 0,
+    })
+    summary.addText("БЕЗ ПОДСКАЗКИ БРЕНДА", {
+      x: 0.65,
+      y: 2.96,
+      w: 5.3,
+      h: 0.48,
+      fontFace: mono,
+      fontSize: 14,
+      highlight: lime,
+      color: ink,
+      margin: 0,
+    })
+    summary.addText(reader.takeaway, {
+      x: 6.25,
+      y: 1.53,
+      w: 6.3,
+      h: 2.05,
+      fontSize: 22,
+      fontFace: sans,
+      color: ink,
+      fit: "shrink",
+      margin: 0,
+    })
+    summary.addText(reader.direct, {
+      x: 0.65,
+      y: 3.85,
+      w: 11.92,
+      h: 1.1,
+      fontSize: 18,
+      fontFace: sans,
+      color: ink,
+      fit: "shrink",
+      margin: 0,
+    })
+    summary.addShape(deck.ShapeType.rect, {
+      x: 0.65,
+      y: 5.12,
+      w: 11.95,
+      h: 1.34,
+      fill: { color: ink },
+      line: { transparency: 100 },
+    })
+    summary.addText(reader.steps[0].text, {
+      x: 0.9,
+      y: 5.2,
+      w: 11.45,
+      h: 1.16,
+      fontSize: 17,
+      fontFace: sans,
+      color: bone,
+      fit: "shrink",
+      margin: 0,
+    })
+    summary.addNotes(reader.takeaway + " " + reader.direct)
+    const ex = reader.example
+    if (ex) {
+      const s = slide("Кого назвали в ответах на один вопрос")
+      s.addText("«" + ex.query + "»", {
+        x: 0.65,
+        y: 1.26,
+        w: 12,
+        h: 0.87,
+        fontSize: 21,
+        fontFace: sans,
+        fit: "shrink",
+        margin: 0,
+        color: ink,
+      })
+      ex.values.forEach((v, i) => {
+        const y = 2.38 + i * 0.72
+        s.addText(v.name + (i ? "" : "  ·  ваш бренд"), {
+          x: 0.65,
+          y,
+          w: 4.85,
+          h: 0.36,
+          fontSize: 16,
+          bold: true,
+          fontFace: sans,
+          color: ink,
+          fit: "shrink",
+          margin: 0,
+        })
+        s.addText(v.hits + " из " + ex.total, {
+          x: 5.55,
+          y,
+          w: 1.2,
+          h: 0.36,
+          fontSize: 13,
+          fontFace: mono,
+          color: ink,
+          align: "right",
+          fit: "shrink",
+          margin: 0,
+        })
+        for (const [w, color] of [
+          [6.1, "E5E5E1"],
+          [(6.1 * v.hits) / ex.total, i ? ink : lime],
+        ] as const)
+          if (w > 0)
+            s.addShape(deck.ShapeType.rect, {
+              x: 0.65,
+              y: y + 0.42,
+              w,
+              h: 0.12,
+              fill: { color },
+              line: { transparency: 100 },
+            })
+      })
+      s.addText(ex.source, {
+        x: 7.25,
+        y: 2.36,
+        w: 5.3,
+        h: 0.44,
+        fontSize: 14,
+        fontFace: mono,
+        color: grey,
+        margin: 0,
+      })
+      s.addText("«" + ex.excerpt + "»", {
+        x: 7.25,
+        y: 2.95,
+        w: 5.33,
+        h: 2.86,
+        fontSize: 18,
+        fontFace: sans,
+        fit: "shrink",
+        margin: 0,
+        color: ink,
+        valign: "top",
+      })
+      s.addText("Один ответ может содержать несколько названий. Учитываются и нейтральные упоминания.", {
+        x: 0.65,
+        y: 6.11,
+        w: 12,
+        h: 0.41,
+        fontFace: sans,
+        fontSize: 15,
+        color: grey,
+        margin: 0,
+      })
+      s.addNotes(ex.query + " " + ex.source + " " + ex.excerpt)
+    }
+    const plan = slide("План на месяц")
+    reader.steps.forEach((step, i) => {
+      const y = 1.38 + 1.74 * i
+      plan.addText("0" + (i + 1), {
+        x: 0.65,
+        y,
+        w: 0.85,
+        h: 0.65,
+        fontFace: sans,
+        fontSize: 30,
+        bold: true,
+        color: ink,
+        margin: 0,
+      })
+      plan.addText(step.when + "\n" + step.owner, {
+        x: 1.7,
+        y,
+        w: 3.38,
+        h: 1.18,
+        fontFace: mono,
+        fontSize: 15,
+        color: ink,
+        margin: 0,
+        fit: "shrink",
+      })
+      plan.addText(step.title, {
+        x: 5.25,
+        y,
+        w: 7.34,
+        h: 0.41,
+        fontFace: sans,
+        fontSize: 18,
+        bold: true,
+        margin: 0,
+        color: ink,
+        fit: "shrink",
+      })
+      plan.addText(step.text, {
+        x: 5.25,
+        y: y + 0.47,
+        w: 7.34,
+        h: 1.08,
+        fontFace: sans,
+        fontSize: 16,
+        color: ink,
+        margin: 0,
+        fit: "shrink",
+        valign: "top",
+      })
+    })
+    plan.addNotes(reader.steps.map((s) => s.owner + " · " + s.text).join("\n"))
+  }
+  if (brief.simulation)
+    cover.addText(
+      "Для обоих периодов взята одна выборка. Это пример отчёта, фактической динамики пока нет.",
+      {
+        x: 0.8,
+        y: 5.16,
+        w: 11.4,
+        h: 0.63,
+        fontFace: sans,
+        fontSize: 17,
+        color: bone,
+        margin: 0,
+        fit: "shrink",
+      },
+    )
+  const order = [
+    "change",
+    "balance",
+    "movement",
+    "prior-check",
+    "needs-change",
+    "next-month",
+    "recheck",
+    "baseline",
+    "decisions",
+    ...brief.sections.filter((s) => s.id.startsWith("work-")).map((s) => s.id),
+    "plan",
+    "drafts",
+    "result",
+    "audiences",
+    "competitors",
+    "identity",
+    "sources",
+    ...brief.sections.map((s) => s.id).filter((k) => !["repeat", "versions"].includes(k)),
+    "repeat",
+    "versions",
+  ]
+  for (const key of new Set(order)) {
+    if (key === "drafts") {
+      reader?.drafts.forEach((draft, i) => {
+        const s = slide("Текст для согласования   /   " + (i + 1))
+        s.addText(draft.url, {
+          x: 0.65,
+          y: 1.32,
+          w: 12,
+          h: 0.42,
+          fontFace: mono,
+          fontSize: 13,
+          fit: "shrink",
+          margin: 0,
+          hyperlink: { url: draft.url },
+          color: grey,
+        })
+        s.addText(draft.title, {
+          x: 0.65,
+          y: 1.92,
+          w: 12,
+          h: 0.61,
+          fontFace: sans,
+          bold: true,
+          fontSize: 23,
+          fit: "shrink",
+          margin: 0,
+          color: ink,
+        })
+        s.addText(draft.copy, {
+          x: 0.65,
+          y: 2.66,
+          w: 12,
+          h: 1.7,
+          fontFace: sans,
+          fontSize: 19,
+          fit: "shrink",
+          margin: 0,
+          color: ink,
+          valign: "top",
+        })
+        s.addText(draft.faq, {
+          x: 0.65,
+          y: 4.49,
+          w: 12,
+          h: 1.05,
+          fontFace: sans,
+          fontSize: 17,
+          fit: "shrink",
+          margin: 0,
+          color: ink,
+          bold: true,
+        })
+        s.addText(draft.placement, {
+          x: 0.65,
+          y: 5.71,
+          w: 12,
+          h: 0.85,
+          fontFace: sans,
+          fontSize: 15,
+          fit: "shrink",
+          margin: 0,
+          color: grey,
+        })
+        s.addNotes([draft.url, draft.title, draft.copy, draft.faq, draft.placement].join("\n"))
+      })
+      continue
+    }
     const section = brief.sections.find((s) => s.id === key)
-    if (!section) continue
+    if (
+      !section ||
+      (key === "competitors" && section.lines.length === 1 && reader?.example && !brief.rivals?.length)
+    )
+      continue
     const notes = ["Журнал ответов KaliGEO за " + date, ...section.lines].join("\n")
     if (key === "audiences" && brief.audiences?.length) {
       bars("Где бренд появляется реже", brief.audiences.slice(0, 5), section.lines.at(-1)!, notes)
@@ -474,7 +750,7 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
       table.addNotes(notes)
       continue
     }
-    if (key === "landing-0") {
+    if (key === "landing-0" && !reader) {
       const pages = brief.sections.filter((r) => r.id.startsWith("landing-"))
       const summary = slide("Какие страницы подготовить")
       pages.forEach((v, i) => {
@@ -516,6 +792,154 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
         { x: 0.65, y: 6.06, w: 12, h: 0.42, fontFace: sans, fontSize: 15, color: grey, margin: 0 },
       )
       summary.addNotes(pages.map((v) => v.lines.join("\n")).join("\n\n"))
+      continue
+    }
+    if ((key.startsWith("publication-") || key.startsWith("alternative-")) && section.lines.length >= 7) {
+      const s = slide(section.title)
+      const [query, answer, ...rest] = section.lines
+      s.addText(query, {
+        x: 0.65,
+        y: 1.2,
+        w: 12,
+        h: 0.76,
+        fontSize: 19,
+        fontFace: sans,
+        bold: true,
+        fit: "shrink",
+        margin: 0,
+        color: ink,
+      })
+      s.addShape(deck.ShapeType.rect, {
+        x: 0.65,
+        y: 2.13,
+        w: 5.42,
+        h: 4.32,
+        fill: { color: ink },
+        line: { transparency: 100 },
+      })
+      s.addText("ОТВЕТ СИСТЕМЫ", {
+        x: 0.93,
+        y: 2.31,
+        w: 4.86,
+        h: 0.42,
+        fontSize: 13,
+        fontFace: mono,
+        color: lime,
+        margin: 0,
+      })
+      s.addText(answer, {
+        x: 0.93,
+        y: 2.91,
+        w: 4.86,
+        h: 3.26,
+        fontSize: 18,
+        fontFace: sans,
+        fit: "shrink",
+        margin: 0,
+        color: bone,
+        valign: "top",
+      })
+      const cut = rest.findIndex((l) => l.startsWith("Возможный критерий") || l.startsWith("Что может быть"))
+      const evidence = rest.slice(0, cut < 0 ? 2 : cut)
+      const links = evidence.filter((l) => /^https:\/\/\S+$/.test(l))
+      s.addText(evidence.filter((l) => !links.includes(l)).join("\n\n"), {
+        x: 6.48,
+        y: 2.1,
+        w: 6.12,
+        h: 3.43,
+        fontFace: sans,
+        fontSize: 17,
+        fit: "shrink",
+        margin: 0,
+        color: ink,
+        valign: "top",
+      })
+      links
+        .slice(0, 2)
+        .forEach((url, j) =>
+          s.addText("Открыть " + new URL(url).hostname, {
+            x: 6.48,
+            y: 5.58 + 0.42 * j,
+            w: 6.12,
+            h: 0.39,
+            fontFace: sans,
+            fontSize: 15,
+            margin: 0,
+            fit: "shrink",
+            hyperlink: { url },
+            color: ink,
+          }),
+        )
+      s.addNotes(notes)
+      const next = slide("Что проверить   /   " + section.title.split(" · ").at(-1))
+      const lines = rest.slice(evidence.length)
+      const weights = lines.map((l) => Math.ceil(l.length / 87) + 0.6)
+      const step = 5.1 / weights.reduce((a, b) => a + b, 0)
+      let top = 1.35
+      lines.forEach((l, i) => {
+        const h = step * weights[i]
+        next.addText(l, {
+          x: 0.68,
+          y: top,
+          w: 11.94,
+          h: h - 0.05,
+          fontSize: i === 0 ? 20 : 17,
+          bold: i === 0,
+          fontFace: sans,
+          fit: "shrink",
+          margin: 0,
+          color: i === lines.length - 1 ? grey : ink,
+        })
+        top += h
+      })
+      next.addNotes(notes)
+      continue
+    }
+    if (
+      key === "source-pages" ||
+      key === "brand-review" ||
+      key === "next-month" ||
+      key === "recheck" ||
+      key.startsWith("landing-")
+    ) {
+      const blocks: string[][] = [[]]
+      let size = 0
+      for (const line of section.lines) {
+        const units = Math.ceil(line.length / 83) + 0.7
+        if (size && size + units > 17) {
+          blocks.push([])
+          size = 0
+        }
+        blocks[blocks.length - 1].push(line)
+        size += units
+      }
+      blocks.forEach((block, i) => {
+        const detail = slide(
+          section.title + (blocks.length > 1 ? "   ·   " + (i + 1) + "/" + blocks.length : ""),
+        )
+        let y = 1.36
+        const units = block.map((l) => Math.ceil(l.length / 83) + 0.7)
+        const step = 5.1 / units.reduce((a, b) => a + b, 0)
+        block.forEach((l, j) => {
+          const link = /^https:\/\/\S+$/.test(l),
+            h = step * units[j]
+          detail.addText(link ? "Открыть источник · " + new URL(l).hostname : l, {
+            x: 0.68,
+            y,
+            w: 11.9,
+            h: h - 0.06,
+            fontFace: sans,
+            fontSize: units.length <= 3 ? 20 : 17,
+            fit: "shrink",
+            margin: 0.08,
+            color: ink,
+            bold: !i && !j,
+            ...(link ? { hyperlink: { url: l } } : {}),
+          })
+          y += h
+        })
+        detail.addNotes(notes)
+      })
       continue
     }
     const s = slide(section.title)
@@ -631,9 +1055,7 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
           ]
         : key === "identity"
           ? section.lines
-          : key === "content" || lead
-            ? section.lines.slice(0, 3)
-            : section.lines
+          : section.lines
     const weight = lines.map((l) => Math.max(1, Math.ceil(l.length / (lead ? 60 : 88))) + 0.65)
     const total = weight.reduce((a, b) => a + b, 0)
     let top = 1.4
