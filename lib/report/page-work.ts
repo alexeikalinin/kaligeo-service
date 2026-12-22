@@ -1,3 +1,4 @@
+import type { Editorial } from "./editorial"
 import type { BriefSection } from "./decision-brief"
 
 type Document = { url: string; text: string }
@@ -7,6 +8,7 @@ export function pageWork(
   docs: Document[],
   samples: Sample[],
   limit: number,
+  edits: Editorial[] = [],
 ): BriefSection[] {
   const safe = docs.filter((doc) => {
     try {
@@ -55,6 +57,22 @@ export function pageWork(
       ],
     })
   }
+  // Reuse a reviewed draft only when both the measured question and its source are still present.
+  for (const edit of edits) {
+    const draft = edit.draft
+    const question = weak.find(q => q.query === edit.focus?.query)
+    const doc = safe.find(d => d.url === draft?.url)
+    if (!draft?.evidence || !doc || !question || !edit.due || !draft.copy || !draft.heading) continue
+    const example = draft.copy.match(/^.{60,240}?[.!?](?=\s|$)/u)?.[0] ?? draft.heading
+    task(
+      question, doc, draft.heading, draft.evidence,
+      "Редактор · до " + edit.due + ". " + draft.gap,
+      example + " Полный текст и FAQ — в разделе разбора этой страницы.",
+      "Проверьте на странице заголовок «" + draft.heading +
+        "» и ответ на вопрос клиента. Сохраните дату и первую фразу опубликованного блока в журнале.",
+    )
+  }
+  if (result.length >= limit) return result
   // Prefer complete, attributable passages. Keep product codes intact across languages.
   const normalize = (text: string): string[] => text.toLowerCase().match(/[\p{L}\d]+/gu) ?? []
   const stems = (text: string) => [
@@ -170,9 +188,8 @@ export function pageWork(
         ? "«" +
           phrase +
           ". Перед оформлением уточните, что входит в эту сумму. Опишите вашу задачу, чтобы мы могли проверить условия и согласовать итоговую стоимость»."
-        : "«" +
-          phrase +
-          ". Если вы выбираете между несколькими вариантами, сообщите, что для вас важно. Уточните у нас условия и порядок оформления до принятия решения»."
+        : "Вопрос для FAQ — «" + q.query + "». Сверьте ответ с фрагментом «" + phrase +
+          "». Добавьте конкретное условие и пример. Перед публикацией подтвердите факты."
     task(
       q,
       doc,

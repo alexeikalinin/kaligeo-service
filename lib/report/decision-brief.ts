@@ -1,3 +1,4 @@
+import { editorialOf, itemsOf } from "./editorial"
 import { mentionDelta } from "../analysis/mention-delta"
 import { monthlyDetails, movement, pairMonthlyAnswers, signed, type Movement } from "./monthly-comparison"
 import { advancedPlan, bestHeading, rankNeeds, type CommercialInput } from "./advanced-plan"
@@ -438,11 +439,13 @@ export function decisionBrief(
     total: g.answers.length,
   }))
   const ranked = config.hasAnalysisAgent ? rankNeeds(samples, commercial) : []
+  const reviewed = tier === "ADVANCED" || tier === "MONITOR_AGENT" ? editorialOf(snapshot) : undefined
   const work = pageWork(
     job.websiteUrl ?? "",
     (snapshot as { sourceDocuments?: { url: string; text: string }[] }).sourceDocuments ?? [],
     ranked.length ? ranked.flatMap((g) => g.items) : samples,
     config.hasAnalysisAgent ? 3 : config.hasActionPlan ? 2 : 1,
+    reviewed ? itemsOf(reviewed) : [],
   )
   const workPriority = (t: BriefSection) =>
     ranked.findIndex((g) => g.items.some((q) => t.lines[0].startsWith("«" + q.query + "»")))
