@@ -271,6 +271,42 @@ export function ScoreHero({
                 Скачать PPTX
               </a>
             )}
+            {jobId && reportToken && (
+              <a
+                href={`/api/report/${jobId}/download-pptx?token=${reportToken}&view=executive`}
+                download
+                style={{
+                  padding: "10px 18px",
+                  borderRadius: "var(--radius-md)",
+                  background: "var(--bone-2)",
+                  color: "var(--ink-2)",
+                  border: "1px solid var(--rule)",
+                  fontSize: "13px",
+                  fontWeight: 500,
+                  textDecoration: "none",
+                }}
+              >
+                Для руководителя · PPTX
+              </a>
+            )}
+            {jobId && reportToken && (
+              <a
+                href={`/api/report/${jobId}/download-pptx?token=${reportToken}&format=xlsx`}
+                download
+                style={{
+                  padding: "10px 18px",
+                  borderRadius: "var(--radius-md)",
+                  background: "var(--bone-2)",
+                  color: "var(--ink-2)",
+                  border: "1px solid var(--rule)",
+                  fontSize: "13px",
+                  fontWeight: 500,
+                  textDecoration: "none",
+                }}
+              >
+                Задачи · Excel
+              </a>
+            )}
           </div>
         </div>
       </div>

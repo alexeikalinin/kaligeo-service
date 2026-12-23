@@ -1,3 +1,5 @@
+import {assess,articles} from "./editorial-review"
+import {depth} from "./paid-series"
 import { research } from "./external-publications"
 import { peerSignals } from "../report/peer-evidence"
 import type { AuditJob } from "@prisma/client"
@@ -76,7 +78,7 @@ export function localPages(site: URL, links: string[]) {
       result.push(u.href)
     } catch {}
   }
-  return result.slice(0,32)
+  return result.slice(0,120)
 }
 export async function automaticEditorial(job: AuditJob, sources: string[], validation = false) {
   if (
@@ -87,7 +89,7 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
     !["BASIC", "STANDARD", "ADVANCED", "MONITOR_START", "MONITOR_PRO", "MONITOR_AGENT"].includes(job.tier)
   )
     return
-  const fingerprint = analysisFingerprint([6, job.tier, job.id, job.websiteUrl, job.baselineJobId])
+  const fingerprint = analysisFingerprint([7, job.tier, job.id, job.websiteUrl, job.baselineJobId])
   return cachedAnalysisStage<Editorial>(job.id, "editorial", fingerprint, async () => {
     const recurring = job.tier.startsWith("MONITOR_") && !!job.baselineJobId
     const select = {
@@ -112,6 +114,7 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
         })
       : null
     const scope = scopeFor(job.tier)
+    const limits=depth(job.tier)
     const previous = editorialOf(prior?.analysisSnapshot)
     const old = previous ? [previous, ...(previous.more ?? [])] : []
     const site = new URL(job.websiteUrl)
@@ -137,8 +140,8 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
         version: 1,
         note: "Не удалось прочитать HTML страницы. Проверьте адрес и разрешение обхода в robots.txt.",
       }
-    const publications = job.tier === "ADVANCED" || job.tier === "MONITOR_AGENT"
-      ? research({ ...current, id: job.id }, site.href, job.competitors, job.companyName)
+    const publications = current.queryResults?.length
+      ? research({ ...current, id: job.id }, site.href, job.competitors, job.companyName,undefined,limits.publications)
           .catch(() => undefined)
       : undefined
     const pages = [own],
@@ -146,11 +149,11 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
       visited = new Set([site.href])
     const collect = async () => {
       const preferred = old.flatMap((x) => (x.draft ? [x.draft.url] : []))
-      for (let attempt = 0; attempt < 14 && pages.length < scope.pages; ) {
-        const priority=(u:string)=>preferred.includes(u)?0:/\/(?:services?|products?|solutions?|catalog|uslugi|pricing|tariffs?|услуги|каталог)(?:[/.]|$)/i.test(decodeURI(u))?1:/\/(?:blog|news)\/?$/i.test(u)?3:2
+      for (let attempt = 0; attempt < scope.pages*2 && pages.length < scope.pages; ) {
+        const priority=(u:string)=>preferred.includes(u)?0:/\/(?:services?|products?|solutions?|catalog|uslugi|pricing|tariffs?|услуги|каталог)(?:[/.]|$)/i.test(new URL(u).pathname)?1:/\/(?:blog|news)\/?$/i.test(u)?3:2
         const urls = localPages(site, [...preferred, ...links]).sort((a,b)=>priority(a)-priority(b))
           .filter((u) => !visited.has(u))
-          .slice(0, Math.min(3, scope.pages - pages.length, 14 - attempt))
+          .slice(0, Math.min(3, scope.pages - pages.length, scope.pages*2 - attempt))
         if (!urls.length) break
         attempt += urls.length
         urls.forEach((u) => visited.add(u))
@@ -288,14 +291,14 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
                 ? " Потеряно упоминаний при повторном замере — " + progress.dropped + "."
                 : "")
             : "Проверьте соответствие текста задаче посетителя."
-        return {
+        return await assess({
           version: 1 as const,
           draft,
           focus,
           reason,
           weight,
           ...(recurring ? { check: monthlyCheck(doc, before), previous: before?.draft?.heading } : {}),
-        }
+        })
       } catch {
         console.warn("[editorial] draft unavailable", job.id)
       }
@@ -311,23 +314,24 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
       results.push(row)
       return true
     }
-    for (let i = 0; i < tasks.length; i += 3) {
-      const batch = tasks.slice(i, i + 3)
+    for (let i = 0; i < tasks.length && results.length<limits.drafts; ) {
+      const batch = tasks.slice(i, i + Math.min(3,limits.drafts-results.length))
+      i+=batch.length
       const rows = await Promise.all(batch.map((t) => generate(t)))
       rows.forEach((row, index) => {
         if (!add(row)) pending.push(batch[index])
       })
     }
     // Retry only missing blocks, keeping the same evidence and audit budget.
-    for (const task of pending.slice(0, 3)) add(await generate(task, true))
+    for (const task of pending.slice(0, Math.min(3,limits.drafts-results.length))) add(await generate(task, true))
     const compared = new Set(results.flatMap((x) => x.draft?.peers.map((p) => host(p.url)) ?? [])).size
-    const plan = { ...scope, compared, reviewed: pages.length }
+    const plan = { ...scope,drafts:limits.drafts, compared, reviewed: pages.length }
     schedule(results, site.href, new Date(), scope.days)
     const note = [
       pages.length < scope.pages
         ? "Доступных уникальных страниц меньше лимита тарифа. Учитываем только открытый HTML."
         : "",
-      results.length < pages.length
+      results.length < Math.min(limits.drafts,pages.length)
         ? "Часть текстов не прошла проверку или недоступна. Повторите разбор в кабинете."
         : "",
       compared < scope.peers ? "Для расширения сравнения укажите прямые адреса альтернатив в кабинете." : "",
@@ -337,6 +341,7 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
     ]
       .filter(Boolean)
       .join(" ")
-    return { ...results[0], ...(publications ? { publications: await publications } : {}), version: 1, more: results.slice(1), plan, note }
+    const topics=[...new Set(tasks.flatMap(t=>t.focus?[t.focus.query]:[]))].slice(0,limits.topics)
+    return { ...results[0], articles:await articles(results,job.tier),topics, ...(publications ? { publications: await publications } : {}), version: 1, more: results.slice(1), plan, note }
   })
 }

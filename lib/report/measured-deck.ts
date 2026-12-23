@@ -669,7 +669,9 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
     "repeat",
     "versions",
   ]
+  let sectionsShown=0
   for (const key of new Set(order)) {
+    if(data.executive && (!["change","movement","implementation-test","repeat-change","repeat-panel","online-control","decisions","audiences","competitors","result","next-month","plan","native-links"].includes(key)||sectionsShown>=10))continue
     if (key === "drafts") {
       reader?.drafts.forEach((draft, i) => {
         const s = slide("Текст для согласования   /   " + (i + 1))
@@ -742,6 +744,7 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
       (key === "competitors" && section.lines.length === 1 && reader?.example && !brief.rivals?.length)
     )
       continue
+    sectionsShown++
     const notes = ["Журнал ответов KaliGEO за " + date, ...section.lines].join("\n")
     if (key === "implementation-test") {
       const test = slide(section.title)

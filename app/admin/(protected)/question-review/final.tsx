@@ -1,3 +1,4 @@
+import {qualityControl} from "@/lib/report/quality-control"
 import {decisionBrief} from "@/lib/report/decision-brief"
 import {ReleaseControls} from "./release-controls"
 import {cookies} from "next/headers"
@@ -20,6 +21,7 @@ async function decide(id:string,revision:number,data:FormData){
  try{
  await prisma.$transaction(async tx=>{
   const job=await tx.auditJob.findUniqueOrThrow({where:{id},include:{queryResults:true,report:true}})
+  if(approve&&qualityControl(job.analysisSnapshot)?.critical.length)throw Error("verify")
   const old=draftWithDomains(job)
   if(job.market!=="by"||job.status!=="GENERATING_REPORT"||!job.report||old?.state!=="pending"||revision!==old.revision)throw Error("stale")
   const sources=Object.fromEntries(old.candidates.flatMap(c=>{
@@ -49,12 +51,14 @@ export default async function Final({id,invalid,saved}:{id:string;invalid?:strin
  const r=draftWithDomains(job)
  if(!r||r.state!=="pending")return <a href={"/admin/jobs/"+id}>К статусу отправки</a>
  const a=basicAnalysisForJob(job)
+ const gate=qualityControl(job.analysisSnapshot)
  const brief=decisionBrief(job,reportDelivery(job).payload)
  return <main className="mx-auto max-w-4xl space-y-5 pb-20">
  <a href="/admin">← Все заявки</a>
  <h1 className="text-2xl font-bold">3 из 3 · Отчёт до отправки</h1>
  <p>{jobLabel(id,job.createdAt)} · {job.companyName} · {job.tier} · {job.clientEmail}</p>
  <p className="bg-amber-50 rounded-xl p-4">Клиент ещё не получил отчёт. Проверьте ответы, сохраните правки и откройте предпросмотр.</p>
+ {gate&&<aside className="rounded border p-4"><strong>Полнота проверки · {gate.score}/100</strong>{[...gate.critical,...gate.issues].map(x=><p key={x}>{x}</p>)}{gate.critical.length>0&&<b>Отправка заблокирована</b>}</aside>}
  {invalid&&<p role="alert">Отправка остановлена. Проверьте адреса конкурентов, сохраните правки и подтвердите актуальную версию. Допускаются до трёх разных сайтов HTTPS.</p>}
  {saved&&<p role="status">Черновик сохранён. Проверьте версию {r.revision} перед отправкой.</p>}
  {brief?.limitations.length?<aside className="rounded border border-amber-400 p-4"><strong>Проверить до выдачи</strong>{brief.limitations.map(item=><p key={item}>{item}</p>)}</aside>:null}

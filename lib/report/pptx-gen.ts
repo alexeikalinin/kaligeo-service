@@ -48,6 +48,7 @@ type CompetitorEntry = {
 }
 
 export interface PptxReportData {
+  executive?:boolean
   brief?:import("./decision-brief").DecisionBrief
   semanticUnavailable?:boolean
   historical?:boolean

@@ -126,6 +126,7 @@ it.for(["MONITOR_START", "MONITOR_PRO", "MONITOR_AGENT"] as const)(
     )
     vi.stubEnv("ADMIN_SESSION_TOKEN", "fixture-owner")
     vi.stubEnv("TECHNICAL_AUDIT_ENABLED", "false")
+    vi.stubEnv("PAID_INSIGHTS_DISABLED","true")
     vi.useFakeTimers({ toFake: ["Date"] })
     const start = Date.now(),
       day = (n: number) => vi.setSystemTime(start + n * 86400000)

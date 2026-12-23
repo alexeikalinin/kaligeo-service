@@ -504,6 +504,8 @@ export function MeasuredReport({
             ))}
           </>,
         )}
+      {sections.filter(s=>["repeat-panel","repeat-change","online-control","native-links","claim-check","crawl-summary","media-actions"].includes(s.id)||s.id.startsWith("search-")||s.id.startsWith("cited-proof-")).map(s=>page("Проверка данных",group(s.id),s.id))}
+      {sections.filter(s=>s.id.startsWith("topic-map-")||s.id.startsWith("copy-article-")).map(s=>page("Контент для согласования",group(s.id),s.id))}
       {!!by("baseline").length && page("Мониторинг", group("baseline"))}
       {!!by("change").length &&
         page(

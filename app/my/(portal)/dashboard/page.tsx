@@ -1,3 +1,4 @@
+import {panelProgress} from "@/lib/report/panel-progress"
 import { AuditFailureNotice } from "@/components/audit-failure-notice"
 import { Metadata } from "next"
 import { redirect } from "next/navigation"
@@ -182,6 +183,8 @@ export default async function DashboardPage() {
             }}
           >
             {jobs.map((job, i) => {
+              const baseline=job.baselineJobId&&job.subscriptionId?jobs.find(b=>b.id===job.baselineJobId&&b.subscriptionId===job.subscriptionId&&b.websiteUrl===job.websiteUrl):undefined
+              const progress=panelProgress(job.analysisSnapshot,baseline?.analysisSnapshot)
               const score = job.report?.overallScore ?? 0
               const prevScore = jobs.slice(i + 1).find((older) => older.tier===job.tier && older.subscriptionId===job.subscriptionId && older.websiteUrl.replace(/\/$/, "") === job.websiteUrl.replace(/\/$/, ""))?.report?.overallScore ?? null
               const d = !job.subscriptionId && prevScore !== null ? score - prevScore : null
@@ -197,7 +200,14 @@ export default async function DashboardPage() {
                   tier={job.tier}
                   completedAt={job.completedAt}
                   isLatest={i === 0}
-                /><Link href={`/my/audits/${job.id}?chat=1`} className="inline-block px-5 pb-3 underline text-sm">AI-консультант и история переписки →</Link></div>
+                />
+                {progress&&<div className="px-5 pb-3 text-sm">
+                  <p><strong>Устойчивость ответов</strong> · по {progress.trials} замера на вопрос и модель</p>
+                  <p>Полных серий — {progress.full} из {progress.expected}. В {progress.mixed} из них бренд называли только иногда.</p>
+                  {progress.matched>0&&<p>Из {progress.matched} сопоставимых серий чаще называли бренд в {progress.up}, реже — в {progress.down}. Остальные без изменения.</p>}
+                  <a className="underline" href={`/api/report/${job.id}/download-pptx?token=${job.reportToken}&format=xlsx`}>Задачи, источники и повторы в Excel</a>
+                </div>}
+                <Link href={`/my/audits/${job.id}?chat=1`} className="inline-block px-5 pb-3 underline text-sm">AI-консультант и история переписки →</Link></div>
               )
             })}
           </div>

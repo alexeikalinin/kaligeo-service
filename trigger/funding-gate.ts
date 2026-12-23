@@ -23,7 +23,7 @@ export async function fundedPlatforms(
       minutes +
       " мин."
     const changed = await prisma.auditJob.updateMany({
-      where: { id: jobId, status: { in: ["PENDING", "GENERATING_QUERIES", "EXECUTING_QUERIES"] } },
+      where: { id: jobId, status: { in: ["PENDING", "GENERATING_QUERIES", "EXECUTING_QUERIES", "ANALYZING"] } },
       data: { errorMessage: note },
     })
     if (!changed.count) throw new FundingRunStopped()
@@ -39,7 +39,7 @@ export async function fundedPlatforms(
     if (
       !current ||
       current.errorMessage !== note ||
-      !["PENDING", "GENERATING_QUERIES", "EXECUTING_QUERIES"].includes(current.status)
+      !["PENDING", "GENERATING_QUERIES", "EXECUTING_QUERIES", "ANALYZING"].includes(current.status)
     )
       throw new FundingRunStopped()
   }

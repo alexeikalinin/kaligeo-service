@@ -36,11 +36,12 @@ export interface AnswerMeasurementRecord {
  sourceEvidence:SourceEvidence
 }
 
-export async function measureResponse(jobId:string,platform:string,query:string,trial=0,runKey="audit"){
+export async function measureResponse(jobId:string,platform:string,query:string,trial=0,runKey="audit",purpose?:"paid-panel"){
  if(typeof jobId!=="string"||!jobId.trim()||typeof query!=="string"||!query.trim()||typeof runKey!=="string"||!runKey.trim()||!Number.isInteger(trial)||trial<0)throw new Error("Invalid measurement identity")
  const search=isSearchPlatform(platform)
- const persisted=journalEnabled()
- if(search&&(process.env.SEARCH_PILOT_ENABLED!=="true"||!persisted||!runKey.startsWith("search:")))throw new Error("Search requires an enabled isolated pilot journal")
+ const paid=purpose==="paid-panel"&&((runKey==="paid-v1"&&!search&&trial>0&&trial<=4)||(runKey==="search:paid-v1"&&search&&trial===0&&platform.startsWith("OPENAI_SEARCH_")))
+ const persisted=journalEnabled()||paid
+ if(search&&!paid&&(process.env.SEARCH_PILOT_ENABLED!=="true"||!persisted||!runKey.startsWith("search:")))throw new Error("Search requires an enabled isolated pilot journal")
  const aiClient=search?SEARCH_AI_CLIENTS[platform]:AI_CLIENTS[platform]
  if(!aiClient)throw new Error("Unknown platform")
  // A paid text-only request cannot establish the response contract. Fail before spending.

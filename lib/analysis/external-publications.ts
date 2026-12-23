@@ -46,7 +46,7 @@ function external(raw: string, domains: string[], brands: string[]) {
     return false
   }
 }
-export function targets(job: Panel, site: string, names: string[], client: string) {
+export function targets(job: Panel, site: string, names: string[], client: string, limit=8) {
   const cards = (job.analysisSnapshot as { questionCards?: QuestionCard[] } | null)?.questionCards
   const questions = new Set(
     (Array.isArray(cards) ? cards : [])
@@ -128,7 +128,7 @@ export function targets(job: Panel, site: string, names: string[], client: strin
       seen.add(h)
       return true
     })
-    .slice(0, 8)
+    .slice(0, Math.min(50,limit))
     .map((r) => ({ ...r, frequency: frequency.get(r.url)! }))
 }
 export async function readPublication(url: string) {
@@ -236,8 +236,9 @@ export async function research(
   names: string[],
   client: string,
   read = readPublication,
+  limit=8,
 ): Promise<Findings> {
-  const list = targets(job, site, names, client)
+  const list = targets(job, site, names, client,limit)
   const result: Findings = { attempted: list.length, opened: 0, items: [] }
   const seen = new Set<string>()
   for (let i = 0; i < list.length; i += 4) {
@@ -247,7 +248,7 @@ export async function research(
       if (!doc) return
       result.opened++
       const item = matchPublication(batch[k], doc, names, client)
-      if (item && !seen.has(doc.hash) && result.items.length < 3) {
+      if (item && !seen.has(doc.hash) && result.items.length < (limit===8?3:limit)) {
         seen.add(doc.hash)
         result.items.push(item)
       }

@@ -1,3 +1,8 @@
+import {inspectSources} from "../lib/analysis/cited-comparison"
+import {qualityControl} from "../lib/report/quality-control"
+import {searchBrief} from "../lib/analysis/search-brief"
+import {depth} from "../lib/analysis/paid-series"
+import {collectPanel} from "./steps/repeat-panel"
 import {fundedPlatforms,FundingRunStopped} from "./funding-gate"
 import {automaticEditorial} from "../lib/analysis/automatic-editorial"
 import {editorialOf} from "../lib/report/editorial"
@@ -75,7 +80,7 @@ export interface AuditPayload {
 
 export const auditPipeline = task({
   id: "audit-pipeline",
-  maxDuration: 3600,
+  maxDuration: 7200,
   retry: { maxAttempts: 2 },
 
   run: async (payload: AuditPayload) => {
@@ -434,10 +439,19 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     }
     if (coverage.some(c => c.missing.length)) throw new Error(`Incomplete audit: ${coverage.filter(c => c.missing.length).map(c => `${c.platform}: missing ${c.missing.length}/${c.expected}`).join("; ")}`)
 
+    const enhanced=!validation&&job.source!=="trial"&&job.source!=="qa-acceptance"&&!!(job.paidAt||job.subscriptionId)&&process.env.PAID_INSIGHTS_DISABLED!=="true"
     const technicalJob=await prisma.auditJob.findUniqueOrThrow({where:{id:jobId},select:{analysisSnapshot:true}})
     let technicalAudit=(technicalJob.analysisSnapshot as {technicalAudit?:TechnicalSiteAudit}|null)?.technicalAudit
-    if(process.env.TECHNICAL_AUDIT_ENABLED==="true"&&!technicalAudit){
-      technicalAudit=await auditTechnicalSite(job.websiteUrl)
+    if(enhanced){
+      const repeat=await collectPanel(job,queries,expectedPlatforms,questionCards,storedResults,technicalJob.analysisSnapshot)
+      const documents=(technicalJob.analysisSnapshot as {sourceDocuments?:{url:string;text:string}[]}|null)?.sourceDocuments??[]
+      const own=documents.filter(d=>{try{return new URL(d.url).origin===new URL(job.websiteUrl).origin&&typeof d.text==="string"}catch{return false}}).map(d=>d.text)
+      const [search,comparisons]=await Promise.all([searchBrief(job,repeat).catch(()=>[]),cachedAnalysisStage(jobId,"cited-comparison",analysisFingerprint([repeat.sources,job.tier,own]),()=>inspectSources(repeat,job.websiteUrl,job.tier,own))])
+
+      await prisma.$executeRaw`UPDATE "AuditJob" SET "analysisSnapshot"=COALESCE("analysisSnapshot",'{}'::jsonb)||${JSON.stringify({searchInsights:search,sourceComparisons:comparisons})}::jsonb WHERE id=${jobId}`
+    }
+    if((enhanced||process.env.TECHNICAL_AUDIT_ENABLED==="true")&&!technicalAudit){
+      technicalAudit=await auditTechnicalSite(job.websiteUrl,enhanced?depth(job.tier).crawl:8)
       await prisma.$executeRaw`UPDATE "AuditJob" SET "analysisSnapshot"=COALESCE("analysisSnapshot",'{}'::jsonb)||${JSON.stringify({technicalAudit})}::jsonb WHERE id=${jobId}`
     }
 
@@ -579,7 +593,8 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     })
     /* eslint-enable @typescript-eslint/no-explicit-any */
 
-    await automaticEditorial({...job,competitors:[...new Set([...submittedCompetitors,...job.competitors])]}, allResults.flatMap(r=>r.sources), validation)
+    const comparisonUrls=(citationJob.analysisSnapshot as {sourceComparisons?:{url:string}[]}|null)?.sourceComparisons?.map(c=>c.url)??[]
+    await automaticEditorial({...job,competitors:[...new Set([...submittedCompetitors,...job.competitors]) ]}, [...comparisonUrls,...allResults.flatMap(r=>r.sources)], validation)
     if(config.hasRagSources && !validation){
       try{
         const {buildPdfData}=await import("../lib/report/pdf-data")
@@ -592,7 +607,9 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
         }
       }catch{console.warn("[audit] cited pages unavailable",jobId)}
     }
-    if(hold){
+    const gate=enhanced?qualityControl((await prisma.auditJob.findUniqueOrThrow({where:{id:jobId},select:{analysisSnapshot:true}})).analysisSnapshot):undefined
+    if(hold||(job.market==="by"&&gate?.needsReview)){
+      if(!hold)candidates.push(...candidatesForReview(competitorMatrix,scopedResults,businessMap,job.companyName))
       const review:FinalReview={state:"pending",candidates,sources:{},summary:"",actions:[],revision:0}
       await prisma.$executeRaw`UPDATE "AuditJob" SET status='GENERATING_REPORT',"updatedAt"=NOW(),"analysisSnapshot"=jsonb_set(COALESCE("analysisSnapshot",'{}'::jsonb),'{finalReview}',${JSON.stringify(review)}::jsonb) WHERE id=${jobId}`
       await notifyReviewReady(jobId,"report",jobId,job.companyName,"by",job.createdAt).catch(console.error)

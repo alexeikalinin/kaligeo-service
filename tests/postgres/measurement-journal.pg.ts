@@ -355,3 +355,32 @@ it("replays answer provenance after passport clock changes and rejects altered p
  expect((await prisma.auditJob.findUniqueOrThrow({where:{id:"pg-job"}})).analysisSnapshot).toEqual(before)
  expect(await prisma.queryResult.count({where:{jobId:"pg-job"}})).toBe(1)
 })
+
+it("isolates paid repeats, reuses their observations and leaves the primary panel untouched",async()=>{
+ const {measureResponse}=await import("@/lib/analysis/measure-response")
+ const provider=vi.spyOn(AI_CLIENTS.CHATGPT,"queryMeasured").mockResolvedValue({response:"Brand",metadata:answer.evidence.responseMetadata,citations:[]})
+ try{
+ const ask=(trial:number)=>measureResponse("pg-job","CHATGPT","Which seller?",trial,"paid-v1","paid-panel")
+ await ask(1);await ask(1);await ask(2)
+ expect(provider).toHaveBeenCalledTimes(2)
+ expect(await prisma.measurementObservation.count({where:{jobId:"pg-job",runKey:"paid-v1"}})).toBe(2)
+ expect(await prisma.queryResult.count({where:{jobId:"pg-job"}})).toBe(0)
+ }finally{provider.mockRestore()}
+})
+
+it("measures a paid question twice and saves web evidence separately from the original answer",async()=>{
+ const {collectPanel}=await import("@/trigger/steps/repeat-panel")
+ const {SEARCH_AI_CLIENTS}=await import("@/lib/ai-clients/search-clients")
+ const query="Где заказать букет?"
+ const base=vi.spyOn(AI_CLIENTS.CHATGPT,"queryMeasured").mockResolvedValue({response:"Other",metadata:answer.evidence.responseMetadata})
+ const web=vi.spyOn(SEARCH_AI_CLIENTS.OPENAI_SEARCH_BY_RU,"queryMeasured").mockResolvedValue({response:"Brand",metadata:answer.evidence.responseMetadata,citations:["https://source.by/"],searchExecution:{status:"completed"} as never})
+ try{
+ const ask=()=>collectPanel({id:"pg-job",tier:"BASIC",market:"by"},[query],["CHATGPT"],[{query,decision:"accept",mentionRule:{metric:"seller",names:["Brand"]}} as never],[{id:"fixture",platform:"CHATGPT",query,response:"Brand"}],{})
+ const result=await ask()
+ expect(result.cells[0]).toMatchObject({count:2,hits:1,complete:true})
+ expect(result.online[0]).toMatchObject({count:1,hits:1})
+ expect(result.sources).toEqual([{url:"https://source.by/",count:1,query}])
+ expect(await ask()).toEqual(result)
+ expect(base).toHaveBeenCalledTimes(1);expect(web).toHaveBeenCalledTimes(1)
+ }finally{base.mockRestore();web.mockRestore()}
+})

@@ -59,9 +59,9 @@ import { localPages } from "../../lib/analysis/automatic-editorial"
 import { scopeFor, schedule, itemsOf, summaryOf } from "../../lib/report/editorial"
 describe("paid page plans", () => {
   it.each([
-    ["BASIC", "MONITOR_START", 1, 2, 7],
-    ["STANDARD", "MONITOR_PRO", 3, 3, 30],
-    ["ADVANCED", "MONITOR_AGENT", 7, 5, 90],
+    ["BASIC", "MONITOR_START", 5, 3, 30],
+    ["STANDARD", "MONITOR_PRO", 15, 5, 60],
+    ["ADVANCED", "MONITOR_AGENT", 40, 10, 90],
   ] as const)("keeps %s in sync with %s", (tier, sub, pages, peers, days) => {
     expect(scopeFor(tier)).toEqual({ pages, peers, days })
     expect(scopeFor(sub)).toEqual(scopeFor(tier))

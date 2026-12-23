@@ -40,9 +40,9 @@ describe("paid page pipeline", () => {
   })
   it.each(["ADVANCED", "MONITOR_AGENT"])("retries only the failed block for %s", async (tier) => {
     const result = await automaticEditorial({ ...job, tier } as AuditJob, [])
-    expect(result?.plan).toMatchObject({ reviewed: 7, compared: 5 })
-    expect(itemsOf(result!)).toHaveLength(7)
-    expect(fixture.calls).toHaveLength(8)
+    expect(result?.plan).toMatchObject({ reviewed: 8, compared: 5 })
+    expect(itemsOf(result!)).toHaveLength(8)
+    expect(fixture.calls).toHaveLength(9)
     expect(fixture.calls.at(-1)).toBe("https://site.by/a")
   })
   it("does not pad the plan with duplicates", async () => {

@@ -23,7 +23,7 @@ export async function GET(
   if (!job || !job.report) {
     return NextResponse.json({ error: "Отчёт не найден" }, { status: 404 })
   }
-  if (job.reportToken !== token) {
+  if (!token || job.reportToken !== token) {
     return NextResponse.json({ error: "Неверный токен" }, { status: 403 })
   }
 
@@ -35,6 +35,10 @@ export async function GET(
   const preparedJob=await prepareReportJob(job)
   const delivery=reportDelivery(preparedJob)
   if(delivery.payload.state==="partial")return NextResponse.json({error:"incomplete_measurement",payload:delivery.payload},{status:409,headers:exportHeaders(delivery.payload.fingerprint)})
+  if(req.nextUrl.searchParams.get("format")==="xlsx"){
+    const {workbook}=await import("@/lib/report/workbook")
+    return new NextResponse(new Uint8Array(await workbook(preparedJob.analysisSnapshot)),{headers:{...exportHeaders(delivery.payload.fingerprint),"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":attachmentHeader("kaligeo-tasks.xlsx","kaligeo-tasks.xlsx")}})
+  }
   const report = {...job.report,...delivery.projection}
 
   type PS = { platform: string; score: number; mentionCount: number; totalQueries: number; citationRate: number }
@@ -49,7 +53,7 @@ export async function GET(
     "90d"?: AI[]
   }
 
-  const buffer = await generatePptx({semanticUnavailable:delivery.payload.state!=="historical",historical:delivery.payload.state==="historical",measurementNotes:delivery.notes,market:job.market as Market,
+  const buffer = await generatePptx({executive:req.nextUrl.searchParams.get("view")==="executive",semanticUnavailable:delivery.payload.state!=="historical",historical:delivery.payload.state==="historical",measurementNotes:delivery.notes,market:job.market as Market,
     brief:decisionBrief(preparedJob,delivery.payload,{current:preparedJob,previous:job.baselineJob}),
     basicAnalysis:basicAnalysisForJob(preparedJob,delivery.payload),
     companyName: job.companyName,

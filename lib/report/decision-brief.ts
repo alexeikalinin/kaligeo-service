@@ -1,3 +1,5 @@
+import {evidenceActions} from "./evidence-actions"
+import {repeatSections,type RepeatPanel} from "../analysis/paid-series"
 import { implementationTest } from "./implementation-test"
 import { readerSummary, type ReaderSummary } from "./reader-summary"
 import { evidenceLines, peerCounts } from "./peer-evidence"
@@ -447,12 +449,16 @@ export function decisionBrief(
   }))
   const ranked = config.hasAnalysisAgent ? rankNeeds(samples, commercial) : []
   const reviewed = editorialOf(snapshot)
-  if ((tier === "ADVANCED" || tier === "MONITOR_AGENT") && reviewed?.publications && job.id) {
+  sections.push(...evidenceActions(snapshot,job.websiteUrl??"",snapshot.questionCards,job.queryResults??[],reviewed))
+  if (reviewed?.publications && job.id) {
     const prior = month ? series?.previous : undefined
     const baseline = prior?.queryResults ? {id: prior.id, analysisSnapshot:prior.analysisSnapshot, queryResults:prior.queryResults} : undefined
     for (const section of publicationSections({id:job.id,analysisSnapshot:job.analysisSnapshot,queryResults:rows},reviewed.publications,job.companyName,baseline))
       add(section.id,section.title,section.lines)
   }
+  const topics=reviewed?.topics??[]
+  for(let offset=0;offset<topics.length;offset+=5)add("topic-map-"+offset,"Какие вопросы раскрыть в публикациях",topics.slice(offset,offset+5).map((q,i)=>(offset+i+1)+". "+q))
+  for(const [i,article]of (reviewed?.articles??[]).entries())add("copy-article-"+i,"Черновик для согласования",[article.title,...article.paragraphs,"Страница для ссылки · "+article.url])
   const comparisons = reviewed ? itemsOf(reviewed).slice(0,scopeFor(tier).pages) : []
   const contrasted = new Set<string>()
   for (const edit of comparisons) {
@@ -518,6 +524,9 @@ export function decisionBrief(
   sections.push(...work)
   const experiment=implementationTest(groups,work,comparisons,month?series?.previous?.queryResults:undefined)
   if(experiment)sections.push(experiment)
+  for(const entry of (snapshot as {searchInsights?:BriefSection[]}).searchInsights??[])sections.push(entry)
+  const panelOf=(s:unknown)=>(s as {analysisStages?:{repeats?:{value?:RepeatPanel}}}|null)?.analysisStages?.repeats?.value
+  sections.push(...repeatSections(panelOf(snapshot),month?panelOf(series?.previous?.analysisSnapshot):undefined))
   if (example) {
     const gap = example.hits.length === 0
     const target = example.card.query
