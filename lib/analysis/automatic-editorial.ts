@@ -54,6 +54,8 @@ export function monthlyCheck(own: DocumentSample, previous: Editorial | undefine
   if (!prior || prior.url !== own.url) return "Нет сопоставимого разбора этой страницы за предыдущий период."
   if (prior.hash === own.hash)
     return "Текст и заголовки не изменились. Публикация прошлого блока не подтверждена."
+  if (own.fullCopyFound)
+    return "На странице найден весь предложенный основной текст. Отдельно проверьте заголовок и FAQ. Дату публикации подтвердите в журнале."
   return own.previousFound
     ? "В обновлённом HTML найден фрагмент прошлого текста. Проверьте весь блок и отдельно сравните видимость."
     : "Страница изменилась. Начало предложенного текста не найдено. Если его отредактировали, проверьте вручную."
@@ -89,7 +91,7 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
     !["BASIC", "STANDARD", "ADVANCED", "MONITOR_START", "MONITOR_PRO", "MONITOR_AGENT"].includes(job.tier)
   )
     return
-  const fingerprint = analysisFingerprint([9, job.tier, job.id, job.websiteUrl, job.baselineJobId])
+  const fingerprint = analysisFingerprint([10, job.tier, job.id, job.websiteUrl, job.baselineJobId])
   return cachedAnalysisStage<Editorial>(job.id, "editorial", fingerprint, async () => {
     const recurring = job.tier.startsWith("MONITOR_") && !!job.baselineJobId
     const select = {
@@ -130,7 +132,7 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
         site.origin,
         old
           .find((x) => x.draft?.url === url)
-          ?.draft?.copy.slice(0, 100)
+          ?.draft?.copy
           .trim(),
         links,
       ).catch(() => null)

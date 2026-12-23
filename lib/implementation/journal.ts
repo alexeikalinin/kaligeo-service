@@ -60,7 +60,7 @@ export interface ImplementationTask {
   source?: "google" | "yandex" | "audit" | "manual"
   baseline?: { start: string; end: string; clicks: number; impressions: number; manual: boolean }
 
-  aiBaseline?: { signature: string; total: number; hits: number }
+  aiBaseline?: { named?: string[]; signature: string; total: number; hits: number }
   baselineFingerprint?: string
   id: string
   title: string

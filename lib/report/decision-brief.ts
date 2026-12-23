@@ -1,6 +1,6 @@
 import {evidenceActions} from "./evidence-actions"
 import {repeatSections,type RepeatPanel} from "../analysis/paid-series"
-import { implementationTest } from "./implementation-test"
+import { implementationTest, followUpActions } from "./implementation-test"
 import { readerSummary, type ReaderSummary } from "./reader-summary"
 import { evidenceLines, peerCounts } from "./peer-evidence"
 import { actionFor, followUp, observation } from "./recommendation-guide"
@@ -522,6 +522,7 @@ export function decisionBrief(
     ])
   }
   sections.push(...work)
+  sections.push(...followUpActions(groups, comparisons, month ? series?.previous?.queryResults : undefined))
   const experiment=implementationTest(groups,work,comparisons,month?series?.previous?.queryResults:undefined)
   if(experiment)sections.push(experiment)
   for(const entry of (snapshot as {searchInsights?:BriefSection[]}).searchInsights??[])sections.push(entry)

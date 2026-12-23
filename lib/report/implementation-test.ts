@@ -72,3 +72,38 @@ export function implementationTest(
     ],
   }
 }
+
+// Compare like-for-like answers only after the parent report accepts the period.
+export function followUpActions(groups: Panel[], edits: Editorial[], previous?: Answer[]): BriefSection[] {
+  const result: BriefSection[] = []
+  const seen = new Set<string>()
+  for (const edit of edits) {
+    const query = edit.focus?.query
+    const g = groups.find(x => x.card.query === query)
+    if (!query || !g?.answers.length || !edit.draft || seen.has(query)) continue
+    seen.add(query)
+    const old = previous?.filter(a => a.query === query)
+    const total = g.answers.length
+    const current = new Set(g.hits.map(a => a.platform))
+    const comparable = old && old.length === total && new Set(g.answers.map(a => a.platform)).size === total &&
+      g.answers.every(a => a.response.trim() && old.filter(x => x.platform === a.platform && x.response.trim()).length === 1)
+    const prior = comparable ? old.filter(a => g.card.mentionRule.names.some(n => literalMention(a.response,n) >= 0)) : undefined
+    const lost = prior?.filter(a => !current.has(a.platform)) ?? []
+    const gained = prior ? g.hits.filter(a => !prior.some(x => x.platform === a.platform)) : []
+    const names = (a: Answer[]) => a.map(x => PLATFORM_NAMES[x.platform] ?? x.platform).join(", ")
+    const action = lost.length ? "Сравните старые и новые ответы этих систем. Проверьте, какие условия выбора и ссылки появились у конкурента." :
+      gained.length ? "Повторите вопрос в тех же системах. Проверьте, ведут ли ссылки на нужную страницу." :
+      current.size ? "Сверьте описание товара или услуги с указанной страницей. Отметьте ошибки и ссылки на чужие сайты." :
+      "Проверьте индексацию страницы и вынесите прямой ответ в первый абзац. Добавьте пример с критерием выбора."
+    result.push({id:"follow-up-"+result.length,title:prior?"Что изменилось по вопросу":"Как проверить результат правки",lines:[
+      "«"+query+"»",edit.draft.url,
+      "Упоминания бренда — "+(prior ? prior.length+"/"+total+" → " : "")+current.size+"/"+total+".",
+      edit.check ?? "Сохраните дату публикации в журнале. Проверьте текст на странице после обновления.",
+      gained.length ? "Начали упоминать — "+names(gained)+"." : "",
+      lost.length ? "Перестали упоминать — "+names(lost)+"." : "",
+      action, prior ? "Разница между замерами сама по себе не доказывает влияние правки." :
+      "Через 30 дней повторите тот же вопрос в тех же моделях. Пропущенные ответы исключите из сравнения обеих дат."
+    ].filter(Boolean)})
+  }
+  return result
+}

@@ -110,3 +110,9 @@ it("blocks an unsupported address in a generated article even if the draft passe
  const snapshot={analysisStages:{repeats:{value:panel},editorial:{value:{version:1,draft,articles}}}}
  expect(qualityControl(snapshot)?.critical.join()).toContain("источник статьи")
 })
+
+it("rejects invented service locations even in illustrative examples", async () => {
+  const {unsupportedPromise}=await import("../../lib/report/claim-check")
+  expect(unsupportedPromise("Обменять диски можно в специализированных магазинах, таких как Game Park.", "Про Game Park")).toBe(true)
+  expect(unsupportedPromise("Можно ли обменять диски?", "Про Game Park")).toBe(false)
+})

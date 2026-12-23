@@ -111,3 +111,17 @@ it("prefers evidence on an exact tie but still prioritizes lost mentions",()=>{
  const older={...j,queryResults:[{...j.queryResults[0],response:"GamePark"},j.queryResults[1]]}
  expect(monthlyProgress(j,older,new Set(),"",prefer)?.query).toBe(query)
 })
+
+it("reports offsetting changes without treating missing answers as losses", async () => {
+  const { followUpActions } = await import("../../lib/report/implementation-test")
+  const a = {query, platform:"GEMINI", response:"GamePark"}
+  const b = {query, platform:"GROK", response:"Другой"}
+  const groups = [{card:{query,mentionRule:{names:["GamePark"]}},answers:[a,b],hits:[a]}]
+  const edits = [{draft:{url:"https://example.org/"},focus:{query}}] as Parameters<typeof followUpActions>[1]
+  const old = [{...a,response:"Другой"},{...b,response:"GamePark"}]
+  const text = followUpActions(groups,edits,old)[0].lines.join(" ")
+  expect(text).toContain("1/2 → 1/2")
+  expect(text).toContain("Начали упоминать")
+  expect(text).toContain("Перестали упоминать")
+  expect(followUpActions(groups,edits,old.slice(1))[0].lines.join(" ")).not.toContain("→")
+})

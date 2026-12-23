@@ -50,6 +50,7 @@ describe("automatic editorial", () => {
     expect(monthlyCheck({ ...page, hash: "old", previousFound: true }, prior)).toContain("не изменились")
     expect(monthlyCheck(page, prior)).toContain("не найдено")
     expect(monthlyCheck({ ...page, previousFound: true }, prior)).toContain("найден фрагмент")
+    expect(monthlyCheck({ ...page, fullCopyFound: true }, prior)).toContain("весь предложенный")
     expect(editorialOf({ analysisStages: { editorial: { value: prior } } })).toBe(prior)
     expect(editorialOf(null)).toBeUndefined()
   })
