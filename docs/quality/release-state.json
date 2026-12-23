@@ -3,7 +3,7 @@
   "completedCriteria": 33,
   "totalCriteria": 40,
   "displayPercent": 83,
-  "releaseTag": "geo-update-33-of-40-83pct-kaligeo-example-2026-12-23",
+  "releaseTag": "geo-update-33-of-40-83pct-blog-2026-12-23",
   "rollbackTag": "backup/geo-before-update-2026-11-21",
   "rollbackCommit": "94c0eeb9fa1428ebe834602b29506da75afd102d",
   "roadmap": "docs/quality/measurement-and-audit-roadmap-2026-11-19.md",
@@ -19,11 +19,11 @@
     },
     "web": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-kaligeo-example-2026-12-23",
-      "commit": "e973ee8da55b8b68e3638bf2cde136d144b84f8a",
-      "deploymentId": "dpl_4zDZBXWvEePrPDxBVqSyWVMpZt5j",
-      "previousDeployment": "dpl_CLX99h4FHZ43FCjUvqPsxBpia2Rk",
-      "beforeRelease": "dpl_CLX99h4FHZ43FCjUvqPsxBpia2Rk",
+      "releaseTag": "geo-update-33-of-40-83pct-blog-2026-12-23",
+      "commit": "094fa9aed113a454f38e58bcc5922848665f1eb2",
+      "deploymentId": "dpl_B8CeBhMoLiiCRE29iTj62cLts8YT",
+      "previousDeployment": "dpl_4zDZBXWvEePrPDxBVqSyWVMpZt5j",
+      "beforeRelease": "dpl_4zDZBXWvEePrPDxBVqSyWVMpZt5j",
       "deploymentChanged": true,
       "deployedVersionReverified": true,
       "articleRouteId": "f80f461f-5433-417e-b2bd-78f115bc60e5",
@@ -61,14 +61,21 @@
       "caseSha256": "01c62d523d18652b1f25c5f35257d2eb0ec5213c69e5c180fccace6e082b38c5",
       "sitemapSha256": "12aa8c68f29e2ace4fc7196d6bac4f873dd7d5756547f804777826cc8e3487bd",
       "previousCaseSha256": "9d69ac9b0e0d1bdabfe0bcede20f16916441ebaae8ba9d048c9d7fbf9c557922",
-      "blogIndexSha256": "1fa3cb2f1e9a5ac9d1b56fd49709825451a9616c85cd8c74a56fb31d8d48ead3",
+      "blogIndexSha256": "4484b12af9aa6e8b113d5547b93cdd3252cad95d06c55182ac7969a7be9ebaa9",
       "methodSha256": "62edc8d150d083c64d7b7165210b2feed711fc8033c60eb6773fde3c8ab1785a",
       "articleChecksums": {
-        "pochemu-chatgpt-ne-znaet.html": "849a4a6e1f327d68a15dab759baa9505a8a508b0b0cf65b25c9b85028a1cc008",
-        "keys-rost-geo-40-procentov.html": "a9e2c7b83cf5675d88c9caa7b062b6a98fc5e1e11610e9cc1dff2452a071c86c",
-        "5-voprosov-geo-instrument.html": "92622f99b1cdeb50a88c3d93f17a4d6b66ddff2fd38b1e7aaa0aff629fbfb1b3",
-        "audit-vs-monitoring.html": "a04169e49a8c40f2b08765ca15041be221e46b7037fd087e066153c60879cfb9"
-      }
+        "chto-takoe-geo.html": "d259b94f9090ed3d97497b0c8c8a1354fe12293bef23e20aedb240aedd5355c5",
+        "pochemu-chatgpt-ne-znaet.html": "1dec2bb36ad67c5bd8ad22204eae89e6c4f54c281e4490161eacabb346ae9110",
+        "geo-vs-seo.html": "9647507becadf948bcdb7d18e947459462cbd027a64c44dbe1219c221d3be256",
+        "skolko-teryaet-biznes.html": "ed7485e5c4063b1b4000fde783d0d30df1921bac9b0f6817d0f849bdb47fdcd5",
+        "kak-popast-v-ai.html": "b98022a06ebdf352c09d2a6a5e85ecf39e48d07a03415b3835aba60ce8d42bfb",
+        "metodika-geo-audita.html": "b9ce94def13df2401e7b5c076bc484b7b42c553bfd8a53fd4892993ad1b95d40",
+        "keys-rost-geo-40-procentov.html": "861fe130c0a27b1632e815db0ff8c819a23f5710a8cc74ef4415d79a2ade7a17",
+        "5-voprosov-geo-instrument.html": "e724db6620e24af22faaaa6b08e8c66af0c50a3a41eaf477b62d6b29bebe9933",
+        "audit-vs-monitoring.html": "c575bda710a58d4031fe9feb4be44f7eaf863d3d67554603df31f332aa6a8b57"
+      },
+      "blogReleaseTag": "geo-update-33-of-40-83pct-blog-2026-12-23",
+      "blogCommit": "094fa9aed113a454f38e58bcc5922848665f1eb2"
     }
   }
 }
