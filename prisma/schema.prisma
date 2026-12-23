@@ -377,3 +377,8 @@ model ReportChatTurn {
   createdAt DateTime @default(now()) @db.Timestamptz(6)
   @@id([jobId,viewer,id])
 }
+
+model KaliGeoExperiment {
+  slot    String @id
+  summary Json
+}

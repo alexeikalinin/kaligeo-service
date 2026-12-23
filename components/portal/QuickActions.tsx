@@ -15,7 +15,6 @@ export default function QuickActions({ hasAudits }: Props) {
         paddingTop: "4px",
       }}
     >
-      <QuickBtn href="/tools/domain-check" label="Проверить домен" variant="secondary" />
       {hasAudits && (
         <QuickBtn href="/my/history" label="История и динамика" variant="secondary" />
       )}

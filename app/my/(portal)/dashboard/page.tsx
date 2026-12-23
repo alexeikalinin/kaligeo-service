@@ -231,7 +231,7 @@ export default async function DashboardPage() {
       </section>}
 
       {/* Quick actions */}
-      <QuickActions hasAudits={jobs.length > 0} clientEmail={client?.email ?? ""} />
+      {jobs.length > 0 && <QuickActions hasAudits clientEmail={client?.email ?? ""} />}
     </div>
   )
 }

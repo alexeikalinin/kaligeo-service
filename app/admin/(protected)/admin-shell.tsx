@@ -3,7 +3,7 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 export default function AdminShell({children}:{children:React.ReactNode}) {
  const pathname=usePathname()
- const links=[['/admin/question-review','На утверждение'],['/admin','Заявки'],['/admin/submit','Новый аудит'],['/admin/leads','Лиды'],['/admin/clients','Клиенты'],['/admin/finance','Финансы'],['/admin/usage','Баланс ИИ'],['/admin/funnel','Аналитика'],['/admin/agents','Агенты']]
+ const links=[['/admin/question-review','На утверждение'],['/admin','Заявки'],['/admin/submit','Новый аудит'],['/admin/leads','Лиды'],['/admin/clients','Клиенты'],['/admin/finance','Финансы'],['/admin/usage','Баланс ИИ'],['/admin/funnel','Аналитика'],['/admin/experiment','Эксперимент'],['/admin/agents','Агенты']]
  return (
     <div className="admin-review-shell min-h-screen bg-[#FAFAF7] text-[#0F1115] text-base">
       <header className="border-b border-[#E5E5E1] px-4 sm:px-8 py-5 flex flex-wrap items-center gap-4 sm:gap-8">
