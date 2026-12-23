@@ -36,7 +36,7 @@ export default function DomainCheckPage() {
       <header
         style={{
           borderBottom: "1px solid var(--rule)",
-          padding: "16px 24px",
+          padding: "16px", gap: 12, flexWrap: "wrap",
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
@@ -56,6 +56,7 @@ export default function DomainCheckPage() {
         >
           KaliGEO
         </Link>
+        <a href="https://kaligeo.by/blog/" style={{ marginLeft: "auto", fontSize: 14 }}>Блог</a>
         <Link
           href="/my/login"
           style={{
@@ -99,9 +100,9 @@ export default function DomainCheckPage() {
           </p>
           <h1
             style={{
-              fontFamily: "var(--font-serif)",
+              fontFamily: "var(--font-sans)",
               fontSize: "clamp(28px, 5vw, 40px)",
-              fontWeight: 400,
+              fontWeight: 700, letterSpacing: "-0.035em",
               margin: "0 0 12px",
               lineHeight: 1.15,
             }}
@@ -109,7 +110,7 @@ export default function DomainCheckPage() {
             Проверка технической готовности сайта к ИИ-поиску
           </h1>
           <p style={{ fontSize: "16px", color: "var(--ink-3)", margin: 0, lineHeight: 1.6 }}>
-            Введите домен, чтобы проверить главную страницу без регистрации. Покажем, что доступно поисковому роботу и что стоит проверить вручную.
+            Введите домен, чтобы проверить главную страницу без регистрации. Затем можно бесплатно проверить, упоминают ли нейросети ваш бренд.
           </p>
         </div>
 
@@ -123,7 +124,7 @@ export default function DomainCheckPage() {
             <li><strong>JSON-LD.</strong> Есть ли в исходном HTML разметка с корректным синтаксисом и типом объекта. Содержание разметки нужно сверить со страницей вручную.</li>
             <li><strong>Title и H1.</strong> Видны ли заголовки в исходном HTML до выполнения JavaScript.</li>
           </ul>
-          <a className="my-5 block underline" href="/guides/geo-audit-example">Пример GEO-аудита в Минске и проверка результата через 30 дней</a>
+          <a className="my-6 block rounded-2xl border p-5 font-semibold underline underline-offset-4" href="/guides/geo-audit-example">Пример GEO-аудита в Минске и проверка результата через 30 дней</a>
         <h2 className="text-2xl mt-10 mb-4">Частые вопросы</h2>
           <h3 className="font-semibold">Если все проверки пройдены, появится ли сайт в ответах ИИ?</h3>
           <p>Гарантии нет. Проверка не показывает, попала ли страница в индекс и цитируют ли её ИИ-ассистенты. Статус индексации конкретного URL можно посмотреть в Google Search Console.</p>

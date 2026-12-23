@@ -18,6 +18,7 @@ export default function DomainCheckWidget() {
 
   async function handleCheck(e: React.FormEvent) {
     e.preventDefault()
+    if (loading || scanLoading || !url.trim()) return
     setError("")
     setResult(null)
     setScanError("")
@@ -63,16 +64,22 @@ export default function DomainCheckWidget() {
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: "24px" }}>
       {/* Input */}
-      <form onSubmit={handleCheck} style={{ display: "flex", gap: "10px" }}>
+      <form onSubmit={handleCheck} style={{ display: "flex", flexWrap: "wrap", gap: "10px" }}>
         <input
           type="text"
           value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://your-site.ru"
+          onChange={(e) => {
+            setUrl(e.target.value)
+            setResult(null)
+            setScanError("")
+            setError("")
+          }}
+          aria-label="Адрес сайта"
+          placeholder="Например, kaligeo.by"
           required
-          disabled={loading}
+          disabled={loading || scanLoading}
           style={{
-            flex: 1,
+            flex: "1 1 235px", minWidth: 0,
             padding: "14px 16px",
             borderRadius: "var(--radius-md)",
             border: "1.5px solid var(--rule)",
@@ -88,18 +95,18 @@ export default function DomainCheckWidget() {
         />
         <button
           type="submit"
-          disabled={loading || !url}
+          disabled={loading || scanLoading || !url.trim()}
           style={{
             padding: "14px 22px",
             borderRadius: "var(--radius-md)",
-            background: loading || !url ? "var(--bone-2)" : "var(--accent)",
-            color: loading || !url ? "var(--ink-3)" : "var(--accent-ink)",
+            background: loading || scanLoading || !url.trim() ? "var(--bone-2)" : "#f7ca4a",
+            color: loading || scanLoading || !url.trim() ? "var(--ink-3)" : "#111215",
             border: "none",
             fontSize: "15px",
             fontWeight: 700,
-            cursor: loading || !url ? "default" : "pointer",
+            cursor: loading || scanLoading || !url.trim() ? "default" : "pointer",
             fontFamily: "var(--font-sans)",
-            whiteSpace: "nowrap",
+            whiteSpace: "normal",
             transition: "all 0.15s",
           }}
         >
@@ -204,11 +211,11 @@ export default function DomainCheckWidget() {
                 Шаг 2
               </span>
               <span style={{ fontSize: "14px", fontWeight: 600, color: "var(--ink)" }}>
-                Упоминают ли вас ответы AI-моделей?
+                Упоминают ли ваш бренд нейросети?
               </span>
             </div>
             <p style={{ margin: "0 0 14px", fontSize: "13px", color: "var(--ink-3)", lineHeight: 1.55 }}>
-              Шаг 2: отправим вопросы через API доступных AI-моделей и проверим упоминания. Результат зависит от режима модели и не представляет все пользовательские поисковые ответы.
+              Отправим вопросы через API доступных AI-моделей и проверим упоминания. Результат зависит от режима модели и не представляет все пользовательские поисковые ответы.
             </p>
             <div style={{ display: "flex", gap: "10px", flexWrap: "wrap", alignItems: "center" }}>
               <button
@@ -224,14 +231,14 @@ export default function DomainCheckWidget() {
                   fontWeight: 700,
                   cursor: scanLoading ? "default" : "pointer",
                   fontFamily: "var(--font-sans)",
-                  whiteSpace: "nowrap",
+                  whiteSpace: "normal",
                   transition: "all 0.15s",
                 }}
               >
-                {scanLoading ? "Запускаем скан..." : "Запустить AI-скан бесплатно →"}
+                {scanLoading ? "Запускаем скан..." : "Проверить упоминания →"}
               </button>
               <a
-                href="/my/login"
+                href="/pricing"
                 style={{
                   display: "inline-block",
                   border: "1px solid var(--rule)",
@@ -241,10 +248,10 @@ export default function DomainCheckWidget() {
                   fontSize: "14px",
                   fontWeight: 500,
                   textDecoration: "none",
-                  whiteSpace: "nowrap",
+                  whiteSpace: "normal",
                 }}
               >
-                Личный кабинет
+                Тарифы и заказ
               </a>
             </div>
             {scanLoading && (
