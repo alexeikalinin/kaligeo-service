@@ -1,3 +1,4 @@
+import {unsupportedPromise} from "./claim-check"
 import { editorialOf, itemsOf } from "./editorial"
 import type { RepeatPanel } from "../analysis/paid-series"
 
@@ -9,6 +10,7 @@ export function qualityControl(snapshot: unknown) {
   const drafts = plan ? itemsOf(plan).filter((x) => x.draft) : []
   const issues: string[] = [],
     critical: string[] = []
+  if(drafts.some(({draft:d})=>d&&unsupportedPromise([d.heading,d.copy,d.faq].join("\n"),d.quote??"")))critical.push("Неподтверждённое коммерческое обещание.")
   let score = 100
   function check(ok: boolean, points: number, problem: string) {
     if (!ok) {

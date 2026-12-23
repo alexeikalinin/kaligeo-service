@@ -86,3 +86,11 @@ it("exports scalar text only, even when a question starts with a spreadsheet for
   expect(xml).toContain("=1+1 &amp; &lt;example&gt;")
   expect(xml).not.toContain("<f>")
 })
+import {unsupportedPromise} from '../../lib/report/claim-check'
+it('rejects invented trade-in, pricing and warranty terms but allows a question for the seller',()=>{
+ const source='Магазин приставок и цифровых развлечений'
+ expect(unsupportedPromise('Магазин предлагает обмен дисков с гарантией.',source)).toBe(true)
+ expect(unsupportedPromise('В этом магазине вы сможете обменять свои диски.',source)).toBe(true)
+ expect(unsupportedPromise('Цена 150 BYN.',source)).toBe(true)
+ expect(unsupportedPromise('Уточните, возможен ли обмен дисков. Какие документы потребуются?',source)).toBe(false)
+})
