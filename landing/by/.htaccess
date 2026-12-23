@@ -1,0 +1,15 @@
+# GEO update: 33/40 — 83% | geo-update-33-of-40-83pct-organic-2026-12-23
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{HTTP_HOST} ^(www\.)?kaligeo\.by(:[0-9]+)?$ [NC]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+index(-upd)?\.html[?\s]" [NC]
+RewriteRule ^index(-upd)?\.html$ https://kaligeo.by/ [R=301,L]
+RewriteCond %{HTTP_HOST} ^(www\.)?kaligeo\.by(:[0-9]+)?$ [NC]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteCond %{THE_REQUEST} "\s/+blog/index\.html[?\s]" [NC]
+RewriteRule ^blog/index\.html$ https://kaligeo.by/blog/ [R=301,L]
+RewriteCond %{HTTP_HOST} ^(www\.)?kaligeo\.by(:[0-9]+)?$ [NC]
+RewriteCond %{REQUEST_METHOD} ^(GET|HEAD)$
+RewriteRule ^pricing/?$ https://app.kaligeo.by/pricing [R=301,L]
+</IfModule>
