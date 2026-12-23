@@ -298,6 +298,9 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
     s.addNotes(notes)
   }
   const reader = brief.summary
+  const comparison = brief.sections.find(s => s.id === "competitors")
+  const chartLimit = reader?.overviewRows.length && !brief.rivals?.length && comparison?.lines.length === 1
+    ? comparison.lines[0] : undefined
   if (reader) {
     const summary = slide(reader.headline)
     summary.addText(reader.takeaway, {
@@ -562,7 +565,7 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
         color: ink,
       })
       reader.overviewRows.forEach((v, i) => {
-        const y = 1.94 + i * 0.66
+        const y = 1.77 + i * 0.57
         graph.addText(v.name, {
           x: 0.65,
           y,
@@ -605,11 +608,13 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
           fit: "shrink",
         })
       })
-      graph.addText(reader.chartNote, {
+      const chartContext = [reader.chartNote, chartLimit].filter(Boolean).join("\n")
+      graph.addNotes(chartContext)
+      graph.addText(chartContext, {
         x: 0.65,
-        y: 5.02,
+        y: 4.55,
         w: 12,
-        h: 0.53,
+        h: 1.04,
         fontFace: sans,
         fontSize: 13,
         margin: 0,
@@ -739,8 +744,8 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
       continue
     }
     const section = brief.sections.find((s) => s.id === key)
-    // The example does not explain why a market ranking is unavailable.
-    if (!section) continue
+    // Suppress a standalone page only when the chart already carries its full text.
+    if (!section || (key === "competitors" && chartLimit)) continue
     sectionsShown++
     const notes = ["Журнал ответов KaliGEO за " + date, ...section.lines].join("\n")
     if (key === "implementation-test") {
