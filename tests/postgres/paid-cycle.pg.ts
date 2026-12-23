@@ -20,6 +20,9 @@ const ext = vi.hoisted(() => ({
   queue: vi.fn(),
   bank: vi.fn(),
   reply: vi.fn(),
+  pause:vi.fn(),
+  outage:vi.fn(),
+  alert:vi.fn(),
   pdf: vi.fn(),
   notify: vi.fn(),
 }))
@@ -29,6 +32,7 @@ vi.mock("resend", () => ({
   },
 }))
 vi.mock("@trigger.dev/sdk/v3", () => ({
+  wait:{for:ext.pause},
   task: (v: unknown) => v,
   schedules: { task: (v: unknown) => v },
   tasks: { trigger: ext.queue },
@@ -43,6 +47,7 @@ vi.mock("@/lib/notify", () => ({
   notifySubscriptionPastDue: ext.notify,
   notifyAuditCompleted: ext.notify,
   notifyAuditFailed: ext.notify,
+  notifyProviderReserve:ext.alert,
 }))
 vi.mock("@/lib/questions/review-notification", () => ({ notifyReviewReady: ext.notify }))
 
@@ -75,7 +80,7 @@ vi.mock("@/lib/ai-clients", () => {
     AI_CLIENTS: Object.fromEntries(
       platforms.map((platform) => [
         platform,
-        { isConfigured: () => true, queryMeasured: (q: string) => ext.reply(platform, q) },
+        { isConfigured: () => true, queryMeasured: (q: string) => {ext.outage(platform,q);return ext.reply(platform, q)} },
       ]),
     ),
   }
@@ -213,7 +218,24 @@ it.for(["MONITOR_START", "MONITOR_PRO", "MONITOR_AGENT"] as const)(
       provider: "alfabank",
       bindingId: "fake",
     })
+    let refused=false
+    ext.alert.mockResolvedValue(undefined)
+    ext.pause.mockImplementation(async()=>{
+      const paused=await load(first.id)
+      expect(paused.errorMessage).toContain("Ожидаем пополнения")
+      expect(paused.status).toBe("EXECUTING_QUERIES")
+      expect(paused.queryResults.length).toBeGreaterThan(0)
+    })
+    ext.outage.mockImplementation((platform,query)=>{
+      if(!refused&&platform===selectedPlatforms[0]&&query===generatedQueries[1]){
+        refused=true
+        throw Object.assign(new Error("Insufficient balance"),{status:402})
+      }
+    })
     await run(auditPipeline, { jobId: first.id })
+    expect(ext.pause).toHaveBeenCalledTimes(1)
+    expect(ext.alert).toHaveBeenCalledTimes(1)
+    expect(ext.outage).toHaveBeenCalledTimes(full+1)
     const initial = await load(first.id)
     expect(initial.status).toBe("COMPLETED")
     expect(initial.queryResults).toHaveLength(full)

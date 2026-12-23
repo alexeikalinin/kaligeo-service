@@ -20,6 +20,7 @@ interface StatusResponse {
   testRun?: boolean
   companyName: string
   errorMessage?: string
+  providerDelay?: boolean
   reportUrl?: string
   completedAt?: string
 }
@@ -102,9 +103,10 @@ export default function AuditStatusPage() {
           <h1 className="text-2xl font-bold text-[var(--ink)] mb-2">
             {data?.companyName ?? "KaliGEO"}
           </h1>
-          <p className="text-[var(--ink-3)] text-sm">{data?.status === "COMPLETED" ? "Аудит готов" : data?.status === "FAILED" ? "Аудит остановлен" : data?.status === "PENDING_PAYMENT" ? "Подтверждение оплаты" : "AI-аудит в процессе..."}</p>
+          <p className="text-[var(--ink-3)] text-sm">{data?.status === "COMPLETED" ? "Аудит готов" : data?.status === "FAILED" ? "Аудит остановлен" : data?.status === "PENDING_PAYMENT" ? "Подтверждение оплаты" : data?.providerDelay ? "Опрос временно приостановлен" : "AI-аудит в процессе..."}</p>
         </div>
 
+        {data?.providerDelay && <p role="status" className="text-sm mb-6">Одна из систем временно недоступна. Уже полученные ответы сохранены. Продолжим автоматически, когда доступ восстановится. Повторно оплачивать заказ не нужно.</p>}
         {data?.status === "PENDING_PAYMENT" && <p className="text-[var(--ink-2)] text-sm mb-6">{paymentMessage || "Проверяем оплату…"}</p>}
         {data?.status === "COMPLETED" && (
           <div className="text-[var(--ink-2)] text-sm mb-6">

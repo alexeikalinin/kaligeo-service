@@ -151,9 +151,11 @@ it("renders separate provider risks and monitoring in the owner dashboard", asyn
     expect(statuses.find((s) => s.platform === "PERPLEXITY")?.warnings).toContain("Остаток неизвестен")
     const html = renderToStaticMarkup(await Operations({ market: "by" }))
     expect(html).toContain("Мониторинг")
-    expect(html).toContain("Проверить 2 из 2")
+    expect(html).toContain("проверить 9 из 9")
     const reserves = renderToStaticMarkup(await Reserves())
     expect(reserves).toContain("2 USD")
+    expect(reserves).toContain("Оценка остатка 2.00 USD")
+    expect(reserves).toContain("пополнить")
     expect(reserves).toContain("Остаток неизвестен")
   } finally {
     await prisma.serviceInquiry.delete({ where: { id: check.id } })

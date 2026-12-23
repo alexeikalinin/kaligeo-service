@@ -1,3 +1,4 @@
+import {spendingSinceCheck} from "@/lib/provider-spending"
 import { prisma } from "@/lib/prisma"
 import { providerStatus } from "@/lib/provider-status"
 import Link from "next/link"
@@ -54,7 +55,8 @@ export default async function Operations({ market }: { market: string }) {
     (s) => s.nextChargeAt && s.nextChargeAt.getTime() <= Date.now() + 7 * 86400000,
   )
   const issues = subscriptions.filter((s) => s.status !== "ACTIVE" || s.lastChargeError || !s.nextChargeAt)
-  const risks = platforms.filter((p) => p.warnings.length)
+  const amounts=await spendingSinceCheck(platforms)
+  const risks = platforms.filter((p) => p.warnings.length||amounts.get(p.platform)?.estimate?.low)
   return (
     <section className="grid gap-3 md:grid-cols-2 my-5">
       <details
@@ -119,7 +121,7 @@ export default async function Operations({ market }: { market: string }) {
  <summary className="cursor-pointer font-semibold">Баланс и доступ к ИИ · проверить {risks.length} из {platforms.length}</summary>
  <p className="text-xs my-2">Общие счета могут использоваться несколькими моделями. Время минское.</p>
  {platforms.map(({platform,balance,at,warnings})=><Link className="block border-t py-2 text-sm" key={platform} href={"/admin/usage#reserve-"+platform}>
- <strong>{platform}</strong> · {balance?`${balance.amount} ${balance.currency} · порог ${balance.threshold} · ${balance.source==="api"?"API":"вручную"} · ${at?.toLocaleString("ru-RU",{timeZone:"Europe/Minsk"})}`:"—"}
+ <strong>{platform}</strong> · {amounts.get(platform)?.estimate && <strong>≈ {amounts.get(platform)?.estimate?.remaining.toFixed(2)} USD {amounts.get(platform)?.estimate?.low?"· пополнить":""} · </strong>}Сверка · {balance?`${balance.amount} ${balance.currency} · порог ${balance.threshold} · ${balance.source==="api"?"API":"вручную"} · ${at?.toLocaleString("ru-RU",{timeZone:"Europe/Minsk"})}`:"—"}
  <div className={warnings.length?"text-amber-800":"text-green-800"}>{warnings.join(" · ")||"Выше порога при сверке"} →</div>
  </Link>)}</details>
     </section>

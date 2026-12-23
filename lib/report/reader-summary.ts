@@ -43,6 +43,28 @@ export function readerSummary(
     })
     .filter((s) => s.others.length)
     .sort((a, b) => b.score - a.score || b.others.length - a.others.length)
+  // Same denominator for every bar. Exclude a candidate if any question names it.
+  const answers = groups.flatMap((g) => g.answers)
+  const peers =
+    answers.length === d.denominator
+      ? candidates
+          .filter((n) => groups.every((g) => literalMention(g.card.query, n) < 0))
+          .map((name) => ({
+            name,
+            hits: answers.filter((a) => literalMention(a.response, name) >= 0).length,
+          }))
+          .filter((row) => row.hits > 0)
+          .sort((a, b) => b.hits - a.hits)
+          .slice(0, 4)
+      : []
+  const overviewRows = peers.length ? [{ name: company, hits: d.numerator }, ...peers] : []
+  const chartNote =
+    "Показаны ваш бренд и до четырёх частых названий из списка сравнения. Один ответ может содержать несколько названий. Упоминание не означает рекомендацию."
+  const chartAction = peers.length
+    ? "Начните с «" +
+      peers[0].name +
+      "». Найдите вопрос, где встречается это название. Сверьте, какой критерий выбора назван в ответе и подтверждён ли он на вашем сайте."
+    : ""
   const best = examples[0]
   const sample = best?.others[0].matches.find((a) => !best.g.hits.includes(a)) ?? best?.others[0].matches[0]
   const example =
@@ -78,19 +100,22 @@ export function readerSummary(
           : [],
       )
     : []
-  const headline = m
-    ? m.after === m.before
-      ? m.gains
-        ? "Общая доля та же, но ответы изменились"
-        : "Частота упоминаний не изменилась"
-      : m.after > m.before
-        ? "Ваш бренд стали называть чаще"
-        : "Ваш бренд стали называть реже"
-    : !d.numerator
-      ? "Без подсказки бренд не назвали"
-      : d.numerator === d.denominator
-        ? "Бренд назвали в каждом ответе"
-        : "Как часто покупатель встречает ваш бренд"
+  const headline =
+    !d.denominator && !m
+      ? "Для оценки упоминаний не хватает ответов"
+      : m
+        ? m.after === m.before
+          ? m.gains
+            ? "Общая доля та же, но ответы изменились"
+            : "Частота упоминаний не изменилась"
+          : m.after > m.before
+            ? "Ваш бренд стали называть чаще"
+            : "Ваш бренд стали называть реже"
+        : !d.numerator
+          ? "Без подсказки бренд не назвали"
+          : d.numerator === d.denominator
+            ? "Бренд назвали в каждом ответе"
+            : "Как часто покупатель встречает ваш бренд"
   const takeaway = m
     ? "Сравнили " +
       m.total +
@@ -102,13 +127,15 @@ export function readerSummary(
       (!m.gains && !m.losses
         ? "Проверьте, опубликованы ли прошлые правки и доступны ли они поиску."
         : "Сначала проверьте, в каких ответах изменился состав названных компаний.")
-    : d.numerator
-      ? "Название встретилось в " +
-        d.numerator +
-        " из " +
-        d.denominator +
-        " ответов. Упоминание может быть нейтральным. Чтобы оценить рекомендацию, прочитайте сам ответ."
-      : "Мы задали системам вопросы покупателей без названия компании. В полученных ответах бренд не встретился. Результат относится только к этим вопросам."
+    : !d.denominator
+      ? "Системы не вернули пригодных ответов. Повторите замер перед выводами о видимости."
+      : d.numerator
+        ? "Название встретилось в " +
+          d.numerator +
+          " из " +
+          d.denominator +
+          " ответов. Упоминание может быть нейтральным. Чтобы оценить рекомендацию, прочитайте сам ответ."
+        : "Мы задали системам вопросы покупателей без названия компании. В полученных ответах бренд не встретился. Результат относится только к этим вопросам."
   const direct = r.denominator
     ? "Когда в вопросе уже было название, его повторили в " +
       r.numerator +
@@ -181,6 +208,9 @@ export function readerSummary(
       ". Один ответ может содержать и название, и ссылку."
     : "Если система не передала список источников, узнать по нему частоту ссылок нельзя. Это не нулевой результат."
   return {
+    overviewRows,
+    chartNote,
+    chartAction,
     indicators,
     reading,
     drafts,

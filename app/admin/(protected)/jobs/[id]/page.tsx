@@ -206,6 +206,13 @@ export default function JobDetailPage() {
         })}
       </div>
 
+      {data.errorMessage?.startsWith("Ожидаем пополнения") && data.status!=="FAILED" && (
+        <div role="status" className="my-4 rounded-lg bg-amber-50 p-4 text-amber-950">
+          <strong>{data.errorMessage}</strong>
+          <p>Готовые ответы сохранены. После восстановления доступа опрос продолжится автоматически.</p>
+          <a className="underline" href="/admin/usage#reserves">Открыть остатки ИИ</a>
+        </div>
+      )}
       {data.status === "FAILED" && (
         <div className="bg-red-50 border border-red-800 rounded-xl p-4 mb-4">
           <p className="text-red-700 text-sm mb-3">{data.errorMessage ?? "Произошла ошибка"}</p>

@@ -65,6 +65,7 @@ export function localPages(site: URL, links: string[]) {
       u.hash = ""
       if (u.origin !== site.origin || u.search || u.username || u.password || seen.has(u.href)) continue
       const path = decodeURIComponent(u.pathname)
+      if (/\b(?:admin|api|my|auth|report|billing|payment|account|reset|profile|callback|dashboard|private)(?:[/.]|$)/i.test(path)) continue
       if (
         /(?:privacy|policy|terms|cookie|login|signup|logout|register|unsubscribe|delete|cart|checkout|согласие|политик|оферт|войти|\.(?!html?$|php$|aspx?$)[a-z0-9]{2,6}$)/i.test(
           path,
@@ -75,7 +76,7 @@ export function localPages(site: URL, links: string[]) {
       result.push(u.href)
     } catch {}
   }
-  return result.slice(0, 32)
+  return result.slice(0,32)
 }
 export async function automaticEditorial(job: AuditJob, sources: string[], validation = false) {
   if (
@@ -86,7 +87,7 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
     !["BASIC", "STANDARD", "ADVANCED", "MONITOR_START", "MONITOR_PRO", "MONITOR_AGENT"].includes(job.tier)
   )
     return
-  const fingerprint = analysisFingerprint([5, job.tier, job.id, job.websiteUrl, job.baselineJobId])
+  const fingerprint = analysisFingerprint([6, job.tier, job.id, job.websiteUrl, job.baselineJobId])
   return cachedAnalysisStage<Editorial>(job.id, "editorial", fingerprint, async () => {
     const recurring = job.tier.startsWith("MONITOR_") && !!job.baselineJobId
     const select = {
@@ -116,7 +117,10 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
     const site = new URL(job.websiteUrl)
     site.search = ""
     site.hash = ""
-    const links: string[] = []
+    // Previously measured URLs are hints only. Re-fetch on the same origin before citing any text.
+    const snapshot=current.analysisSnapshot as {sourceDocuments?:{url?:unknown}[]}|null
+    const links: string[] = Array.isArray(snapshot?.sourceDocuments)
+      ? snapshot.sourceDocuments.flatMap(d=>typeof d?.url==="string"?[d.url]:[]).slice(0,100) : []
     const read = async (url: string) =>
       sample(
         url,
@@ -143,7 +147,8 @@ export async function automaticEditorial(job: AuditJob, sources: string[], valid
     const collect = async () => {
       const preferred = old.flatMap((x) => (x.draft ? [x.draft.url] : []))
       for (let attempt = 0; attempt < 14 && pages.length < scope.pages; ) {
-        const urls = localPages(site, [...preferred, ...links])
+        const priority=(u:string)=>preferred.includes(u)?0:/\/(?:services?|products?|solutions?|catalog|uslugi|pricing|tariffs?|услуги|каталог)(?:[/.]|$)/i.test(decodeURI(u))?1:/\/(?:blog|news)\/?$/i.test(u)?3:2
+        const urls = localPages(site, [...preferred, ...links]).sort((a,b)=>priority(a)-priority(b))
           .filter((u) => !visited.has(u))
           .slice(0, Math.min(3, scope.pages - pages.length, 14 - attempt))
         if (!urls.length) break

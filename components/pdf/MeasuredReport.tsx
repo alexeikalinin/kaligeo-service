@@ -1,6 +1,6 @@
 import { itemsOf, priorityOf, summaryOf } from "../../lib/report/editorial"
 import React from "react"
-import { Document, Page, View, Text, Font, Link } from "@react-pdf/renderer"
+import { Document, Page, View, Text, Font, Link, Svg, Circle } from "@react-pdf/renderer"
 import path from "node:path"
 import type { ReportData } from "./ReportPDFDocument"
 import type { DecisionBrief } from "@/lib/report/decision-brief"
@@ -88,6 +88,8 @@ export function MeasuredReport({
     "Задача 1": "work",
     "Приложение   /   Данные и методика": "proof",
     Методика: "method",
+    "Бренды в ответах": "brands",
+    "Проверка правки": "experiment",
   }
   const page = (name: string, children: React.ReactNode, key = name) => (
     <Page
@@ -107,7 +109,7 @@ export function MeasuredReport({
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "space-between",
-          borderBottom: "1 solid " + ink,
+          borderBottom: "1 solid " + rule,
           paddingBottom: 7,
         }}
       >
@@ -125,6 +127,14 @@ export function MeasuredReport({
         </Link>
         <Text style={tag}>— {name.toUpperCase()}</Text>
       </View>
+      <View
+        fixed
+        style={{ position: "absolute", left: 44, right: 44, bottom: 47, height: 1, backgroundColor: rule }}
+      />
+      <View
+        fixed
+        style={{ position: "absolute", left: 44, bottom: 46, width: 31, height: 3, backgroundColor: ink }}
+      />
       {children}
       <Text fixed style={{ ...tag, position: "absolute", left: 44, bottom: 26 }}>
         {brief.simulation ? "СИМУЛЯЦИЯ   /   " : ""}
@@ -149,41 +159,100 @@ export function MeasuredReport({
         size="A4"
         style={{ fontFamily: prefix + "Tight", fontSize: 12, backgroundColor: ink, color: bone, padding: 46 }}
       >
-        <Text style={{ fontFamily: prefix + "Instrument", fontSize: 36, color: lime }}>KaliGEO</Text>
-        <Text style={{ ...tag, color: bone, marginTop: 94 }}>
-          — {brief.label.split(" · ").at(-1)?.toUpperCase()} / {date}
+        <Text style={{ fontFamily: prefix + "Instrument", fontSize: 35 }}>KaliGEO</Text>
+        <Text style={{ ...tag, position: "absolute", right: 46, top: 61, color: bone }}>{date}</Text>
+        <View style={{ marginTop: 20, borderTop: "1 solid #505258", paddingTop: 16 }}>
+          <Text style={{ ...tag, color: lime }}>— {brief.label.split(" · ").at(-1)?.toUpperCase()}</Text>
+        </View>
+        <Svg
+          width={265}
+          height={265}
+          viewBox="0 0 270 270"
+          style={{ position: "absolute", right: 32, top: 172 }}
+        >
+          {Array.from({ length: 19 }, (_, i) => (
+            <Circle
+              key={i}
+              cx={135 + i * 3.35}
+              cy={135 - i * 2.7}
+              r={129 - i * 5.25}
+              stroke={i === 18 ? lime : "#A5AA96"}
+              strokeWidth={i === 18 ? 2 : 0.72}
+              fill={i === 18 ? lime : "none"}
+            />
+          ))}
+        </Svg>
+        <Text
+          style={{ fontFamily: prefix + "Heavy", fontSize: 32, lineHeight: 1.04, width: 235, marginTop: 83 }}
+        >
+          {brief.month ? "Динамика за месяц" : "Видимость в ответах ИИ"}
         </Text>
+        <Text style={{ fontSize: 18, width: 226, marginTop: 20 }}>{data.websiteUrl}</Text>
+        <View style={{ position: "absolute", left: 46, right: 46, top: 461 }}>
+          <Text
+            style={{
+              fontFamily: prefix + "Heavy",
+              fontSize: data.companyName.length > 30 ? 21 : 34,
+              lineHeight: 1.12,
+            }}
+          >
+            {data.companyName}
+          </Text>
+          <View
+            style={{
+              borderTop: "1 solid #505258",
+              marginTop: 20,
+              paddingTop: 15,
+              flexDirection: "row",
+              alignItems: "center",
+            }}
+          >
+            <Text
+              style={{
+                fontSize: brief.metric && brief.metric.length > 5 ? 38 : 61,
+                fontFamily: prefix + "Heavy",
+                color: lime,
+                width: 192,
+                lineHeight: 1.16,
+              }}
+            >
+              {brief.metric}
+            </Text>
+            <Text style={{ flex: 1, fontSize: 15, lineHeight: 1.35 }}>
+              {summary
+                ? summary.hits +
+                  " из " +
+                  summary.total +
+                  " ответов содержат название бренда без подсказки в вопросе."
+                : "Доля ответов с упоминанием бренда без подсказки."}
+            </Text>
+          </View>
+          {summary && (
+            <Text style={{ ...tag, color: bone, marginTop: 20 }}>
+              ВОПРОСОВ БЕЗ БРЕНДА {summary.questions} / РЕЖИМОВ API {summary.platforms}
+            </Text>
+          )}
+          {brief.month && (
+            <Text style={{ fontSize: 14, marginTop: 17 }}>
+              С {brief.month.from} · {brief.month.total.before} → {brief.month.total.after} из{" "}
+              {brief.month.total.total} сопоставимых ответов
+            </Text>
+          )}
+        </View>
         <Text
           style={{
-            fontSize: data.companyName.length > 14 ? 30 : 49,
-            fontFamily: prefix + "Heavy",
-            marginTop: 14,
+            position: "absolute",
+            left: 46,
+            right: 46,
+            bottom: 40,
+            color: brief.simulation ? lime : bone,
+            fontSize: 11,
           }}
         >
-          {data.companyName}
+          {brief.simulation
+            ? "СИМУЛЯЦИЯ   /   Для двух периодов использованы одни и те же ответы."
+            : "Данные замера относятся только к выбранным вопросам и режимам API."}
         </Text>
-        <Text style={{ fontSize: 24 }}>{brief.month ? "Сравнение за месяц" : "Видимость в ответах ИИ"}</Text>
-        <Text style={{ fontFamily: prefix + "Heavy", fontSize: 94, color: lime, marginTop: 52 }}>
-          {brief.metric}
-        </Text>
-        <Text style={{ fontSize: 17 }}>
-          {summary
-            ? summary.hits + " из " + summary.total + " ответов с упоминанием без подсказки"
-            : "ответов содержат название бренда, хотя в вопросе его нет"}
-        </Text>
-        {brief.month && (
-          <Text style={{ fontSize: 21, marginTop: 20, color: lime }}>
-            {brief.month.delta} с {brief.month.from} · {brief.month.total.before}/{brief.month.total.total} →{" "}
-            {brief.month.total.after}/{brief.month.total.total}
-          </Text>
-        )}
-        <Text style={{ ...tag, color: bone, marginTop: 36 }}>{by("result")[0]?.lines[0]}</Text>
-        {brief.simulation && (
-          <Text style={{ color: lime, marginTop: 21, fontSize: 13 }}>
-            Оба периода используют один набор ответов. Изменения показаны только для проверки работы отчёта.
-          </Text>
-        )}
-        <Text style={{ position: "absolute", bottom: 44, left: 46, right: 46 }}>{data.websiteUrl}</Text>
       </Page>
       {summary &&
         page(
@@ -236,8 +305,10 @@ export function MeasuredReport({
                 {[
                   [example ? "example" : "", "Пример ответа"],
                   ["plan", "План на месяц"],
+                  [summary.overviewRows.length ? "brands" : "", "Сравнение"],
                   [tasks.length ? "work" : "", "Задания"],
                   ["proof", "Источники"],
+                  [by("implementation-test").length ? "experiment" : "", "Проверка"],
                   ["method", "Методика"],
                 ].map(([id, title]) =>
                   id ? (
@@ -322,7 +393,19 @@ export function MeasuredReport({
                 wrap={false}
                 style={{ flexDirection: "row", borderTop: "1 solid " + rule, paddingVertical: 16 }}
               >
-                <Text style={{ fontSize: 29, lineHeight: 1.2, fontFamily: prefix + "Heavy", width: 64 }}>
+                <Text
+                  style={{
+                    fontSize: 20,
+                    lineHeight: 1.2,
+                    fontFamily: prefix + "Heavy",
+                    width: 40,
+                    height: 40,
+                    paddingTop: 7,
+                    textAlign: "center",
+                    marginRight: 22,
+                    backgroundColor: i === 0 ? lime : "#F2F1EB",
+                  }}
+                >
                   0{i + 1}
                 </Text>
                 <View style={{ flex: 1 }}>
@@ -343,8 +426,119 @@ export function MeasuredReport({
           </>,
           "reader-plan",
         )}
+      {!!summary?.overviewRows.length &&
+        page(
+          "Бренды в ответах",
+          <>
+            <Text style={{ ...heading, fontSize: 29 }}>Кого называют чаще</Text>
+            <Text style={{ ...body, fontSize: 15, marginBottom: 26 }}>
+              Сравнили названия в одной выборке из {summary.total} ответов на вопросы без бренда.
+            </Text>
+            {summary.overviewRows.map((row, i) => (
+              <View wrap={false} key={row.name} style={{ marginBottom: 21 }}>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 7,
+                  }}
+                >
+                  <Text style={{ fontFamily: prefix + "Heavy", fontSize: 15, width: 355 }}>{row.name}</Text>
+                  <Text style={{ ...tag, color: ink, fontSize: 11 }}>
+                    {row.hits} из {summary.total}
+                  </Text>
+                </View>
+                <View style={{ backgroundColor: rule, height: 10 }}>
+                  {row.hits > 0 && (
+                    <View
+                      style={{
+                        height: 10,
+                        width: (row.hits / summary.total) * 100 + "%",
+                        backgroundColor: i ? ink : lime,
+                      }}
+                    />
+                  )}
+                </View>
+              </View>
+            ))}
+            <Text style={{ ...body, color: grey, marginTop: 6, marginBottom: 24 }}>{summary.chartNote}</Text>
+            <View wrap={false} style={{ backgroundColor: ink, padding: 19 }}>
+              <Text style={{ ...tag, color: lime, marginBottom: 9 }}>— ЧТО ПРОВЕРИТЬ</Text>
+              <Text style={{ ...body, fontSize: 14, color: bone }}>{summary.chartAction}</Text>
+            </View>
+          </>,
+        )}
+
+      {!!by("implementation-test").length &&
+        page(
+          "Проверка правки",
+          <>
+            <Text style={{ ...heading, fontSize: 26 }}>{by("implementation-test")[0].title}</Text>
+            {by("implementation-test")[0].lines.map((line, i) => (
+              <View wrap={false} key={i} style={{ paddingVertical: 12, borderTop: "1 solid " + rule }}>
+                <Text style={{ ...tag, marginBottom: 5 }}>
+                  {
+                    [
+                      "ВОПРОС",
+                      "ИСХОДНЫЕ ДАННЫЕ",
+                      "СТРАНИЦА",
+                      "ПОСЛЕ ПУБЛИКАЦИИ",
+                      "ПОВТОРНЫЙ ЗАМЕР",
+                      "ДАННЫЕ ПОИСКА",
+                    ][i]
+                  }
+                </Text>
+                {i === 2 ? (
+                  <Link style={{ ...body, color: ink }} src={line}>
+                    {line}
+                  </Link>
+                ) : (
+                  <Text
+                    style={{ ...body, fontSize: i ? 13 : 16, fontFamily: prefix + (i ? "Tight" : "Heavy") }}
+                  >
+                    {line}
+                  </Text>
+                )}
+              </View>
+            ))}
+          </>,
+        )}
       {!!by("baseline").length && page("Мониторинг", group("baseline"))}
-      {!!by("change").length && page("Итоги месяца", group("change", "balance", "prior-check"))}
+      {!!by("change").length &&
+        page(
+          "Итоги месяца",
+          <>
+            {brief.month && (
+              <View
+                wrap={false}
+                style={{ flexDirection: "row", backgroundColor: ink, padding: 17, marginBottom: 23 }}
+              >
+                {[
+                  ["Было", brief.month.total.before],
+                  ["Стало", brief.month.total.after],
+                  ["Появилось", brief.month.total.gains],
+                  ["Исчезло", brief.month.total.losses],
+                ].map(([label, n], i) => (
+                  <View key={label} style={{ width: "25%" }}>
+                    <Text style={{ ...tag, color: bone }}>{String(label).toUpperCase()}</Text>
+                    <Text
+                      style={{
+                        fontFamily: prefix + "Heavy",
+                        fontSize: 26,
+                        lineHeight: 1.3,
+                        color: i === 1 ? lime : bone,
+                      }}
+                    >
+                      {n}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+            )}
+            {group("change", "balance", "prior-check")}
+          </>,
+        )}
       {brief.month &&
         page(
           "Системы",
@@ -452,8 +646,8 @@ export function MeasuredReport({
                 key={title}
                 wrap={false}
                 style={{
-                  padding: 11,
-                  marginBottom: 5,
+                  padding: 8,
+                  marginBottom: 4,
                   backgroundColor: index === 2 ? "#E7F5BD" : index === 4 ? ink : bone,
                   borderTopWidth: 1,
                   borderTopColor: rule,
@@ -465,8 +659,8 @@ export function MeasuredReport({
                 <Text style={{ ...body, color: index === 4 ? bone : ink }}>{s.lines[index + 2]}</Text>
               </View>
             ))}
-            <View wrap={false} style={{ marginTop: 16 }}>
-              <Text style={{ ...tag, marginBottom: 10 }}>ЖУРНАЛ ВНЕДРЕНИЯ</Text>
+            <View wrap={false} style={{ marginTop: 8 }}>
+              <Text style={{ ...tag, marginBottom: 5 }}>ЖУРНАЛ ВНЕДРЕНИЯ</Text>
               <Text style={{ ...body, marginBottom: 10 }}>
                 Дата публикации __________________ Исполнитель _________________________
               </Text>
@@ -640,7 +834,7 @@ export function MeasuredReport({
               style={{
                 flexDirection: "row",
                 backgroundColor: i === 0 ? lime : bone,
-                borderBottom: "1 solid " + ink,
+                borderBottom: "1 solid " + rule,
                 paddingVertical: 7,
               }}
             >
@@ -679,7 +873,7 @@ export function MeasuredReport({
               <View
                 wrap={false}
                 key={q.query}
-                style={{ flexDirection: "row", paddingVertical: 6, borderBottom: "1 solid " + ink }}
+                style={{ flexDirection: "row", paddingVertical: 6, borderBottom: "1 solid " + rule }}
               >
                 <Text style={{ width: "88%", fontSize: 11 }}>{q.query}</Text>
                 <Text style={{ width: "12%", textAlign: "right", fontFamily: prefix + "Heavy" }}>

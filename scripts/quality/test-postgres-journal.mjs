@@ -13,6 +13,9 @@ try{
  if(generated.status!==0)throw new Error("QA schema generation failed: "+generated.stderr)
  if(!generated.stdout.includes('CREATE TABLE "AuditJob"'))throw new Error("QA schema diff was not generated")
  writeFileSync(env.GEO_TEST_SCHEMA_FILE,generated.stdout)
- const result=spawnSync(process.execPath,["node_modules/vitest/vitest.mjs","run","--config","vitest.postgres.config.ts"],{env,stdio:"inherit"})
- process.exitCode=result.status??1
+ // The journal suite creates the empty schema and exercises migrations before the other suites.
+ for (const filter of [["tests/postgres/measurement-journal.pg.ts"],["--exclude","tests/postgres/measurement-journal.pg.ts"]]) {
+   const result=spawnSync(process.execPath,["node_modules/vitest/vitest.mjs","run","--config","vitest.postgres.config.ts",...filter],{env,stdio:"inherit"})
+   if(result.status!==0){process.exitCode=result.status??1;break}
+ }
 }finally{rmSync(dir,{recursive:true,force:true})}

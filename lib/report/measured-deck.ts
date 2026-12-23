@@ -60,73 +60,138 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
   })
   const cover = deck.addSlide()
   cover.background = { color: ink }
+  const clear = { transparency: 100 }
   cover.addText("KaliGEO", {
-    x: 0.8,
-    y: 0.58,
-    w: 5,
-    h: 0.78,
+    x: 0.73,
+    y: 0.38,
+    w: 4,
+    h: 0.62,
     fontFace: "Instrument Serif",
-    fontSize: 38,
+    fontSize: 32,
+    color: bone,
+    margin: 0,
+  })
+  cover.addText(date, {
+    x: 9,
+    y: 0.55,
+    w: 3.58,
+    h: 0.32,
+    fontFace: mono,
+    fontSize: 13,
+    color: bone,
+    align: "right",
+    margin: 0,
+  })
+  cover.addShape(deck.ShapeType.rect, {
+    x: 0.74,
+    y: 1.18,
+    w: 11.85,
+    h: 0.012,
+    fill: { color: "505258" },
+    line: clear,
+  })
+  for (let i = 0; i < 19; i++) {
+    const r = 2.23 - i * 0.09
+    cover.addShape(deck.ShapeType.ellipse, {
+      x: 10.22 + i * 0.056 - r,
+      y: 3.94 - i * 0.046 - r,
+      w: 2 * r,
+      h: 2 * r,
+      line: { color: i === 18 ? lime : "A5AA96", width: 0.8 },
+      fill: i === 18 ? { color: lime } : clear,
+    })
+  }
+  cover.addText("— " + brief.label.split(" · ").at(-1)!.toUpperCase(), {
+    x: 0.75,
+    y: 1.55,
+    w: 6.95,
+    h: 0.42,
+    fontFace: mono,
+    fontSize: 14,
     color: lime,
+    fit: "shrink",
+    margin: 0,
+  })
+  cover.addText(brief.month ? "Динамика за месяц" : "Видимость в ответах ИИ", {
+    x: 0.72,
+    y: 2.08,
+    w: 7.08,
+    h: 0.69,
+    fontFace: sans,
+    fontSize: 29,
+    fit: "shrink",
+    color: bone,
     margin: 0,
   })
   cover.addText(data.companyName, {
     objectName: "Title",
-    x: 0.8,
-    y: 2,
-    w: 11.6,
-    h: 1.55,
+    x: 0.7,
+    y: 2.86,
+    w: 7.02,
+    h: 1.26,
     fontFace: sans,
-    fontSize: 56,
+    fontSize: 52,
+    fit: "shrink",
+    bold: true,
+    color: bone,
+    margin: 0,
+  })
+  cover.addText(brief.metric ?? "—", {
+    x: 0.69,
+    y: 4.47,
+    w: 2.49,
+    h: 1.1,
+    fontFace: sans,
+    fontSize: 52,
     bold: true,
     fit: "shrink",
+    color: lime,
     margin: 0,
-    color: bone,
   })
-  const audience = brief.audiences?.[0]
-  const headline = audience
-    ? audience.name.split(" / ").at(-1) +
-      " — " +
-      audience.hits +
-      " из " +
-      audience.total +
-      " ответов с упоминанием"
-    : "Видимость в ответах ИИ"
   cover.addText(
-    brief.month
-      ? "За месяц  " +
-          brief.month.delta +
-          "     /     " +
-          brief.month.total.before +
-          " → " +
-          brief.month.total.after +
-          " упоминаний из " +
-          brief.month.total.total
-      : brief.summary
-        ? brief.summary.hits + " из " + brief.summary.total + " ответов с упоминанием без подсказки"
-        : headline,
+    brief.summary
+      ? brief.summary.hits +
+          " из " +
+          brief.summary.total +
+          " ответов содержат название бренда без подсказки в вопросе."
+      : "Доля ответов с упоминанием без подсказки.",
     {
-      x: 0.8,
-      y: 3.6,
-      w: 11.5,
-      h: 1.28,
-      fit: "shrink",
+      x: 3.31,
+      y: 4.49,
+      w: 4.16,
+      h: 1.06,
       fontFace: sans,
-      fontSize: 28,
+      fontSize: 17,
+      fit: "shrink",
       color: bone,
       margin: 0,
     },
   )
-  cover.addText(brief.label.toUpperCase() + "     /     " + date, {
-    x: 0.8,
-    y: 6,
-    w: 11.5,
-    h: 0.45,
-    fontFace: mono,
-    fontSize: 14,
-    color: lime,
-    margin: 0,
-  })
+  if (brief.summary)
+    cover.addText(
+      "ВОПРОСОВ БЕЗ БРЕНДА   " +
+        brief.summary.questions +
+        "     /     РЕЖИМОВ API   " +
+        brief.summary.platforms,
+      {
+        x: 0.75,
+        y: 5.87,
+        w: 7,
+        h: 0.39,
+        fontFace: mono,
+        fontSize: 12,
+        fit: "shrink",
+        margin: 0,
+        color: bone,
+      },
+    )
+  if (!brief.simulation)
+    cover.addText(
+      brief.month
+        ? brief.month.from + "   →   " + date + "     /     " + brief.month.delta
+        : "Данные относятся только к выбранным вопросам и режимам API.",
+      { x: 0.75, y: 6.67, w: 11.8, h: 0.39, fontFace: sans, fontSize: 14, color: bone, margin: 0 },
+    )
   cover.addNotes(
     "Обсудите, для каких потребностей клиента важно появляться в ответах. Источник данных — журнал KaliGEO за " +
       date +
@@ -134,6 +199,15 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
   )
   function slide(title: string) {
     const s = deck.addSlide({ masterName: "Report" })
+    s.addShape(deck.ShapeType.rect, {
+      x: 0.65,
+      y: 6.68,
+      w: 12,
+      h: 0.012,
+      fill: { color: "D4D4CC" },
+      line: clear,
+    })
+    s.addShape(deck.ShapeType.rect, { x: 0.65, y: 6.65, w: 0.71, h: 0.04, fill: { color: ink }, line: clear })
     s.addText(title, {
       objectName: "Title",
       x: 0.65,
@@ -419,13 +493,22 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
     const plan = slide("План на месяц")
     reader.steps.forEach((step, i) => {
       const y = 1.38 + 1.74 * i
+      plan.addShape(deck.ShapeType.rect, {
+        x: 0.65,
+        y,
+        w: 0.72,
+        h: 0.68,
+        fill: { color: i ? "E5E5E1" : lime },
+        line: clear,
+      })
       plan.addText("0" + (i + 1), {
         x: 0.65,
         y,
-        w: 0.85,
+        w: 0.72,
+        align: "center",
         h: 0.65,
         fontFace: sans,
-        fontSize: 30,
+        fontSize: 23,
         bold: true,
         color: ink,
         margin: 0,
@@ -466,6 +549,86 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
         valign: "top",
       })
     })
+    if (reader.overviewRows.length) {
+      const graph = slide("Кого называют чаще")
+      graph.addText("Сравнение по одной выборке из " + reader.total + " ответов на вопросы без бренда.", {
+        x: 0.65,
+        y: 1.21,
+        w: 12,
+        h: 0.43,
+        fontFace: sans,
+        fontSize: 17,
+        margin: 0,
+        color: ink,
+      })
+      reader.overviewRows.forEach((v, i) => {
+        const y = 1.94 + i * 0.66
+        graph.addText(v.name, {
+          x: 0.65,
+          y,
+          w: 3.12,
+          h: 0.43,
+          fontFace: sans,
+          fontSize: 17,
+          bold: true,
+          margin: 0,
+          color: ink,
+          fit: "shrink",
+        })
+        graph.addShape(deck.ShapeType.rect, {
+          x: 3.95,
+          y: y + 0.13,
+          w: 6.75,
+          h: 0.16,
+          fill: { color: "E5E5E1" },
+          line: clear,
+        })
+        if (v.hits)
+          graph.addShape(deck.ShapeType.rect, {
+            x: 3.95,
+            y: y + 0.13,
+            w: (6.75 * v.hits) / reader.total,
+            h: 0.16,
+            fill: { color: i ? ink : lime },
+            line: clear,
+          })
+        graph.addText(v.hits + " из " + reader.total, {
+          x: 10.81,
+          y,
+          w: 1.84,
+          h: 0.43,
+          align: "right",
+          fontFace: mono,
+          fontSize: 15,
+          margin: 0,
+          color: ink,
+          fit: "shrink",
+        })
+      })
+      graph.addText(reader.chartNote, {
+        x: 0.65,
+        y: 5.02,
+        w: 12,
+        h: 0.53,
+        fontFace: sans,
+        fontSize: 13,
+        margin: 0,
+        color: grey,
+        fit: "shrink",
+      })
+      graph.addText(reader.chartAction, {
+        x: 0.65,
+        y: 5.72,
+        w: 12,
+        h: 0.78,
+        fontFace: sans,
+        fontSize: 15,
+        margin: [5, 12, 5, 12],
+        color: bone,
+        fill: { color: ink },
+        fit: "shrink",
+      })
+    }
     plan.addNotes(reader.steps.map((s) => s.owner + " · " + s.text).join("\n"))
   }
   if (brief.simulation)
@@ -473,7 +636,7 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
       "Для обоих периодов взята одна выборка. Это пример отчёта, фактической динамики пока нет.",
       {
         x: 0.8,
-        y: 5.16,
+        y: 6.54,
         w: 11.4,
         h: 0.63,
         fontFace: sans,
@@ -484,6 +647,7 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
       },
     )
   const order = [
+    "implementation-test",
     "change",
     "balance",
     "movement",
@@ -579,6 +743,50 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
     )
       continue
     const notes = ["Журнал ответов KaliGEO за " + date, ...section.lines].join("\n")
+    if (key === "implementation-test") {
+      const test = slide(section.title)
+      const labels = ["Вопрос", "Замер", "Адрес", "Внедрение", "Через месяц", "Поиск"]
+      let y = 1.32
+      const weights = section.lines.map((l) => Math.ceil(l.length / 76) + 1.2)
+      section.lines.forEach((line, i) => {
+        const h = (5.2 * weights[i]) / weights.reduce((a, b) => a + b, 0)
+        test.addShape(deck.ShapeType.rect, {
+          x: 0.65,
+          y,
+          w: 12,
+          h: 0.012,
+          fill: { color: "D4D4CC" },
+          line: clear,
+        })
+        test.addText(labels[i], {
+          x: 0.65,
+          y,
+          w: 2.08,
+          h,
+          fontFace: mono,
+          fontSize: 13,
+          fit: "shrink",
+          margin: 0,
+          color: grey,
+        })
+        test.addText(line, {
+          x: 2.79,
+          y: y + 0.025,
+          w: 9.85,
+          h: h - 0.05,
+          fontSize: i ? 16 : 18,
+          fontFace: sans,
+          bold: !i,
+          margin: 0,
+          fit: "shrink",
+          color: ink,
+          ...(i === 2 ? { hyperlink: { url: line } } : {}),
+        })
+        y += h
+      })
+      test.addNotes(notes)
+      continue
+    }
     if (key === "audiences" && brief.audiences?.length) {
       bars("Где бренд появляется реже", brief.audiences.slice(0, 5), section.lines.at(-1)!, notes)
       continue
@@ -593,48 +801,116 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
       continue
     }
     if (section.id.startsWith("work-") && section.lines.length === 7) {
-      const s = slide(section.title)
       const [query, url, fact, task, example, check, repeat] = section.lines
-      for (const [x, caption, lines] of [
-        [0.65, "— НАБЛЮДЕНИЕ", [query, url, fact]],
-        [6.88, "— ПРАВКА И ПРОВЕРКА", [task, example, check]],
-      ] as const) {
-        s.addText(caption, {
-          x,
-          y: 1.43,
-          w: 5.74,
-          h: 0.37,
-          fontFace: mono,
-          fontSize: 13,
-          color: grey,
-          margin: 0,
-        })
-        s.addText(lines.join("\n\n"), {
-          x,
-          y: 2,
-          w: 5.74,
-          h: 3.98,
-          fontFace: sans,
-          fontSize: x < 1 ? 19 : 17,
-          valign: "top",
-          fit: "shrink",
-          margin: 0,
-          color: ink,
-        })
-      }
-      s.addText(repeat, {
+      const number = section.id.slice(5)
+      const observation = slide(section.title)
+      observation.addText("— ЗАДАНИЕ " + number + "   /   ВОПРОС ПОКУПАТЕЛЯ", {
         x: 0.65,
-        y: 6.05,
+        y: 1.35,
         w: 12,
-        h: 0.5,
+        h: 0.35,
+        fontFace: mono,
+        fontSize: 13,
+        color: grey,
+        margin: 0,
+      })
+      observation.addText(query, {
+        x: 0.65,
+        y: 1.86,
+        w: 12,
+        h: 1.52,
         fontFace: sans,
-        fontSize: 15,
+        fontSize: 24,
         bold: true,
+        color: ink,
         margin: 0,
         fit: "shrink",
-        color: ink,
+        valign: "top",
       })
-      s.addNotes(notes)
+      observation.addShape(deck.ShapeType.rect, {
+        x: 0.65,
+        y: 3.58,
+        w: 12,
+        h: 2.86,
+        fill: { color: ink },
+        line: clear,
+      })
+      observation.addText(url, {
+        x: 0.94,
+        y: 3.83,
+        w: 11.4,
+        h: 0.5,
+        fontFace: mono,
+        fontSize: 14,
+        color: lime,
+        margin: 0,
+        fit: "shrink",
+        ...(/^https:\/\/\S+$/.test(url) ? { hyperlink: { url } } : {}),
+      })
+      observation.addText(fact, {
+        x: 0.94,
+        y: 4.48,
+        w: 11.4,
+        h: 1.69,
+        fontFace: sans,
+        fontSize: 19,
+        fit: "shrink",
+        color: bone,
+        margin: 0,
+        valign: "top",
+      })
+      observation.addNotes(notes)
+      const action = slide("Задание " + number + "   /   Что изменить и как проверить")
+      const rows = [
+        ["Правка", task.replace(/^Что сделать — /, "")],
+        ["Пример", example],
+        ["Проверка", check.replace(/^Как проверить правку — /, "")],
+        [
+          "Через 30 дней",
+          repeat.replace(
+            /^Повторите тот же вопрос в тех же режимах через 30 дней\. /,
+            "Повторите вопрос в тех же режимах. ",
+          ),
+        ],
+      ]
+      const weights = rows.map(([, text]) => Math.max(2, Math.ceil(text.length / 72)) + 0.6)
+      let y = 1.37
+      rows.forEach(([label, text], i) => {
+        const h = (5.17 * weights[i]) / weights.reduce((sum, n) => sum + n, 0)
+        action.addShape(deck.ShapeType.rect, {
+          x: 0.65,
+          y,
+          w: 12,
+          h: 0.012,
+          fill: { color: "D4D4CC" },
+          line: clear,
+        })
+        action.addText(label, {
+          x: 0.65,
+          y: y + 0.07,
+          w: 2.57,
+          h: h - 0.14,
+          fontFace: sans,
+          fontSize: 17,
+          bold: true,
+          margin: 0,
+          fit: "shrink",
+          color: ink,
+        })
+        action.addText(text, {
+          x: 3.26,
+          y: y + 0.07,
+          w: 9.39,
+          h: h - 0.14,
+          fontFace: sans,
+          fontSize: 17,
+          margin: 0,
+          fit: "shrink",
+          color: ink,
+        })
+        y += h
+      })
+      action.addNotes(notes)
       continue
     }
     if (section.id === "versions") {
@@ -926,10 +1202,29 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
       let top = 1.35
       lines.forEach((l, i) => {
         const h = step * weights[i]
-        next.addText(l, {
-          x: 0.68,
+        next.addShape(deck.ShapeType.rect, {
+          x: 0.65,
           y: top,
-          w: 11.94,
+          w: 12,
+          h: 0.012,
+          fill: { color: "D4D4CC" },
+          line: clear,
+        })
+        next.addText(String(i + 1).padStart(2, "0"), {
+          x: 0.65,
+          y: top,
+          w: 0.63,
+          h: h - 0.05,
+          fontSize: 15,
+          fontFace: mono,
+          color: grey,
+          margin: 0,
+          fit: "shrink",
+        })
+        next.addText(l, {
+          x: 1.45,
+          y: top,
+          w: 11.17,
           h: h - 0.05,
           fontSize: i === 0 ? 20 : 17,
           bold: i === 0,
@@ -971,16 +1266,34 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
         block.forEach((l, j) => {
           const link = /^https:\/\/\S+$/.test(l),
             h = step * units[j]
+          if (!j && !i)
+            detail.addShape(deck.ShapeType.rect, {
+              x: 0.65,
+              y,
+              w: 12,
+              h: h - 0.05,
+              fill: { color: ink },
+              line: clear,
+            })
+          else
+            detail.addShape(deck.ShapeType.rect, {
+              x: 0.65,
+              y,
+              w: 12,
+              h: 0.012,
+              fill: { color: "D4D4CC" },
+              line: clear,
+            })
           detail.addText(link ? "Открыть источник · " + new URL(l).hostname : l, {
-            x: 0.68,
+            x: 0.84,
             y,
-            w: 11.9,
+            w: 11.62,
             h: h - 0.06,
             fontFace: sans,
             fontSize: units.length <= 3 ? 20 : 17,
             fit: "shrink",
             margin: 0.08,
-            color: ink,
+            color: !i && !j ? bone : ink,
             bold: !i && !j,
             ...(link ? { hyperlink: { url: l } } : {}),
           })

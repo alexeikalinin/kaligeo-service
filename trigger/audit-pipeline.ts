@@ -1,3 +1,4 @@
+import {fundedPlatforms,FundingRunStopped} from "./funding-gate"
 import {automaticEditorial} from "../lib/analysis/automatic-editorial"
 import {editorialOf} from "../lib/report/editorial"
 import {canonicalReportMetrics} from "../lib/report/geo-payload"
@@ -90,6 +91,7 @@ export const auditPipeline = task({
       if (payload.reuseReportFromJobId) return await reusePaidBaseline(jobId, payload.reuseReportFromJobId)
       return await withInternalUsage(jobId,"pipeline",()=>runPipeline(job, payload.validation === true, !(payload.regenerateQuestions && (job.analysisSnapshot as { questionSetVersion?: string } | null)?.questionSetVersion !== METHODOLOGY_VERSION) && (payload.resume === true || (Array.isArray(job.generatedQueries) && job.generatedQueries.length === getTierConfig(job.tier as Tier).queryCount)), payload.validation ? (payload.excludedPlatforms ?? []) : []))
     } catch (err) {
+      if(err instanceof FundingRunStopped)return {jobId,stopped:true}
       const failedJob = await prisma.auditJob.findUniqueOrThrow({where:{id:jobId}})
       const failure = auditFailure(err instanceof Error ? err.message : String(err), failedJob.status)
       const errorMessage = err instanceof PlatformPreflightError ? `${failure.stage}: ${err.message}` : `${failure.stage}: ${failure.reason} ${failure.action}`
@@ -166,7 +168,7 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     // Survey-only providers must not block preparation of a fresh BASIC panel.
     // The internal preparation dependencies remain mandatory until that panel is approved.
     const dependencies=baseTier==="BASIC"?(reuseApprovedBasicPanel?requestedPlatforms:["CHATGPT","GEMINI"]):[...new Set([...requestedPlatforms,"CHATGPT","GEMINI"])]
-    await withInternalUsage(jobId,"preflight",()=>ensurePlatformsReady(jobId,dependencies,{allowUnavailable:reuseApprovedBasicPanel}))
+    await withInternalUsage(jobId,"preflight",()=>fundedPlatforms(jobId,dependencies,reuseApprovedBasicPanel,validation))
     job.analysisSnapshot=(await prisma.auditJob.findUniqueOrThrow({where:{id:jobId},select:{analysisSnapshot:true}})).analysisSnapshot
 
     const submittedCompetitors = job.competitors
@@ -353,7 +355,7 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
     // Human review may take hours: check again if the successful probe has expired.
     let surveyPreflight:Awaited<ReturnType<typeof ensurePlatformsReady>>=[]
     if(platformsToUse.length){
-      surveyPreflight=await withInternalUsage(jobId,"preflight-before-survey",()=>ensurePlatformsReady(jobId,baseTier==="BASIC"?platformsToUse:[...new Set([...platformsToUse,"CHATGPT","GEMINI"])],{allowUnavailable:baseTier==="BASIC"}))
+      surveyPreflight=await withInternalUsage(jobId,"preflight-before-survey",()=>fundedPlatforms(jobId,baseTier==="BASIC"?platformsToUse:[...new Set([...platformsToUse,"CHATGPT","GEMINI"])],baseTier==="BASIC",validation))
       if(baseTier==="BASIC"&&surveyPreflight.length)platformsToUse=platformsToUse.filter(platform=>surveyPreflight.some(result=>result.platform===platform&&result.status==="ok"))
     }
 
@@ -384,6 +386,24 @@ async function runPipeline(job: Awaited<ReturnType<typeof prisma.auditJob.findUn
         executeQueriesOnPlatform(jobId, missingQueries(platform), platform, job.companyName, job.websiteUrl, job.competitors)
       )
     )
+
+    // All other providers have settled. Retry only unpaid questions, never the successful panel.
+    if(!validation)for(const [index,platform] of platformsToUse.entries()){
+      const outcome=executionOutcomes[index]
+      if(outcome.status!=="fulfilled")continue
+      const value=outcome.value
+      const unpaid=()=>value.failures.filter(f=>f.reason==="payment"||f.reason==="quota")
+      while(unpaid().length){
+        await withInternalUsage(jobId,"resume-survey",()=>fundedPlatforms(jobId,[platform],false,false,true))
+        const done=await prisma.queryResult.findMany({where:{jobId,platform:platform as never},select:{query:true,response:true}})
+        const pending=[...new Set(unpaid().map(f=>f.query))].filter(q=>!done.some(d=>d.query===q&&d.response.trim()))
+        value.failures=value.failures.filter(f=>f.reason!=="payment"&&f.reason!=="quota")
+        if(!pending.length)break
+        const resumed=await executeQueriesOnPlatform(jobId,pending,platform,job.companyName,job.websiteUrl,job.competitors)
+        value.results.push(...resumed.results)
+        value.failures.push(...resumed.failures)
+      }
+    }
 
     await prisma.auditJob.update({ where: { id: jobId }, data: {
       executionDiagnostics: JSON.parse(JSON.stringify([...expectedPlatforms.filter(platform=>!platformsToUse.includes(platform)&&missingQueries(platform).length>0).map(platform=>{

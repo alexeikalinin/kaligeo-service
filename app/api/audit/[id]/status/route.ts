@@ -33,6 +33,7 @@ export async function GET(
     createdAt: job.createdAt,
     completedAt: job.completedAt,
     errorMessage: job.status === "FAILED" ? Object.values(auditFailure(job.errorMessage)).join(". ") : null,
+    providerDelay: ["PENDING","GENERATING_QUERIES","EXECUTING_QUERIES"].includes(job.status) && !!job.errorMessage?.startsWith("Ожидаем пополнения"),
     testRun: job.source === "qa-acceptance",
     // Report URL is delivered via email; do not expose here
     reportUrl: null,

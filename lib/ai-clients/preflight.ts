@@ -47,8 +47,8 @@ export async function probePlatforms(platforms:string[],options:{force?:boolean;
  }))
 }
 export class PlatformPreflightError extends Error {constructor(public results:PlatformProbe[]){super(`Опрос не запущен. ${results.filter(r=>r.status!=="ok").map(r=>`${r.name}: ${r.message}`).join(" ")} После исправления повторите проверку и запуск.`)}}
-export async function ensurePlatformsReady(jobId:string,platforms:string[],options:{allowUnavailable?:boolean}={}){
- const results=await probePlatforms(platforms)
+export async function ensurePlatformsReady(jobId:string,platforms:string[],options:{allowUnavailable?:boolean;force?:boolean}={}){
+ const results=await probePlatforms(platforms,{force:options.force})
  await prisma.$executeRaw`UPDATE "AuditJob" SET "analysisSnapshot"=jsonb_set(COALESCE("analysisSnapshot",'{}'::jsonb),'{platformPreflight}',${JSON.stringify({at:new Date().toISOString(),results})}::jsonb) WHERE id=${jobId}`
  if(!options.allowUnavailable&&results.some(r=>r.status!=="ok"))throw new PlatformPreflightError(results)
  return results

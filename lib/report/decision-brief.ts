@@ -1,3 +1,4 @@
+import { implementationTest } from "./implementation-test"
 import { readerSummary, type ReaderSummary } from "./reader-summary"
 import { evidenceLines, peerCounts } from "./peer-evidence"
 import { actionFor, followUp, observation } from "./recommendation-guide"
@@ -515,6 +516,8 @@ export function decisionBrief(
     ])
   }
   sections.push(...work)
+  const experiment=implementationTest(groups,work,comparisons,month?series?.previous?.queryResults:undefined)
+  if(experiment)sections.push(experiment)
   if (example) {
     const gap = example.hits.length === 0
     const target = example.card.query
