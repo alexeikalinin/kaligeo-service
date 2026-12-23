@@ -1,4 +1,5 @@
 """Publish only aggregate counts for the fixed, private KaliGEO panel."""
+import hashlib
 import json, sys, re, collections
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -23,6 +24,20 @@ def own(url):
 
 stats = dict(total=0, matched=0, discovery=0, mentions=0, direct=0, named=0,
              search=0, found=0, links=0, stable=0, questions=0)
+def digest(url):
+    try:
+        p=urlsplit(url)
+        if p.scheme not in ('http','https') or not p.hostname or p.username or p.password or p.port:
+            return None
+        host=re.sub(r'^www\.', '', p.hostname.lower().rstrip('.'))
+        path=p.path.rstrip('/')
+        # Only ignore known tracking parameters. Never store raw sources.
+        query='&'.join(x for x in p.query.split('&') if x and not re.match(r'^(utm_[^=]+|gclid|fbclid|yclid)=',x,re.I))
+        return hashlib.sha256((host+path+('?' + query if query else '')).encode()).hexdigest()
+    except (ValueError,TypeError,AttributeError):
+        return None
+
+pages=collections.Counter()
 systems = {}
 pairs = collections.Counter()
 questions = set()
@@ -43,6 +58,8 @@ for key,r in manifest.items():
         stats['direct']+=1
         stats['named']+=hit
     else:
+        if r['id']=='PERPLEXITY':
+            pages.update(set(filter(None,map(digest,now.get('citations') or []))))
         stats['discovery']+=1
         stats['mentions']+=hit
         row=systems.setdefault(r['id'],[0,0])
@@ -59,5 +76,5 @@ if slot==dates[0]:
 assert own('https://app.kaligeo.by/') and not own('https://hypestat.com/info/kaligeo.by')
 data=dict(slot=slot, measured=slot if folder==base else datetime.fromtimestamp(
     min(p.stat().st_mtime for p in (folder/'answers').iterdir() if p.name in manifest),
-    timezone(timedelta(hours=3))).date().isoformat(), systems=systems, **stats)
+    timezone(timedelta(hours=3))).date().isoformat(), citationPages=dict(pages), systems=systems, **stats)
 print(json.dumps(data))

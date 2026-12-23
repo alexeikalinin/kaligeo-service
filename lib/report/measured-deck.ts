@@ -739,11 +739,8 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
       continue
     }
     const section = brief.sections.find((s) => s.id === key)
-    if (
-      !section ||
-      (key === "competitors" && section.lines.length === 1 && reader?.example && !brief.rivals?.length)
-    )
-      continue
+    // The example does not explain why a market ranking is unavailable.
+    if (!section) continue
     sectionsShown++
     const notes = ["Журнал ответов KaliGEO за " + date, ...section.lines].join("\n")
     if (key === "implementation-test") {

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "draft-0",
+    "revision": 0,
+    "history": [],
+    "payload": {
+      "title": "Sostav · исследование источников",
+      "contact": "news@sostav.ru",
+      "note": "Согласовать текст и график. Предложить редакции первую публикацию.",
+      "url": "",
+      "target": "",
+      "date": "",
+      "next": "",
+      "stage": "Черновик"
+    }
+  },
+  {
+    "id": "draft-1",
+    "revision": 0,
+    "history": [],
+    "payload": {
+      "title": "Хабр · методика замера",
+      "contact": "Автор KaliGEO",
+      "note": "Подготовить авторский текст вручную. Сверить правила Хабра.",
+      "url": "",
+      "target": "",
+      "date": "",
+      "next": "",
+      "stage": "Черновик"
+    }
+  },
+  {
+    "id": "draft-2",
+    "revision": 0,
+    "history": [],
+    "payload": {
+      "title": "SEOnews · PromoPult",
+      "contact": "content@promopult.ru",
+      "note": "Предложить независимую проверку одного сценария.",
+      "url": "https://www.seonews.ru/blogs/promopult/11-servisov-dlya-proverki-vidimosti-brenda-v-neyrosetyakh/",
+      "target": "",
+      "date": "",
+      "next": "",
+      "stage": "Черновик"
+    }
+  },
+  {
+    "id": "draft-3",
+    "revision": 0,
+    "history": [],
+    "payload": {
+      "title": "vc.ru · Рынок в цифрах",
+      "contact": "vc.ru/rvc_media",
+      "note": "Уточнить интерес к сравнению с «Тунцом».",
+      "url": "https://vc.ru/ai/3223815-sravnenie-servisov-monitoringa-vidimosti-v-neurosetjah",
+      "target": "",
+      "date": "",
+      "next": "",
+      "stage": "Черновик"
+    }
+  },
+  {
+    "id": "draft-4",
+    "revision": 0,
+    "history": [],
+    "payload": {
+      "title": "Sostav · Анастасия К",
+      "contact": "sostav.ru/blogs/297325/info",
+      "note": "Один контакт по двум обзорам. Второй материал https://www.sostav.ru/blogs/297325/124557",
+      "url": "https://www.sostav.ru/blogs/297325/126411",
+      "target": "",
+      "date": "",
+      "next": "",
+      "stage": "Черновик"
+    }
+  },
+  {
+    "id": "draft-5",
+    "revision": 0,
+    "history": [],
+    "payload": {
+      "title": "vc.ru · Data Review",
+      "contact": "vc.ru/id5870536",
+      "note": "Предложить таблицу различий API и пользовательского поиска.",
+      "url": "https://vc.ru/id5870536/3198763-luchshie-servisy-dlya-povysheniya-vidimosti-brenda-v-neyrosetyah",
+      "target": "",
+      "date": "",
+      "next": "",
+      "stage": "Черновик"
+    }
+  },
+  {
+    "id": "draft-6",
+    "revision": 0,
+    "history": [],
+    "payload": {
+      "title": "vc.ru · NikAlimp",
+      "contact": "Через профиль в статье",
+      "note": "Уточнить интерес к проверке ссылок.",
+      "url": "https://vc.ru/marketing/3308371-servisy-monitoringa-brendov-v-chatgpt-i-alise-ai",
+      "target": "",
+      "date": "",
+      "next": "",
+      "stage": "Черновик"
+    }
+  },
+  {
+    "id": "draft-7",
+    "revision": 0,
+    "history": [],
+    "payload": {
+      "title": "Sostav · AIMonitor.pro",
+      "contact": "sostav.ru/blogs/293567/info",
+      "note": "Предложить обмен методикой без обязательства включения.",
+      "url": "https://www.sostav.ru/blogs/293567/122964",
+      "target": "",
+      "date": "",
+      "next": "",
+      "stage": "Черновик"
+    }
+  }
+]
