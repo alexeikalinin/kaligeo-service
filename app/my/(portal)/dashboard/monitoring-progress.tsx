@@ -164,7 +164,7 @@ export default async function MonitoringProgress({ clientId, market }: { clientI
                 </p>
                 {change !== null && start && end && (
                   <p className="font-semibold">
-                    За {periods.length} замеров · {start.score}% → {end.score}% ({change > 0 ? "+" : ""}
+                    Число замеров — {periods.length} · {start.score}% → {end.score}% ({change > 0 ? "+" : ""}
                     {change} п. п.)
                   </p>
                 )}
@@ -197,11 +197,7 @@ export default async function MonitoringProgress({ clientId, market }: { clientI
                           {i + 1 < periods.length && (
                             <p>
                               {p.comparable
-                                ? "По сравнению с прошлым замером упоминание появилось в " +
-                                  p.gains +
-                                  " ответах, исчезло в " +
-                                  p.losses +
-                                  "."
+                                ? `Сравнение с предыдущим замером. Ответов с новым упоминанием — ${p.gains}. Ответов, где бренд перестали упоминать, — ${p.losses}.`
                                 : "Состав или полнота замеров различаются. Динамику не рассчитываем."}
                             </p>
                           )}
