@@ -1,0 +1,9 @@
+<nav class="mast"><div class="shell"><a href="/" aria-label="KaliGEO на главную" class="brand">
+      <svg width="30" height="30" viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="1" y="1" width="38" height="38" rx="9" fill="var(--ink)"></rect>
+        <path d="M12 10 L12 30 M12 20 L21 10 M12 20 L21 30" stroke="var(--bg)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" fill="none"></path>
+        <circle cx="28" cy="20" r="6" stroke="var(--accent)" stroke-width="2.4" fill="none"></circle>
+        <circle cx="28" cy="20" r="1.8" fill="var(--accent)"></circle>
+      </svg>
+      <span class="wd-kali">Kali</span><span class="wd-geo">GEO</span>
+    </a><div class="links"><a class="extra" href="/blog/">Блог</a><a class="demo" href="https://app.kaligeo.by/report/demo">Пример отчёта</a><a class="btn" href="https://app.kaligeo.by/pricing">Тарифы и заказ →</a></div></div></nav>

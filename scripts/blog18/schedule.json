@@ -1,0 +1,36 @@
+{
+  "2026-12-23": {
+    "blog/index.html": "2be2149a6eed5dd3aa8a6fd2ee6fc796633c163ded71c9fd547f5ffcb94ae8d0",
+    "sitemap.xml": "c59e9a38e6a6ad75765daaaeb370846a9dca486ca3aea0e876575d79d5a7311a"
+  },
+  "2026-12-29": {
+    "blog/geo-belarus.html": "cb34a3a8fc33a03dbc96a8def63c8e49b4f7849fd80305e5108873e35aee2860",
+    "blog/index.html": "e3262a714265f29bf005f8fdfe7e89f57249262423d5d202187bc4676d453b53",
+    "sitemap.xml": "054681daab58a61781ad7d939b6f874d8f55ca2b82127aa11690a016378e72a9"
+  },
+  "2027-01-05": {
+    "blog/geo-kpi.html": "caba9492c6554d21c005c887230e5615501d018fd6ef4ba9725413b040f46365",
+    "blog/index.html": "7840bab865b5c0817de489580eccc96c84154aefdaf4de0990be4f7f1b94ee1a",
+    "sitemap.xml": "2949d2be71bcb69a6a5b37390c7e86c6b58545edf5c0abc8f0b268b01f0eb284"
+  },
+  "2027-01-12": {
+    "blog/sravnenie-neyrosetey.html": "1557a32f440dff3c0d38dcc0c0373202089e8cd388a93c32a81773c2289f7895",
+    "blog/index.html": "0cf88aa5b6eb67c8f16afe3fc085683263b0f55143f988a5cc890ada87247545",
+    "sitemap.xml": "5b8d939274bc3d3ba5b571944bf64db7f8f9cf5c014f1618c35b9e7c62fe2e45"
+  },
+  "2027-01-19": {
+    "blog/personalizaciya.html": "73417ec7d1d39053ad8877c662630d7de0f23c9311d8d3b026210afc42f4ef4e",
+    "blog/index.html": "f3ff4a02eddfc5dd38dba0404e1743ca13f028fc4af4156995acb7ac7846f749",
+    "sitemap.xml": "39351a876699cd8c0919d223eabff75dc789041e483c9019fd2f7542e70b54e2"
+  },
+  "2027-01-26": {
+    "blog/geo-dlya-agentstv.html": "0c909cefe22152b38928479eda77988beff98feec5d7243ef4f86503610fd811",
+    "blog/index.html": "601876fc5bbfd7173177f33e7c32dfb0675ccf86aaea176b2c302270fedf757a",
+    "sitemap.xml": "50c34dcba1a2856e6784bae7387a0a84d9aaa254662b78079642a27d4bf2ce1c"
+  },
+  "2027-02-02": {
+    "blog/vybor-geo-servisa.html": "4a3889fb7d3ead935e5e52ca15c3815e09451cd4f33c852a72cc3017932f25bf",
+    "blog/index.html": "6444f66688c2b1f519c800bf40cd10452caf6e1596db2125b2cabf19f8fb80d2",
+    "sitemap.xml": "35ac2a1f1ca55eabcd759ffb30f6e55204dce4cc8eada39ba7e80b54c2b7af35"
+  }
+}
