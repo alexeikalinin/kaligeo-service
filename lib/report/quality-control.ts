@@ -11,6 +11,10 @@ export function qualityControl(snapshot: unknown) {
   const issues: string[] = [],
     critical: string[] = []
   if(drafts.some(({draft:d})=>d&&unsupportedPromise([d.heading,d.copy,d.faq].join("\n"),d.quote??"")))critical.push("Неподтверждённое коммерческое обещание.")
+  if(plan?.articles?.some(article=>{
+    const ref=drafts.find(r=>r.draft?.url===article.url)?.draft?.quote
+    return !ref||unsupportedPromise([article.title,...article.paragraphs].join("\n"),ref)
+  })) critical.push("Проверьте источник статьи, адреса и условия обслуживания.")
   let score = 100
   function check(ok: boolean, points: number, problem: string) {
     if (!ok) {

@@ -94,3 +94,19 @@ it('rejects invented trade-in, pricing and warranty terms but allows a question 
  expect(unsupportedPromise('Цена 150 BYN.',source)).toBe(true)
  expect(unsupportedPromise('Уточните, возможен ли обмен дисков. Какие документы потребуются?',source)).toBe(false)
 })
+it("checks addresses in examples, titles and questions against a full source address",()=>{
+ const source="Магазин на улице Первомайской, 12"
+ expect(unsupportedPromise("Например, на улице Первомайской, 12.",source)).toBe(false)
+ expect(unsupportedPromise("Вы на улице Первомайской, 1?",source)).toBe(true)
+ expect(unsupportedPromise("Магазин на ул. Ленина, 10.",source)).toBe(true)
+ expect(unsupportedPromise("Например, на улице Первомайской.","Информация о магазине")).toBe(true)
+ expect(unsupportedPromise("У магазина позитивные отзывы.",source)).toBe(true)
+ expect(unsupportedPromise("Сверьте адрес с карточкой филиала.",source)).toBe(false)
+})
+it("blocks an unsupported address in a generated article even if the draft passed",()=>{
+ const panel=summarize(cards,["CHATGPT"],[row],2,"SEARCH",1)
+ const draft={url:"https://shop.by",quote:"Каталог",heading:"Тема",copy:"Список",faq:"Проверка",metric:"Повтор"}
+ const articles=[{url:draft.url,title:"Как нас найти",paragraphs:["Мы на улице Ленина, 8."]}]
+ const snapshot={analysisStages:{repeats:{value:panel},editorial:{value:{version:1,draft,articles}}}}
+ expect(qualityControl(snapshot)?.critical.join()).toContain("источник статьи")
+})

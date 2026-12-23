@@ -2,6 +2,12 @@
 export function unsupportedPromise(text:string,source:string){
  const key=(s:string)=>s.toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim()
  const evidence=key(source)
+ // Even questions and illustrative examples can imply that a real branch exists.
+ const addresses=/(?:^|[^\p{L}])((?:ул\.|улиц(?:е|а|у|ы|ей)|проспект(?:е|а|у)?|пр-т|переул(?:ке|ок|ка)|шоссе|площад(?:ь|и))\s+[А-ЯЁІЎA-Z][\p{L}–-]+(?:\s+[А-ЯЁІЎA-Z][\p{L}–-]+){0,2}(?:,?\s*(?:д\.\s*)?\d+[\p{L}]?(?:[/-]\d+)?)?)/gu
+ const canonical=(s:string)=>key(s).replace(/[, .]+/g," ").trim()
+ const known=new Set([...source.matchAll(addresses)].map(m=>canonical(m[1])))
+ if([...text.matchAll(addresses)].some(m=>!known.has(canonical(m[1]))))return true
+ if(/(?:позитивн|положительн|восторженн|хорош|отличн|высок)[а-яё]*\s+(?:отзыв|рейтинг|оценк)|(?:отзыв|оценк)[а-яё]*\s+(?:покупателей\s+)?(?:подтверждают|доказывают|свидетельствуют)/iu.test(text)&&!evidence.includes(key(text)))return true
  return text.split(/(?<=[.!?])\s+|\n+/).some(raw=>{
  const s=key(raw)
  if(!s||evidence.includes(s)||s.endsWith("?")) return false
