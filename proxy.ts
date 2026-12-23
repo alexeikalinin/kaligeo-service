@@ -20,6 +20,15 @@ export function proxy(request: NextRequest) {
   const response = NextResponse.next()
   const hostname = host.toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '')
   const path = request.nextUrl.pathname
+  if (hostname === 'app.kaligeo.by' && ['GET', 'HEAD'].includes(request.method) &&
+      /^\/(?:privacy\.html|case-kaligeo-400\.html|blog(?:\/(?:[a-z0-9-]+\.html)?)?)$/.test(path)) {
+    const target = new URL('https://kaligeo.by/')
+    target.pathname = path === '/blog' || path === '/blog/index.html' ? '/blog/' : path
+    for (const [k,v] of request.nextUrl.searchParams) {
+      if (/^(utm_[a-z0-9_]+|gclid|yclid|fbclid|from)$/i.test(k)) target.searchParams.append(k,v)
+    }
+    return NextResponse.redirect(target, 301)
+  }
   if ((hostname === 'kaligeo.ru' || hostname === 'www.kaligeo.ru') &&
       /^\/blog\/(?!index\.html$)[^/]+\.html$/.test(path) && ['GET', 'HEAD'].includes(request.method)) {
     const target = new URL('https://kaligeo.by')

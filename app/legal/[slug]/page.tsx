@@ -7,7 +7,7 @@ import { getMarketConfig, marketFromHost, type Market } from '@/lib/market';
 interface LegalCtx {
   market: Market;
   email: string;
-  pricingUrl: string; // <landingUrl>/pricing
+  pricingUrl: string; // public pricing page
 }
 
 const DOCS: Record<string, { title: string; date: string; body: (ctx: LegalCtx) => React.ReactNode }> = {
@@ -191,7 +191,17 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
   if (!Object.hasOwn(DOCS, slug)) return {}
-  return { alternates: { canonical: 'https://app.kaligeo.by/legal/' + slug } }
+  const descriptions: Record<string,string> = {
+    offer: "Условия заказа GEO-аудита и мониторинга KaliGEO, порядок оказания услуг и обязанности сторон.",
+    privacy: "Какие данные обрабатывает KaliGEO при заказе аудита, цели обработки и порядок обращения по вопросам конфиденциальности.",
+    payment: "Как оплатить услуги KaliGEO и какие меры безопасности применяются при оплате.",
+    returns: "Порядок обращения в KaliGEO по вопросам возврата оплаты за услуги и рассмотрения заявлений."
+  }
+  const title = DOCS[slug].title + " — KaliGEO"
+  const description = descriptions[slug]
+  const url = "https://app.kaligeo.by/legal/" + slug
+  return { title, description, alternates: { canonical: url },
+    openGraph: {title,description,url,images:["https://kaligeo.by/og-image.png"],siteName:"KaliGEO"} }
 }
 
 export default async function LegalPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -201,8 +211,8 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
 
   const host = (await headers()).get('host');
   const market: Market = marketFromHost(host);
-  const { landingUrl, fromEmail } = getMarketConfig(market);
-  const ctx: LegalCtx = { market, email: fromEmail, pricingUrl: `${landingUrl}/pricing` };
+  const { appUrl, fromEmail } = getMarketConfig(market);
+  const ctx: LegalCtx = { market, email: fromEmail, pricingUrl: `${appUrl}/pricing` };
 
   return (
     <div style={{ minHeight: '100vh', background: 'var(--bg)', color: 'var(--ink)' }}>

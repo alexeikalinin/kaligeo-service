@@ -9,7 +9,7 @@ const description = "Проверьте доступ Googlebot к главной
 export const metadata: Metadata = {
   title, description,
   alternates: { canonical: url },
-  openGraph: { title, description, url, type: "website", siteName: "KaliGEO" },
+  openGraph: { title, description, url, images: ["https://kaligeo.by/og-image.png"], type: "website", siteName: "KaliGEO" },
 }
 
 const tool = {

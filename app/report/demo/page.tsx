@@ -7,7 +7,8 @@ import { buildBasicDemo } from "./basic-demo"
 
 export const metadata = {
   alternates: { canonical: "https://app.kaligeo.by/report/demo" },
-  title: "Пример AI-аудита — KaliGEO",
+  title: "Пример отчёта GEO-аудита с разбором ответов ИИ — KaliGEO",
+  openGraph:{title:"Пример отчёта GEO-аудита — KaliGEO",description:"Демонстрационные данные, примеры ответов и пояснения к показателям.",url:"https://app.kaligeo.by/report/demo",images:["https://kaligeo.by/og-image.png"]},
   description: "Учебный пример GEO-отчёта: видимость по API-платформам, исходные ответы и сравнение тарифов. Все демонстрационные данные синтетические.",
 }
 

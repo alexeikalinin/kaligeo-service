@@ -82,9 +82,18 @@ export function MeasuredReport({
         )}
       </View>
     ))
+  const destinations: Record<string, string> = {
+    "Для руководителя": "overview",
+    "Пример из ответов": "example",
+    "Задача 1": "work",
+    "Приложение   /   Данные и методика": "proof",
+    Методика: "method",
+  }
   const page = (name: string, children: React.ReactNode, key = name) => (
     <Page
       key={key}
+      id={destinations[name] ?? (key === "reader-plan" ? "plan" : "section-" + encodeURIComponent(key))}
+      bookmark={name}
       size="A4"
       style={{ ...body, backgroundColor: bone, paddingHorizontal: 44, paddingTop: 73, paddingBottom: 62 }}
     >
@@ -102,7 +111,18 @@ export function MeasuredReport({
           paddingBottom: 7,
         }}
       >
-        <Text style={{ fontFamily: prefix + "Instrument", fontSize: 18, lineHeight: 1.15 }}>KaliGEO</Text>
+        <Link
+          src={brief.summary ? "#overview" : "#cover"}
+          style={{
+            color: ink,
+            textDecoration: "none",
+            fontFamily: prefix + "Instrument",
+            fontSize: 18,
+            lineHeight: 1.15,
+          }}
+        >
+          KaliGEO
+        </Link>
         <Text style={tag}>— {name.toUpperCase()}</Text>
       </View>
       {children}
@@ -124,6 +144,8 @@ export function MeasuredReport({
   return (
     <Document title={data.companyName + " – KaliGEO"} author="KaliGEO">
       <Page
+        id="cover"
+        bookmark="Обложка"
         size="A4"
         style={{ fontFamily: prefix + "Tight", fontSize: 12, backgroundColor: ink, color: bone, padding: 46 }}
       >
@@ -169,23 +191,37 @@ export function MeasuredReport({
           <>
             <Text style={{ ...heading, fontSize: 30, marginBottom: 20 }}>{summary.headline}</Text>
             <Text style={{ ...body, fontSize: 15, marginBottom: 22 }}>{summary.takeaway}</Text>
-            <View style={{ backgroundColor: ink, color: bone, padding: 20, marginBottom: 22 }}>
-              <Text style={{ ...tag, color: lime }}>ВОПРОСЫ БЕЗ НАЗВАНИЯ БРЕНДА</Text>
-              <Text
-                style={{
-                  fontFamily: prefix + "Heavy",
-                  fontSize: 43,
-                  lineHeight: 1.2,
-                  marginTop: 7,
-                  marginBottom: 6,
-                }}
-              >
-                {summary.hits} из {summary.total}
-              </Text>
-              <Text style={{ fontSize: 13 }}>
-                ответов с названием · вопросов — {summary.questions} · систем — {summary.platforms}
-              </Text>
+            <View
+              wrap={false}
+              style={{ flexDirection: "row", backgroundColor: ink, paddingVertical: 16, marginBottom: 10 }}
+            >
+              {summary.indicators.map((v, i) => (
+                <View
+                  key={v.label}
+                  style={{
+                    width: "33.33%",
+                    paddingHorizontal: 13,
+                    borderLeftWidth: i ? 0.6 : 0,
+                    borderLeftColor: "#464950",
+                  }}
+                >
+                  <Text style={{ ...tag, color: i ? bone : lime, fontSize: 9 }}>{v.label.toUpperCase()}</Text>
+                  <Text
+                    style={{
+                      fontFamily: prefix + "Heavy",
+                      fontSize: v.value.length > 10 ? 17 : 22,
+                      lineHeight: 1.35,
+                      color: i ? bone : lime,
+                      marginVertical: 6,
+                    }}
+                  >
+                    {v.value}
+                  </Text>
+                  <Text style={{ ...body, fontSize: 10.5, color: bone }}>{v.caption}</Text>
+                </View>
+              ))}
             </View>
+            <Text style={{ ...body, color: grey, fontSize: 10.5, marginBottom: 16 }}>{summary.reading}</Text>
             <Text style={{ ...heading, fontSize: 17, marginBottom: 6 }}>Если о вас спрашивают напрямую</Text>
             <Text style={{ ...body, fontSize: 14, marginBottom: 16 }}>{summary.direct}</Text>
             <View style={{ borderTop: "1 solid " + rule, paddingTop: 16 }}>
@@ -194,12 +230,28 @@ export function MeasuredReport({
               </Text>
               <Text style={{ ...body, fontSize: 14 }}>{summary.steps[0].text}</Text>
             </View>
-            <Text style={{ ...tag, marginTop: 24 }}>КАК ЧИТАТЬ ОТЧЁТ</Text>
-            <Text style={{ ...body, marginTop: 6 }}>
-              {example ? "Сначала изучите пример ответа и план на месяц." : "Начните с плана на месяц."} Затем
-              выберите задание для своей страницы. В приложении можно проверить цифры, источники и состав
-              замера.
-            </Text>
+            <View wrap={false} style={{ marginTop: 20, borderTop: "1 solid " + rule, paddingTop: 10 }}>
+              <Text style={tag}>ПЕРЕЙТИ В РАЗДЕЛ</Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", marginTop: 8 }}>
+                {[
+                  [example ? "example" : "", "Пример ответа"],
+                  ["plan", "План на месяц"],
+                  [tasks.length ? "work" : "", "Задания"],
+                  ["proof", "Источники"],
+                  ["method", "Методика"],
+                ].map(([id, title]) =>
+                  id ? (
+                    <Link
+                      key={id}
+                      src={"#" + id}
+                      style={{ ...body, color: ink, fontSize: 11.5, marginRight: 17, marginBottom: 8 }}
+                    >
+                      {title}
+                    </Link>
+                  ) : null,
+                )}
+              </View>
+            </View>
             {brief.shortfall && (
               <Text style={{ ...body, color: grey, marginTop: 10 }}>
                 {by("result")[0]?.lines.find((l) => l.includes("Вне замера")) ?? brief.limitations[0]}
@@ -289,6 +341,7 @@ export function MeasuredReport({
               </Text>
             </View>
           </>,
+          "reader-plan",
         )}
       {!!by("baseline").length && page("Мониторинг", group("baseline"))}
       {!!by("change").length && page("Итоги месяца", group("change", "balance", "prior-check"))}
@@ -342,7 +395,7 @@ export function MeasuredReport({
             <View style={{ marginTop: 20 }}>{group("needs-change")}</View>
           </>,
         )}
-      {!!by("next-month").length && page("План на месяц", group("next-month", "recheck"))}
+      {!!by("next-month").length && page("Проверка прошлого месяца", group("next-month", "recheck"))}
       {!!by("paired-examples").length && page("Сверка ответов", group("paired-examples", "citation-change"))}
       {page(
         "Результаты",

@@ -147,6 +147,19 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
       color: ink,
       bold: true,
     })
+    if (brief.summary && title !== brief.summary.headline)
+      s.addText("К выводам", {
+        x: 10.15,
+        y: 6.84,
+        w: 1.38,
+        h: 0.3,
+        fontFace: mono,
+        fontSize: 10,
+        align: "right",
+        color: grey,
+        margin: 0,
+        hyperlink: { slide: 2 },
+      })
     return s
   }
   function bars(
@@ -213,45 +226,11 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
   const reader = brief.summary
   if (reader) {
     const summary = slide(reader.headline)
-    summary.addText(reader.hits + " из " + reader.total, {
-      x: 0.65,
-      y: 1.55,
-      w: 5.35,
-      h: 1.32,
-      fontSize: 61,
-      fontFace: sans,
-      color: ink,
-      bold: true,
-      fit: "shrink",
-      margin: 0,
-    })
-    summary.addText("БЕЗ ПОДСКАЗКИ БРЕНДА", {
-      x: 0.65,
-      y: 2.96,
-      w: 5.3,
-      h: 0.48,
-      fontFace: mono,
-      fontSize: 14,
-      highlight: lime,
-      color: ink,
-      margin: 0,
-    })
     summary.addText(reader.takeaway, {
-      x: 6.25,
-      y: 1.53,
-      w: 6.3,
-      h: 2.05,
-      fontSize: 22,
-      fontFace: sans,
-      color: ink,
-      fit: "shrink",
-      margin: 0,
-    })
-    summary.addText(reader.direct, {
       x: 0.65,
-      y: 3.85,
-      w: 11.92,
-      h: 1.1,
+      y: 1.24,
+      w: 12,
+      h: 0.87,
       fontSize: 18,
       fontFace: sans,
       color: ink,
@@ -260,22 +239,93 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
     })
     summary.addShape(deck.ShapeType.rect, {
       x: 0.65,
-      y: 5.12,
-      w: 11.95,
-      h: 1.34,
+      y: 2.26,
+      w: 12,
+      h: 2.04,
       fill: { color: ink },
       line: { transparency: 100 },
     })
-    summary.addText(reader.steps[0].text, {
-      x: 0.9,
-      y: 5.2,
-      w: 11.45,
-      h: 1.16,
-      fontSize: 17,
+    reader.indicators.forEach((v, i) => {
+      const x = 0.91 + i * 4
+      summary.addText(v.label.toUpperCase(), {
+        x,
+        y: 2.43,
+        w: 3.47,
+        h: 0.3,
+        fontFace: mono,
+        fontSize: 13,
+        color: i ? bone : lime,
+        margin: 0,
+        fit: "shrink",
+      })
+      summary.addText(v.value, {
+        x,
+        y: 2.81,
+        w: 3.47,
+        h: 0.65,
+        fontFace: sans,
+        bold: true,
+        fontSize: 32,
+        color: i ? bone : lime,
+        margin: 0,
+        fit: "shrink",
+      })
+      summary.addText(v.caption, {
+        x,
+        y: 3.55,
+        w: 3.47,
+        h: 0.57,
+        fontFace: sans,
+        fontSize: 14,
+        color: bone,
+        margin: 0,
+        fit: "shrink",
+      })
+    })
+    summary.addText(reader.reading, {
+      x: 0.65,
+      y: 4.39,
+      w: 12,
+      h: 0.48,
+      fontSize: 13,
       fontFace: sans,
-      color: bone,
-      fit: "shrink",
+      color: grey,
       margin: 0,
+      fit: "shrink",
+    })
+    summary.addText(reader.direct, {
+      x: 0.65,
+      y: 4.98,
+      w: 12,
+      h: 0.75,
+      fontSize: 16,
+      fontFace: sans,
+      color: ink,
+      margin: 0,
+      fit: "shrink",
+    })
+    summary.addText("План на месяц →", {
+      x: 0.65,
+      y: 5.97,
+      w: 3.1,
+      h: 0.38,
+      fontSize: 16,
+      fontFace: sans,
+      bold: true,
+      color: ink,
+      margin: 0,
+      hyperlink: { slide: reader.example ? 4 : 3 },
+    })
+    summary.addText(reader.steps[0].text, {
+      x: 3.7,
+      y: 5.79,
+      w: 8.95,
+      h: 0.81,
+      fontSize: 14,
+      fontFace: sans,
+      color: ink,
+      margin: 0,
+      fit: "shrink",
     })
     summary.addNotes(reader.takeaway + " " + reader.direct)
     const ex = reader.example
@@ -854,22 +904,20 @@ export async function measuredDeck(data: PptxReportData, brief: DecisionBrief) {
         color: ink,
         valign: "top",
       })
-      links
-        .slice(0, 2)
-        .forEach((url, j) =>
-          s.addText("Открыть " + new URL(url).hostname, {
-            x: 6.48,
-            y: 5.58 + 0.42 * j,
-            w: 6.12,
-            h: 0.39,
-            fontFace: sans,
-            fontSize: 15,
-            margin: 0,
-            fit: "shrink",
-            hyperlink: { url },
-            color: ink,
-          }),
-        )
+      links.slice(0, 2).forEach((url, j) =>
+        s.addText("Открыть " + new URL(url).hostname, {
+          x: 6.48,
+          y: 5.58 + 0.42 * j,
+          w: 6.12,
+          h: 0.39,
+          fontFace: sans,
+          fontSize: 15,
+          margin: 0,
+          fit: "shrink",
+          hyperlink: { url },
+          color: ink,
+        }),
+      )
       s.addNotes(notes)
       const next = slide("Что проверить   /   " + section.title.split(" · ").at(-1))
       const lines = rest.slice(evidence.length)

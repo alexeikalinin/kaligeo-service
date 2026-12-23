@@ -7,7 +7,7 @@ export const metadata:Metadata={
   alternates: { canonical: "https://app.kaligeo.by/research-2026" },
   title:`${GEO_GUIDE_TITLE} | KaliGEO`,
   description:"Бесплатное методическое руководство: условия API-измерения, вопросы, упоминания, citations, ограничения и сопоставимые повторы.",
-  openGraph:{title:GEO_GUIDE_TITLE,description:"Методическое руководство по GEO-аудиту, без неподтверждённых отраслевых бенчмарков.",type:"article"},
+  openGraph:{images:["https://kaligeo.by/og-image.png"],url:"https://app.kaligeo.by/research-2026",title:GEO_GUIDE_TITLE,description:"Методическое руководство по GEO-аудиту, без неподтверждённых отраслевых бенчмарков.",type:"article"},
 }
 export default function Research2026Page(){
   return <main className="mx-auto w-full max-w-4xl px-6 py-12">

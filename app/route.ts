@@ -103,7 +103,15 @@ function patchHtml(html: string, region: string): string {
 }
 
 export async function GET(request: NextRequest) {
-  const region = marketFromHost(request.headers.get('host'))
+  const host = request.headers.get('host')
+  // Only public tracking parameters may travel to the separate marketing host.
+  if (host?.toLowerCase().replace(/:\d+$/, '') === 'app.kaligeo.by' &&
+      [...request.nextUrl.searchParams.keys()].every(k => /^(utm_[a-z0-9_]+|gclid|yclid|fbclid|from)$/i.test(k))) {
+    const target = new URL("https://kaligeo.by/")
+    target.search = request.nextUrl.search
+    return NextResponse.redirect(target, 301)
+  }
+  const region = marketFromHost(host)
 
   let html: string
   try {

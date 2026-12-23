@@ -9,7 +9,8 @@ import { getRegion } from "@/lib/regions"
 
 export const metadata: Metadata = {
   alternates: { canonical: "https://app.kaligeo.by/pricing" },
-  title: "Тарифы — KaliGEO",
+  title: "Стоимость GEO-аудита и мониторинга упоминаний бренда — KaliGEO",
+  openGraph:{title:"Тарифы на GEO-аудит и мониторинг — KaliGEO",description:"Сравните разовые аудиты и ежемесячный мониторинг по числу вопросов, систем и составу отчёта.",url:"https://app.kaligeo.by/pricing",images:["https://kaligeo.by/og-image.png"]},
   description: "Узнайте, насколько ваш бренд виден AI-ассистентам. Разовый аудит или постоянный мониторинг.",
 }
 

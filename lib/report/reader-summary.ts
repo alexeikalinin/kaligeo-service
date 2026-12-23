@@ -1,3 +1,4 @@
+import type { CitationMetrics } from "../analysis/citation-metrics"
 import { literalMention } from "../analysis/entity-visibility"
 import { namedCompetitors } from "../analysis/competitor-names"
 import { answerExcerpt } from "./answer-excerpt"
@@ -145,7 +146,43 @@ export function readerSummary(
         " Повторите те же вопросы в тех же системах. Сравните долю ответов с названием, отдельно проверьте советы и ссылки.",
     },
   ]
+  const available =
+    (p.evidence.citation as CitationMetrics | null)?.platforms?.filter(
+      (c) => c.ownedCitationRate !== null && c.eligible > 0,
+    ) ?? []
+  const sources = available.reduce(
+    (acc, row) => ({ hits: acc.hits + row.ownedAnswers, total: acc.total + row.eligible }),
+    { hits: 0, total: 0 },
+  )
+  const indicators = [
+    {
+      label: "Без подсказки",
+      hits: d.numerator,
+      total: d.denominator,
+      caption: "Бренд назван в ответе на вопрос без его названия.",
+    },
+    {
+      label: "Прямой вопрос",
+      hits: r.numerator,
+      total: r.denominator,
+      caption: "Вопрос содержал название, и система его повторила.",
+    },
+    {
+      label: "Ссылка на сайт",
+      ...sources,
+      caption: sources.total
+        ? "Только ответы с данными об источниках."
+        : "Системы не передали достаточно данных о ссылках.",
+    },
+  ].map((item) => ({ ...item, value: item.total ? item.hits + " из " + item.total : "Нет данных" }))
+  const reading = sources.total
+    ? "Ссылки проверены отдельно по данным " +
+      available.map((c) => PLATFORM_NAMES[c.platform] ?? c.platform).join(", ") +
+      ". Один ответ может содержать и название, и ссылку."
+    : "Если система не передала список источников, узнать по нему частоту ссылок нельзя. Это не нулевой результат."
   return {
+    indicators,
+    reading,
     drafts,
     headline,
     takeaway,
