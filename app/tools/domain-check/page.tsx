@@ -123,7 +123,8 @@ export default function DomainCheckPage() {
             <li><strong>JSON-LD.</strong> Есть ли в исходном HTML разметка с корректным синтаксисом и типом объекта. Содержание разметки нужно сверить со страницей вручную.</li>
             <li><strong>Title и H1.</strong> Видны ли заголовки в исходном HTML до выполнения JavaScript.</li>
           </ul>
-          <h2 className="text-2xl mt-10 mb-4">Частые вопросы</h2>
+          <a className="my-5 block underline" href="/guides/geo-audit-example">Пример GEO-аудита в Минске и проверка результата через 30 дней</a>
+        <h2 className="text-2xl mt-10 mb-4">Частые вопросы</h2>
           <h3 className="font-semibold">Если все проверки пройдены, появится ли сайт в ответах ИИ?</h3>
           <p>Гарантии нет. Проверка не показывает, попала ли страница в индекс и цитируют ли её ИИ-ассистенты. Статус индексации конкретного URL можно посмотреть в Google Search Console.</p>
           <h3 className="font-semibold mt-5">Что делать, если проверка не нашла заголовки?</h3>

@@ -16,7 +16,8 @@ export default function Research2026Page(){
     <h1 className="mb-6 text-4xl font-semibold">{GEO_GUIDE_TITLE}</h1>
     <p className="mb-6 leading-relaxed">Как проверить объект измерения, вопросы, полноту ответов, источники и условия повторного замера. Результаты API зависят от выбранных режимов и не представляют автоматически пользовательские AI-приложения.</p>
     <p className="mb-8 rounded-xl border border-[var(--rule)] p-5">Материал на этой странице — руководство, а не подтверждённое исследование рынка. Прежние заявления о числе компаний, отраслевых средних и трендах не подкреплены опубликованными исходными данными и здесь не используются.</p>
-    <a href={GEO_GUIDE_PATH} className="mb-10 inline-block rounded-lg bg-[var(--accent)] px-5 py-3 text-[var(--accent-ink)]">Скачать руководство PDF</a>
+    <a className="my-5 block underline" href="/guides/geo-audit-example">Пример GEO-аудита в Минске и проверка результата через 30 дней</a>
+        <a href={GEO_GUIDE_PATH} className="mb-10 inline-block rounded-lg bg-[var(--accent)] px-5 py-3 text-[var(--accent-ink)]">Скачать руководство PDF</a>
     <div className="grid gap-10 md:grid-cols-2">
       <section><h2 className="mb-4 text-xl font-semibold">Что внутри</h2><ol className="list-decimal space-y-3 pl-5">{GEO_GUIDE_SECTIONS.map(section=><li key={section.title}>{section.title}</li>)}</ol></section>
       <section><h2 className="mb-4 text-xl font-semibold">Получить ссылку по почте</h2><Research2026Form/></section>

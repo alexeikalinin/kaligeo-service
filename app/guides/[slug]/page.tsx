@@ -165,6 +165,7 @@ export default async function Guide(props: Props) {
               {x.title}
             </a>
           ))}
+        <a className="my-5 block underline" href="/guides/geo-audit-example">Пример GEO-аудита в Минске и проверка результата через 30 дней</a>
         <a href="/research-2026">Методика проверки видимости бренда в ответах ИИ</a>
         <a href="/tools/domain-check">Проверить сайт бесплатно</a>
         <a href="https://kaligeo.by/#pricing">Сравнить аудит и мониторинг</a>
