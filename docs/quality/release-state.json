@@ -3,7 +3,7 @@
   "completedCriteria": 33,
   "totalCriteria": 40,
   "displayPercent": 83,
-  "releaseTag": "geo-update-33-of-40-83pct-blog18-2026-12-23",
+  "releaseTag": "geo-update-33-of-40-83pct-promotion-2026-12-24-portal",
   "rollbackTag": "backup/geo-before-update-2026-11-21",
   "rollbackCommit": "94c0eeb9fa1428ebe834602b29506da75afd102d",
   "roadmap": "docs/quality/measurement-and-audit-roadmap-2026-11-19.md",
@@ -19,16 +19,17 @@
     },
     "web": {
       "label": "GEO update: 33/40 — 83%",
-      "releaseTag": "geo-update-33-of-40-83pct-experiment-2026-12-23",
-      "commit": "8c84633c84c898e3a057d285b00de20c22e0caa7",
-      "deploymentId": "dpl_HEsu7kG5shQ7F1xBsgFTbmg7Kbfp",
-      "previousDeployment": "dpl_B8CeBhMoLiiCRE29iTj62cLts8YT",
-      "beforeRelease": "dpl_B8CeBhMoLiiCRE29iTj62cLts8YT",
+      "releaseTag": "geo-update-33-of-40-83pct-promotion-2026-12-24-portal",
+      "commit": "244834d8ec5ab798eab1fcb64ffcd39eeb78e1c6",
+      "deploymentId": "dpl_DjcrBfxb35cAeMNd4CKqoEmMcviz",
+      "previousDeployment": "dpl_DarNm7NPMWjVogcq5n3fDZKkqXjc",
+      "beforeRelease": "dpl_HEsu7kG5shQ7F1xBsgFTbmg7Kbfp",
       "deploymentChanged": true,
       "deployedVersionReverified": true,
       "articleRouteId": "f80f461f-5433-417e-b2bd-78f115bc60e5",
       "articleRouteVersion": "156bebae-5e4c-46f5-b61d-d3a3cbc0e875",
-      "experimentBaseline": "2026-12-23"
+      "experimentBaseline": "2026-12-23",
+      "promotionBaselinePages": 432
     },
     "worker": {
       "label": "GEO update: 33/40 — 83%",
@@ -37,8 +38,8 @@
       "version": "20261223.6",
       "previousVersion": "20261223.5",
       "deploymentId": "nwpvm3m4",
-      "deploymentChanged": true,
-      "deployedVersionReverified": true,
+      "deploymentChanged": false,
+      "deployedVersionReverified": false,
       "previousDeployment": "2qcm72w3",
       "verificationRun": "run_06ha83qa38qui4fjobut0tesa2"
     },
