@@ -3,7 +3,7 @@
   "completedCriteria": 33,
   "totalCriteria": 40,
   "displayPercent": 83,
-  "releaseTag": "geo-update-33-of-40-83pct-experiment-2026-12-23",
+  "releaseTag": "geo-update-33-of-40-83pct-blog18-2026-12-23",
   "rollbackTag": "backup/geo-before-update-2026-11-21",
   "rollbackCommit": "94c0eeb9fa1428ebe834602b29506da75afd102d",
   "roadmap": "docs/quality/measurement-and-audit-roadmap-2026-11-19.md",
@@ -60,9 +60,9 @@
       "previousSha256": "0668b9020c1f8be7246f71bf21046cca517ec59bfefb906745d54a9ec5112124",
       "casePath": "www/kaligeo.by/case-kaligeo-400.html",
       "caseSha256": "01c62d523d18652b1f25c5f35257d2eb0ec5213c69e5c180fccace6e082b38c5",
-      "sitemapSha256": "12aa8c68f29e2ace4fc7196d6bac4f873dd7d5756547f804777826cc8e3487bd",
+      "sitemapSha256": "c59e9a38e6a6ad75765daaaeb370846a9dca486ca3aea0e876575d79d5a7311a",
       "previousCaseSha256": "9d69ac9b0e0d1bdabfe0bcede20f16916441ebaae8ba9d048c9d7fbf9c557922",
-      "blogIndexSha256": "4484b12af9aa6e8b113d5547b93cdd3252cad95d06c55182ac7969a7be9ebaa9",
+      "blogIndexSha256": "2be2149a6eed5dd3aa8a6fd2ee6fc796633c163ded71c9fd547f5ffcb94ae8d0",
       "methodSha256": "62edc8d150d083c64d7b7165210b2feed711fc8033c60eb6773fde3c8ab1785a",
       "articleChecksums": {
         "chto-takoe-geo.html": "d259b94f9090ed3d97497b0c8c8a1354fe12293bef23e20aedb240aedd5355c5",
@@ -75,8 +75,25 @@
         "5-voprosov-geo-instrument.html": "e724db6620e24af22faaaa6b08e8c66af0c50a3a41eaf477b62d6b29bebe9933",
         "audit-vs-monitoring.html": "c575bda710a58d4031fe9feb4be44f7eaf863d3d67554603df31f332aa6a8b57"
       },
-      "blogReleaseTag": "geo-update-33-of-40-83pct-blog-2026-12-23",
-      "blogCommit": "094fa9aed113a454f38e58bcc5922848665f1eb2"
+      "blogReleaseTag": "geo-update-33-of-40-83pct-blog18-2026-12-23",
+      "blogCommit": "e551aac590bdc46aa228feb76aff53accf7091e7",
+      "blogSchedule": {
+        "label": "GEO update: 33/40 — 83%",
+        "releaseTag": "geo-update-33-of-40-83pct-blog18-2026-12-23",
+        "sha256": "82cb44580c50eeec162be056a10ae2da1e43441556fa5de99665a682c4db401a",
+        "dates": [
+          "2026-12-29",
+          "2027-01-05",
+          "2027-01-12",
+          "2027-01-19",
+          "2027-01-26",
+          "2027-02-02"
+        ],
+        "timezone": "Europe/Minsk",
+        "publish": "09:00",
+        "retry": "10:00",
+        "manifest": "scripts/blog18/schedule.json"
+      }
     }
   }
 }
